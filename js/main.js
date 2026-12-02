@@ -691,9 +691,12 @@
       const record=records[index];
       const row=document.createElement('tr');
       if(!record)row.className='leaderboard-placeholder';
+      const difficultyLabel=record
+        ? (record.difficultyName || DIFFICULTIES[record.difficulty || record.difficultyId]?.name || '—')
+        : '';
       const values=record
-        ? [String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),String(Number(record.coins)||0),formatRunTime(record.timeSeconds)]
-        : [String(index+1),'','','',''];
+        ? [String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),difficultyLabel,String(Number(record.coins)||0),formatRunTime(record.timeSeconds)]
+        : [String(index+1),'','','','',''];
       values.forEach(value=>{
         const cell=document.createElement('td');
         cell.textContent=value;
@@ -731,7 +734,12 @@
     const timeSeconds=Math.round(elapsed);
     const timeBonus=Math.max(0,3600-Math.floor(elapsed)*6);
     const score=calculateRunScore();
-    const record={name,score,coins:totalCoins,enemyStomps,lives,timeSeconds,difficulty:difficultyId,createdAt:Date.now(),timeBonus};
+    const record={
+      name,score,coins:totalCoins,enemyStomps,lives,timeSeconds,
+      difficulty:difficultyId,
+      difficultyName:(DIFFICULTIES[difficultyId] || DIFFICULTIES.medium).name,
+      createdAt:Date.now(),timeBonus
+    };
     try {
       const records=await loadLeaderboardRecords();
       records.push(record);
@@ -780,7 +788,7 @@
       saveResultButton.textContent='Сохранить результат';
       resultSaveStatus.textContent='';
       resultSaveStatus.classList.remove('error');
-      resultScorePreview.textContent='Время: '+formatRunTime(elapsed)+' · Монеты: '+totalCoins+' · Очки: '+score;
+      resultScorePreview.textContent='Сложность: '+(DIFFICULTIES[difficultyId]||DIFFICULTIES.medium).name+' · Время: '+formatRunTime(elapsed)+' · Монеты: '+totalCoins+' · Очки: '+score;
       resultSavePanel.hidden=false;
     } else {
       playSound('lose');

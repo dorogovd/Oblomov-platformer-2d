@@ -421,6 +421,7 @@
     } else if (p.blanketCooldown <= 0 && !p.blanketMustRelease) {
       if (!p.blanketActive) {
         p.blanketActive = true;
+        p.blanketContacts.clear();
         // Запоминаем точную позицию активации: пока кокон закрыт, Обломов
         // не может ни ходить, ни прыгать, ни сдвигаться от внешних толчков.
         p.blanketAnchorX = p.x;
@@ -433,20 +434,19 @@
     }
   }
 
-  // Возвращает true, если касание врага поглощено одеялом.
-  // При непрерывном контакте тот же противник может нанести повторный удар:
-  // повторное поглощение засчитывается не чаще одного раза за 0,78 секунды.
-  // Если Обломов успел выйти из хитбокса, следующее столкновение считается новым сразу.
+  // Один непрерывный проход одного противника считается одним касанием.
+  // Повторный контакт засчитывается только после выхода из хитбокса и повторного входа.
   function handleBlanketContact(source, collisionBox) {
     const p = player;
-    if (!p || !p.blanketActive) return false;
+    if (!p) return false;
     const previousContact = p.blanketContacts.get(source);
-    if (previousContact) {
-      const previousBox = previousContact.box || previousContact;
-      const stillTouching = previousBox && rects(p, previousBox);
-      const lastAt = Number.isFinite(previousContact.at) ? previousContact.at : elapsed;
-      if (stillTouching && elapsed - lastAt < .78) return true;
+    if (previousContact && elapsed - previousContact.at <= .25) {
+      // Не даём одному и тому же монстру повторно расходовать защиту
+      // или наносить урон, пока он непрерывно проходит через персонажа.
+      p.blanketContacts.set(source, {at:elapsed, box:{...collisionBox}});
+      return true;
     }
+    if (!p.blanketActive) return false;
     p.blanketContacts.set(source, {at:elapsed, box:{...collisionBox}});
     if (p.blanketHits < 2) {
       p.blanketHits++;
@@ -457,11 +457,10 @@
       return true;
     }
     // Третье новое касание только срывает укрытие: сам контакт не наносит урон
-    // и не отнимает жизнь. Следующие столкновения во время перезарядки опасны.
+    // и не отнимает жизнь. Этот же проход монстра остаётся поглощённым.
     finishBlanketActivation(p, 'blanketBreak', true);
     p.blanketHits = 0;
     p.blanketBreakAnim = .72;
-    p.blanketContacts.clear();
     addParticles(p.x+p.w/2,p.y+18,'#d9c18a',18);
     showToast('Одеяло сорвано! Перезарядка — 10 секунд. Жизнь сохранена.', 2.0);
     return true;
@@ -899,11 +898,15 @@
       if(enemy.x>enemy.max){enemy.x=enemy.max;enemy.dir=-1;}
       if(enemy.type==='bee')enemy.y=385+Math.sin(elapsed*3+enemy.phase)*21;
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
+      if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
+        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
         else if(p.invuln<=0) {
           if (!handleBlanketContact(enemy, hitbox)) { damagePlayer(); if(mode!=='playing') return; }
         }
+      } else {
+        // Монстр покинул хитбокс игрока: его следующее сближение будет новым касанием.
+        p.blanketContacts.delete(enemy);
       }
     }
 
@@ -918,18 +921,9 @@
       if (mode !== 'playing') return;
     }
 
-    // Сохраняем короткую историю ударов по каждому источнику. При непрерывном
-    // контакте повторный удар засчитывается через 0,78 с; после разрыва контакта
-    // повторное столкновение учитывается сразу. Старые записи очищаются.
-    if (p.blanketContacts && p.blanketContacts.size) {
-      for (const [source, contact] of p.blanketContacts) {
-        const previousBox = contact && (contact.box || contact);
-        const lastAt = contact && Number.isFinite(contact.at) ? contact.at : elapsed;
-        if (!previousBox || (!rects(p, previousBox) && elapsed-lastAt > .25) || elapsed-lastAt > 4) {
-          p.blanketContacts.delete(source);
-        }
-      }
-    }
+    // Для обычных противников записи удаляются непосредственно в цикле столкновений,
+    // когда актуальный хитбокс монстра покидает игрока. Для одноразовых снарядов
+    // записи не могут вызвать повторный контакт: каждый снаряд удаляется при попадании.
 
     // Запоминаем последнюю точку на земле, которая не находится рядом с ямой, балкой, врагом или боссом.
     if(p.grounded && isSafeRespawnX(p.x)) p.safeX=p.x;
@@ -2032,7 +2026,7 @@
     ctx.textAlign='left';ctx.textBaseline='middle';
     const remainingTouches=Math.max(0,2-player.blanketHits);
     const touchWord=remainingTouches===1?'КАСАНИЕ':remainingTouches===0?'КАСАНИЙ':'КАСАНИЯ';
-    if(cooling){ctx.fillStyle='#ffe0d3';ctx.font='bold 10px Arial';ctx.fillText('ПЕРЕЗАРЯДКА',bx+38,by+11);ctx.font='bold 13px Arial';ctx.fillText((Math.ceil(player.blanketCooldown*10)/10).toFixed(1)+' с',bx+38,by+25);}
+    if(cooling){ctx.fillStyle='#ffe0d3';ctx.font='bold 10px Arial';ctx.fillText('ПЕРЕЗАРЯДКА',bx+38,by+11);ctx.font='bold 13px Arial';ctx.fillText(Math.ceil(player.blanketCooldown)+' с',bx+38,by+25);}
     else if(waitingRelease){ctx.fillStyle='#f0dfb8';ctx.font='bold 10px Arial';ctx.fillText('ГОТОВО',bx+38,by+11);ctx.font='bold 11px Arial';ctx.fillText('ОТПУСТИТЕ E',bx+38,by+25);}
     else if(blanketAtLimit && active){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('УКРЫТИЕ НА ПРЕДЕЛЕ',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}
     else if(blanketAtLimit){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('ЗАЩИТА ИЗРАСХОДОВАНА',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}

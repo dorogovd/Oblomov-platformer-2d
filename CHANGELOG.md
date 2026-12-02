@@ -53,3 +53,11 @@
 - Collisions after the blanket has broken remain dangerous during cooldown.
 - Updated both README files to describe the corrected ability behavior.
 - Removed the temporary text-only manual that was added by mistake.
+
+
+## v26 — One hit per continuous enemy pass and whole-second cooldown display
+
+- A single continuous enemy overlap now counts as one blanket contact, regardless of how long the enemy's hitbox overlaps the player.
+- The same enemy can count as a new contact only after leaving the player's hitbox and entering it again.
+- The third contact still only tears the blanket; the collision is absorbed and does not cost a life.
+- The cooldown indicator now displays whole seconds, without decimal fractions.

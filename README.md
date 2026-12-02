@@ -41,8 +41,6 @@ A local HTTP server is required to load the external JSON configuration file. No
 
 On touch devices, use the on-screen controls.
 
-For detailed instructions in Russian, see the [User Guide](РУКОВОДСТВО_ПОЛЬЗОВАТЕЛЯ.md).
-
 ## Project structure
 
 ```text

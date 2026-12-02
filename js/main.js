@@ -74,7 +74,7 @@
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
         resumed.then(() => {
-          if (context.state === 'running' && mode === 'playing' && musicTimer === null) startMusic();
+          if (context.state === 'running' && mode === 'playing') startMusic(true);
         }).catch(() => {});
       }
     } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
@@ -99,9 +99,11 @@
   const MUSIC_THEMES = GAME_DATA.musicThemes;
 
   function scheduleMusicBeat() {
-    if (!audioContext || !soundEnabled) return;
+    if (!audioContext || !soundEnabled || audioContext.state !== 'running') return;
     const theme = MUSIC_THEMES[levelIndex] || MUSIC_THEMES[0];
     const beatLength = 60 / theme.bpm;
+    // Не пытаемся проигрывать все пропущенные доли после долгого фонового режима.
+    if (nextMusicBeat < audioContext.currentTime - .35) nextMusicBeat = audioContext.currentTime + .06;
     while (nextMusicBeat < audioContext.currentTime + .22) {
       const bar = Math.floor(musicBeat / 3) % theme.chords.length;
       const beat = musicBeat % 3;
@@ -1154,7 +1156,7 @@
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
+        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -2451,6 +2453,7 @@
 
   document.addEventListener('keydown',e=>{
     const relevant=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyA','KeyD','KeyS','KeyW','KeyE','KeyP','Escape'];
+    resumeAudioFromGesture();
     if(relevant.includes(e.code))e.preventDefault();
     if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){togglePause();return;}
     if((e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW')&&!e.repeat)jumpQueued=true;
@@ -2462,8 +2465,8 @@
     if(!document.hidden && soundEnabled && mode==='playing'){
       const context=getAudioContext();
       if(context && context.state!=='running'){
-        try{context.resume().then(()=>{if(context.state==='running'&&musicTimer===null)startMusic();}).catch(()=>{});}catch(_){}
-      }else if(context && musicTimer===null)startMusic();
+        try{context.resume().then(()=>{if(context.state==='running'&&mode==='playing')startMusic(true);}).catch(()=>{});}catch(_){}
+      }else if(context)startMusic(true);
     }
   });
   window.addEventListener('blur',()=>keys.clear());
@@ -2495,8 +2498,15 @@
     soundEnabled = !soundEnabled;
     soundToggle.textContent = soundEnabled ? '♫ Музыка и звук: вкл.' : '♫ Музыка и звук: выкл.';
     soundToggle.setAttribute('aria-pressed', String(soundEnabled));
-    if (soundEnabled) { playSound('coin'); startMusic(); }
-    else stopMusic();
+    if (soundEnabled) {
+      const context=getAudioContext();
+      if(context && context.state==='running') playSound('coin');
+      else if(context){
+        try{context.resume().then(()=>playSound('coin')).catch(()=>showToast('Разрешите звук для этой страницы в браузере',2.4));}
+        catch(_){showToast('Разрешите звук для этой страницы в браузере',2.4);}
+      }
+      if(mode==='playing')startMusic(true);
+    } else stopMusic();
   });
   requestAnimationFrame(frame);
 })();

@@ -45,3 +45,11 @@
 - Holding E through the cooldown no longer triggers an automatic reactivation when the timer expires; the key must be released and pressed again.
 - Added a Russian user guide covering launch, controls, gameplay, difficulty modes, the Blanket ability, saving, and the final boss.
 - Updated the English and Russian README descriptions to match the current launch and ability behavior.
+
+
+## v25 — Third blanket contact no longer causes damage
+
+- Fixed the third-contact collision result: it now only tears the blanket, starts cooldown, and preserves the player's life.
+- Collisions after the blanket has broken remain dangerous during cooldown.
+- Updated both README files to describe the corrected ability behavior.
+- Removed the temporary text-only manual that was added by mistake.

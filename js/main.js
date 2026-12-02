@@ -456,15 +456,15 @@
       showToast('Одеяло выдержало касание '+p.blanketHits+' / 2', 1.05);
       return true;
     }
-    // Третье новое касание срывает укрытие, отнимает жизнь и запускает перезарядку.
-    // Это тот же механизм завершения активации, что и при ручном отпускании E.
+    // Третье новое касание только срывает укрытие: сам контакт не наносит урон
+    // и не отнимает жизнь. Следующие столкновения во время перезарядки опасны.
     finishBlanketActivation(p, 'blanketBreak', true);
     p.blanketHits = 0;
     p.blanketBreakAnim = .72;
     p.blanketContacts.clear();
     addParticles(p.x+p.w/2,p.y+18,'#d9c18a',18);
-    showToast('Одеяло сорвано! Перезарядка — 10 секунд. Потеряна жизнь.', 2.0);
-    return false;
+    showToast('Одеяло сорвано! Перезарядка — 10 секунд. Жизнь сохранена.', 2.0);
+    return true;
   }
 
   function clampValue(value, min, max) { return Math.max(min, Math.min(max, value)); }

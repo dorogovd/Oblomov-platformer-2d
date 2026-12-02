@@ -512,11 +512,140 @@
     startMenuMusic(false);
   }
 
-  function readLeaderboard() {
+  const LEADERBOARD_DB_NAME = 'oblomov_platformer_storage_v1';
+  const LEADERBOARD_DB_STORE = 'records';
+  let leaderboardDbPromise = null;
+  let leaderboardMemoryCache = null;
+
+  function normalizeLeaderboardRecords(records) {
+    if (!Array.isArray(records)) return [];
+    return records.filter(record =>
+      record && typeof record.name === 'string' &&
+      Number.isFinite(Number(record.score))
+    );
+  }
+
+  function sortLeaderboardRecords(records) {
+    return normalizeLeaderboardRecords(records).sort((a,b) =>
+      Number(b.score)-Number(a.score) ||
+      Number(a.timeSeconds||0)-Number(b.timeSeconds||0) ||
+      Number(b.coins||0)-Number(a.coins||0)
+    ).slice(0,100);
+  }
+
+  function mergeLeaderboardRecords(...lists) {
+    const seen = new Set();
+    const merged = [];
+    for (const list of lists) {
+      for (const record of normalizeLeaderboardRecords(list)) {
+        const identity = record.createdAt
+          ? String(record.createdAt)+'|'+record.name+'|'+record.score
+          : [record.name,record.score,record.timeSeconds||0,record.coins||0,record.difficulty||''].join('|');
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        merged.push(record);
+      }
+    }
+    return sortLeaderboardRecords(merged);
+  }
+
+  function openLeaderboardDatabase() {
+    if (leaderboardDbPromise) return leaderboardDbPromise;
+    leaderboardDbPromise = new Promise((resolve,reject) => {
+      let request;
+      try {
+        if (!window.indexedDB) throw new Error('IndexedDB недоступна в этом браузере или режиме просмотра.');
+        request = window.indexedDB.open(LEADERBOARD_DB_NAME,1);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains(LEADERBOARD_DB_STORE)) {
+          database.createObjectStore(LEADERBOARD_DB_STORE);
+        }
+      };
+      request.onsuccess = () => {
+        const database = request.result;
+        database.onversionchange = () => database.close();
+        resolve(database);
+      };
+      request.onerror = () => reject(request.error || new Error('Не удалось открыть IndexedDB.'));
+      request.onblocked = () => reject(new Error('Открытие IndexedDB заблокировано другой вкладкой.'));
+    });
+    return leaderboardDbPromise;
+  }
+
+  async function readIndexedLeaderboardRecords() {
+    const database = await openLeaderboardDatabase();
+    return new Promise((resolve,reject) => {
+      let transaction;
+      try {
+        transaction = database.transaction(LEADERBOARD_DB_STORE,'readonly');
+        const request = transaction.objectStore(LEADERBOARD_DB_STORE).get('top-records');
+        request.onsuccess = () => resolve(normalizeLeaderboardRecords(request.result));
+        request.onerror = () => reject(request.error || new Error('Не удалось прочитать IndexedDB.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Чтение IndexedDB прервано.'));
+      } catch (error) { reject(error); }
+    });
+  }
+
+  async function writeIndexedLeaderboardRecords(records) {
+    const database = await openLeaderboardDatabase();
+    return new Promise((resolve,reject) => {
+      let transaction;
+      try {
+        transaction = database.transaction(LEADERBOARD_DB_STORE,'readwrite');
+        transaction.objectStore(LEADERBOARD_DB_STORE).put(sortLeaderboardRecords(records),'top-records');
+        transaction.oncomplete = () => resolve(true);
+        transaction.onerror = () => reject(transaction.error || new Error('Не удалось записать IndexedDB.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Запись IndexedDB прервана.'));
+      } catch (error) { reject(error); }
+    });
+  }
+
+  async function loadLeaderboardRecords() {
+    let localRecords = [];
     try {
-      const records=JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]');
-      return Array.isArray(records)?records.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(Number(r.score))):[];
-    } catch (_) { return []; }
+      const storage = window.localStorage;
+      const saved = storage.getItem(LEADERBOARD_KEY);
+      localRecords = normalizeLeaderboardRecords(saved ? JSON.parse(saved) : []);
+    } catch (_) {
+      // При запрещённом или переполненном localStorage используем IndexedDB ниже.
+    }
+
+    let indexedRecords = [];
+    try { indexedRecords = await readIndexedLeaderboardRecords(); }
+    catch (_) { /* Резервное хранилище может быть недоступно, например, в приватном режиме. */ }
+
+    leaderboardMemoryCache = mergeLeaderboardRecords(localRecords,indexedRecords,leaderboardMemoryCache||[]);
+    return leaderboardMemoryCache.slice();
+  }
+
+  async function persistLeaderboardRecords(records) {
+    const sortedRecords = sortLeaderboardRecords(records);
+    let localStorageError = null;
+    try {
+      window.localStorage.setItem(LEADERBOARD_KEY,JSON.stringify(sortedRecords));
+      leaderboardMemoryCache = sortedRecords;
+      return {storage:'localStorage'};
+    } catch (error) {
+      localStorageError = error;
+    }
+
+    try {
+      await writeIndexedLeaderboardRecords(sortedRecords);
+      leaderboardMemoryCache = sortedRecords;
+      return {storage:'IndexedDB'};
+    } catch (indexedError) {
+      leaderboardMemoryCache = sortedRecords;
+      return {
+        storage:'memory',
+        error:'localStorage: '+(localStorageError && (localStorageError.name+': '+localStorageError.message) || 'ошибка записи')+
+          '; IndexedDB: '+(indexedError && (indexedError.name+': '+indexedError.message) || 'ошибка записи')
+      };
+    }
   }
 
   function formatRunTime(seconds) {
@@ -531,13 +660,9 @@
     return 1000 + totalCoins*100 + enemyStomps*50 + lives*250 + timeBonus;
   }
 
-  function renderLeaderboard() {
+  async function renderLeaderboard() {
     leaderboardBody.textContent='';
-    const records=readLeaderboard().sort((a,b)=>
-      Number(b.score)-Number(a.score) ||
-      Number(a.timeSeconds)-Number(b.timeSeconds) ||
-      Number(b.coins)-Number(a.coins)
-    ).slice(0,20);
+    const records=(await loadLeaderboardRecords()).slice(0,20);
     for(let index=0;index<20;index++){
       const record=records[index];
       const row=document.createElement('tr');
@@ -559,38 +684,58 @@
     if (mode !== 'menu') stopMusic();
     mode='menu';
     keys.clear();jumpQueued=false;
-    renderLeaderboard();
+    renderLeaderboard().catch(error=>showToast('Не удалось открыть таблицу рекордов: '+error.message,3));
     showOverlay('Лучшие прохождения','Таблица рекордов','Результаты отсортированы по очкам; при равенстве выше место у более быстрого прохождения.','Главное меню','Очки: победа + монеты + прыжки на противниках + оставшиеся жизни + бонус за время.',showMainMenu);
     leaderboardPanel.hidden=false;
     modal.classList.add('book-menu');
     startMenuMusic(false);
   }
 
-  function saveRunResult() {
-    const name=playerNameInput.value.trim().replace(/\s+/g,' ');
-    if(name.length<2||name.length>20||!/^[\p{L}\p{N} ._'-]{2,20}$/u.test(name)){
+  async function saveRunResult() {
+    const name=playerNameInput.value.trim().replace(/\\s+/g,' ');
+    if(name.length<2||name.length>20||!/^[\\p{L}\\p{N} ._'-]{2,20}$/u.test(name)){
       resultSaveStatus.textContent='Введите имя длиной от 2 до 20 символов.';
       resultSaveStatus.classList.add('error');
       playerNameInput.focus();
       return;
     }
+    saveResultButton.disabled=true;
+    saveResultButton.textContent='Сохранение…';
+    resultSaveStatus.textContent='';
+    resultSaveStatus.classList.remove('error');
+
     const timeSeconds=Math.round(elapsed);
     const timeBonus=Math.max(0,3600-Math.floor(elapsed)*6);
     const score=calculateRunScore();
     const record={name,score,coins:totalCoins,enemyStomps,lives,timeSeconds,difficulty:difficultyId,createdAt:Date.now(),timeBonus};
     try {
-      const records=readLeaderboard();
+      const records=await loadLeaderboardRecords();
       records.push(record);
-      records.sort((a,b)=>Number(b.score)-Number(a.score)||Number(a.timeSeconds)-Number(b.timeSeconds));
-      localStorage.setItem(LEADERBOARD_KEY,JSON.stringify(records.slice(0,100)));
-      const position=records.findIndex(item=>item===record)+1;
-      resultSaveStatus.textContent=position<=20?'Результат сохранён — место в таблице: '+position+'.':'Результат сохранён. Пока он за пределами первой двадцатки.';
-      resultSaveStatus.classList.remove('error');
-      saveResultButton.disabled=true;
-      saveResultButton.textContent='Сохранено';
-    } catch (_) {
-      resultSaveStatus.textContent='Не удалось сохранить результат: браузер запретил запись данных.';
+      const sortedRecords=sortLeaderboardRecords(records);
+      const saveResult=await persistLeaderboardRecords(sortedRecords);
+      const position=sortedRecords.findIndex(item=>item===record)+1;
+      if(saveResult.storage==='localStorage'){
+        resultSaveStatus.textContent=position<=20?'Результат сохранён — место в таблице: '+position+'.':'Результат сохранён. Пока он за пределами первой двадцатки.';
+        saveResultButton.textContent='Сохранено';
+      }else if(saveResult.storage==='IndexedDB'){
+        resultSaveStatus.textContent=position<=20
+          ? 'Результат сохранён в резервном хранилище — место в таблице: '+position+'.'
+          : 'Результат сохранён в резервном хранилище.';
+        saveResultButton.textContent='Сохранено';
+      }else{
+        resultSaveStatus.textContent='Рекорд доступен в таблице до закрытия страницы, но браузер не разрешил постоянное сохранение. '+saveResult.error;
+        resultSaveStatus.classList.add('error');
+        saveResultButton.disabled=false;
+        saveResultButton.textContent='Повторить сохранение';
+      }
+      if(saveResult.storage!=='memory'){
+        resultSaveStatus.classList.remove('error');
+      }
+    } catch (error) {
+      resultSaveStatus.textContent='Не удалось сохранить рекорд. Ошибка: '+(error && error.message ? error.message : String(error));
       resultSaveStatus.classList.add('error');
+      saveResultButton.disabled=false;
+      saveResultButton.textContent='Повторить сохранение';
     }
   }
 

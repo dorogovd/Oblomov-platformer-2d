@@ -89,3 +89,8 @@
 - Added collision-aware obstacle and coin placement; generated items are checked against platforms, each other, enemy spawn positions, and door areas.
 - Reworked the room obstacle as a low velvet canopy and replaced the modern Nevsky scaffold with period-appropriate wooden poles, planks, and rope lashings.
 - Documented that leaderboard records are stored locally in the current browser and are not shared online.
+
+## v30 — Continuous music across browser tab changes
+
+- Fixed menu and in-game music restarting from the beginning when returning to the game tab.
+- Restores a suspended Web Audio context while preserving the active music timer and beat position; only starts a theme if playback had not begun yet.

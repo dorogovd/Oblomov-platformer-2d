@@ -441,7 +441,7 @@
       const base=src.enemies[i%src.enemies.length],layer=Math.floor(i/src.enemies.length),type=base.type;
       const dims={dust:[60,48],mouse:[36,24],spider:[36,36],goose:[36,36],bee:[36,24],crowd:[96,60],carriage:[132,72],clerk:[36,36],cab:[48,36]}[type]||[36,36];
       const w=snapGridSize(base.w||dims[0]),h=snapGridSize(base.h||dims[1]);
-      const y=snapGridY(type==='bee'?386:type==='dust'?(base.y??252):type==='spider'?(base.ceilingY??74)+36:FLOOR-h);
+      const y=snapGridY(type==='bee'?386-layer*72:type==='dust'?(base.y??252):type==='spider'?(base.ceilingY??74)+36:FLOOR-h);
       const target=snapGridX(layer===0?base.x:base.x+layer*144);
       const rawRadius=type==='spider'?0:Math.max(12,Math.min(48,(Number(base.max??base.min??base.x)-Number(base.min??base.x)-w)/2));
       const densityLimitedRadius=settings.enemyMultiplier>1.2?Math.min(rawRadius,12):rawRadius;

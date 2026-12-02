@@ -2383,6 +2383,7 @@
   }
 
   function drawPlayer(){
+    if(wakeState){drawSleepingOblomov();return;}
     const p=player;const x=p.x-camera;const y=p.y;
     const collect=p.collectAnim>0 ? Math.sin((1-p.collectAnim/.58)*Math.PI) : 0;
     const hurt=p.hurtAnim>0 ? Math.sin((1-p.hurtAnim/.62)*Math.PI) : 0;
@@ -3272,156 +3273,136 @@
     }
   }
 
-  function easeIntro(t){
+  function easeWake(t){
     t=Math.max(0,Math.min(1,t));
     return t*t*(3-2*t);
   }
 
-  function drawOpeningCutscene(){
-    if(!introState)return;
-    const t=introState.time;
-    const wake=easeIntro((t-1.55)/1.0),sit=easeIntro((t-2.45)/1.25);
-    const stand=easeIntro((t-4.0)/1.15),fade=easeIntro((t-5.75)/.55);
-    ctx.save();
-    ctx.fillStyle='rgba(28,28,24,.34)';ctx.fillRect(0,0,W,H);
-    ctx.strokeStyle='rgba(221,190,126,.86)';ctx.lineWidth=3;ctx.strokeRect(16,16,W-32,H-32);
-    ctx.strokeStyle='rgba(235,216,174,.42)';ctx.lineWidth=1;ctx.strokeRect(23,23,W-46,H-46);
-    ctx.fillStyle='rgba(47,40,31,.46)';ctx.fillRect(0,0,W,92);
-    ctx.fillStyle='#e9d8b7';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.fillText('ОДНО УТРО НА ГОРОХОВОЙ',W/2,50);
-
-    // Рассветное окно, тяжёлые шторы и золотистые солнечные лучи.
-    const win=ctx.createLinearGradient(600,82,790,290);
-    win.addColorStop(0,'#f8e9be');win.addColorStop(.42,'#d7cba8');win.addColorStop(1,'#82958a');
-    roundRect(ctx,604,86,218,224,5,'#4d3a2b','#c19b60');
-    roundRect(ctx,615,97,196,202,3,win,'#e1c385');
-    ctx.fillStyle='rgba(255,246,209,.42)';ctx.fillRect(710,98,4,200);ctx.fillRect(616,194,194,4);
-    ctx.fillStyle='rgba(247,220,154,.25)';
-    ctx.beginPath();ctx.moveTo(636,300);ctx.lineTo(693,300);ctx.lineTo(466,460);ctx.lineTo(344,460);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(730,300);ctx.lineTo(780,300);ctx.lineTo(835,460);ctx.lineTo(610,460);ctx.closePath();ctx.fill();
-    const curtain=ctx.createLinearGradient(590,0,635,0);
-    curtain.addColorStop(0,'#3b2528');curtain.addColorStop(.5,'#78433e');curtain.addColorStop(1,'#4a2d2c');
-    ctx.fillStyle=curtain;
-    ctx.beginPath();ctx.moveTo(590,75);ctx.quadraticCurveTo(620,172,590,318);ctx.lineTo(624,318);ctx.quadraticCurveTo(646,175,620,75);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(835,75);ctx.quadraticCurveTo(806,172,836,318);ctx.lineTo(802,318);ctx.quadraticCurveTo(782,175,805,75);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#c59c5e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(598,83);ctx.lineTo(611,310);ctx.moveTo(826,83);ctx.lineTo(814,310);ctx.stroke();
-
-    // Старые напольные часы и тёплое бра.
-    ctx.fillStyle='#4e3929';roundRect(ctx,133,132,67,182,7,ctx.fillStyle,'#b48c50');
-    ctx.fillStyle='#d6c399';ctx.beginPath();ctx.arc(166,169,22,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#765537';ctx.lineWidth=3;ctx.stroke();
-    ctx.strokeStyle='#51402d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(166,169);ctx.lineTo(166,153);ctx.moveTo(166,169);ctx.lineTo(178,175);ctx.stroke();
-    ctx.fillStyle='#d0b37c';ctx.fillRect(142,205,48,5);ctx.fillRect(142,290,48,5);
-    ctx.fillStyle='#e8ca85';ctx.beginPath();ctx.arc(218,240,4,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='rgba(247,207,121,.15)';ctx.beginPath();ctx.arc(218,240,35,0,Math.PI*2);ctx.fill();
-
-    // Пол из тёмного паркета и овальный ковёр с растительным орнаментом.
-    const parquet=ctx.createLinearGradient(0,420,0,540);
-    parquet.addColorStop(0,'#70513a');parquet.addColorStop(.38,'#4e392d');parquet.addColorStop(1,'#2d2825');
-    ctx.fillStyle=parquet;ctx.fillRect(0,420,W,120);
-    ctx.strokeStyle='rgba(220,184,124,.20)';ctx.lineWidth=1;
-    for(let y=438;y<540;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-    for(let x=0;x<W;x+=94){ctx.beginPath();ctx.moveTo(x,420);ctx.lineTo(x-22,540);ctx.stroke();}
-    ctx.fillStyle='#4b2d31';ctx.strokeStyle='#c19b60';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(482,463,323,38,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(224,190,126,.66)';ctx.lineWidth=1;
-    ctx.beginPath();ctx.ellipse(482,463,308,29,0,0,Math.PI*2);ctx.stroke();
-    for(let i=0;i<24;i++){
-      const a=i*Math.PI/12,rx=482+Math.cos(a)*295,ry=463+Math.sin(a)*26;
-      ctx.fillStyle='#d2ae6b';ctx.beginPath();ctx.arc(rx,ry,2,0,Math.PI*2);ctx.fill();
+  function drawBedroomBed(){
+    if(level.kind!=='room'||levelIndex!==0)return;
+    const x=34-camera;
+    if(x>W+240||x+250<-40)return;
+    ctx.save();ctx.translate(x,0);
+    ctx.fillStyle='rgba(34,25,18,.30)';ctx.beginPath();ctx.ellipse(111,461,112,11,0,0,Math.PI*2);ctx.fill();
+    const wood=ctx.createLinearGradient(0,332,0,470);
+    wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');
+    // Four carved legs.
+    for(const lx of [8,42,183,216]){
+      roundRect(ctx,lx,409,12,59,3,wood,'#bd955a');
+      ctx.fillStyle='#a98049';ctx.beginPath();ctx.ellipse(lx+6,466,10,4,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='rgba(221,184,119,.62)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(lx+3,418);ctx.lineTo(lx+3,458);ctx.stroke();
     }
-
-    // Резной диван с бархатной обивкой, пуговицами и золочёными подлокотниками.
-    ctx.fillStyle='rgba(25,21,18,.4)';ctx.beginPath();ctx.ellipse(482,445,275,28,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#523622';roundRect(ctx,218,309,530,121,22,ctx.fillStyle,'#b08a51');
-    const upholstery=ctx.createLinearGradient(0,310,0,422);
-    upholstery.addColorStop(0,'#74453d');upholstery.addColorStop(.55,'#493338');upholstery.addColorStop(1,'#2d2928');
-    roundRect(ctx,231,321,504,92,18,upholstery,'#d0a967');
-    ctx.strokeStyle='rgba(225,189,125,.55)';ctx.lineWidth=1.2;
-    for(let i=0;i<8;i++){
-      const tx=264+i*63;
-      ctx.beginPath();ctx.moveTo(tx,334);ctx.quadraticCurveTo(tx+13,355,tx,388);ctx.stroke();
-      ctx.fillStyle='#c5a06a';ctx.beginPath();ctx.arc(tx,361,2.4,0,Math.PI*2);ctx.fill();
-    }
-    ctx.fillStyle='#7e5636';roundRect(ctx,216,372,536,57,12,ctx.fillStyle,'#d2ad68');
-    ctx.fillStyle='#3b2921';roundRect(ctx,236,415,22,33,4,ctx.fillStyle,'#a47c48');roundRect(ctx,710,415,22,33,4,ctx.fillStyle,'#a47c48');
-    for(const sx of [229,737]){
-      ctx.fillStyle='#7f5838';ctx.beginPath();ctx.ellipse(sx,354,25,35,0,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle='#d1a766';ctx.lineWidth=3;ctx.stroke();
-      ctx.fillStyle='#d9b56e';ctx.beginPath();ctx.arc(sx,337,4,0,Math.PI*2);ctx.fill();
-    }
-    const pillow=ctx.createLinearGradient(320,312,408,357);
-    pillow.addColorStop(0,'#e7d8b6');pillow.addColorStop(1,'#a9997c');
-    ctx.save();ctx.translate(365,348);ctx.rotate(-.08);roundRect(ctx,-56,-21,112,43,13,pillow,'#b38b51');
-    ctx.strokeStyle='rgba(124,86,48,.45)';ctx.lineWidth=1;ctx.strokeRect(-48,-14,96,29);ctx.restore();
-
-    // Обломов поднимается: корпус из горизонтального положения переходит в вертикальное.
-    const breath=Math.sin(t*2.8)*1.8*(1-wake);
-    const bodyX=484+stand*70,bodyY=351+stand*29-sit*7+breath,angle=sit*1.12+stand*.45;
-    const headX=bodyX-Math.cos(angle)*91,headY=bodyY-Math.sin(angle)*91-3;
-    ctx.save();ctx.translate(bodyX,bodyY);ctx.rotate(angle);
-    ctx.strokeStyle='#342c27';ctx.lineWidth=17;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(67,9);ctx.quadraticCurveTo(95,18,109+stand*7,30);ctx.moveTo(57,18);ctx.quadraticCurveTo(80,34,95+stand*9,38);ctx.stroke();
-    const robe=ctx.createLinearGradient(-60,-32,72,38);
-    robe.addColorStop(0,'#52634e');robe.addColorStop(.55,'#35483d');robe.addColorStop(1,'#26362f');
-    ctx.fillStyle=robe;ctx.strokeStyle='#c4a06a';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,0,92,39,-.06,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(224,195,139,.75)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-50,-18);ctx.quadraticCurveTo(-2,3,61,24);ctx.moveTo(-34,28);ctx.quadraticCurveTo(5,8,48,-25);ctx.stroke();
-    for(let i=0;i<4;i++){ctx.fillStyle='#d5b36f';ctx.beginPath();ctx.arc(22+i*12,-8+i*8,2.2,0,Math.PI*2);ctx.fill();}
-    ctx.fillStyle='#e6d5b4';ctx.beginPath();ctx.moveTo(-30,-28);ctx.lineTo(-10,-17);ctx.lineTo(-24,2);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(-30,28);ctx.lineTo(-10,14);ctx.lineTo(-20,-2);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#405449';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-26,-4);ctx.quadraticCurveTo(-44,-20-wake*18,-58-wake*8,-7-wake*34);ctx.stroke();
-    ctx.fillStyle='#d7b695';ctx.beginPath();ctx.arc(-58-wake*8,-7-wake*34,7,0,Math.PI*2);ctx.fill();
+    // High carved headboard.
+    roundRect(ctx,0,335,29,105,4,wood,'#d1aa6b');
+    roundRect(ctx,6,344,17,84,3,'#563726','#b38b52');
+    ctx.fillStyle='#9a7044';ctx.beginPath();ctx.ellipse(14.5,338,18,8,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#dfbd7d';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#d8b775';ctx.beginPath();ctx.arc(14,329,5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#d1ad70';ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(8,356);ctx.quadraticCurveTo(14,366,20,356);ctx.moveTo(8,388);ctx.quadraticCurveTo(14,398,20,388);ctx.stroke();
+    // Footboard and inset ornaments.
+    roundRect(ctx,207,365,30,75,4,wood,'#d1aa6b');
+    roundRect(ctx,213,373,18,56,3,'#593a28','#b38b52');
+    for(let i=0;i<3;i++){const ry=380+i*19;ctx.fillStyle='#c29a5a';ctx.beginPath();ctx.arc(222,ry,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#e0c58f';ctx.lineWidth=1;ctx.beginPath();ctx.arc(222,ry,2,0,Math.PI*2);ctx.stroke();}
+    ctx.fillStyle='#d8b775';ctx.beginPath();ctx.arc(222,358,5,0,Math.PI*2);ctx.fill();
+    // Side rail with gold piping and repeated floral carving.
+    roundRect(ctx,23,408,193,28,5,wood,'#c39b60');
+    ctx.strokeStyle='rgba(234,197,128,.78)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(30,414);ctx.quadraticCurveTo(119,430,208,414);ctx.stroke();
+    for(let i=0;i<9;i++){const px=39+i*20;ctx.fillStyle='#d2ae6b';ctx.beginPath();ctx.ellipse(px,423,3.2,5,0,0,Math.PI*2);ctx.fill();}
+    // Thick mattress, pressed cotton sheet and detailed pillow.
+    const mattress=ctx.createLinearGradient(0,377,0,419);
+    mattress.addColorStop(0,'#f1e4c9');mattress.addColorStop(.48,'#c6b28e');mattress.addColorStop(1,'#85765f');
+    roundRect(ctx,25,378,190,43,12,mattress,'#dfc99a');
+    ctx.strokeStyle='rgba(117,87,57,.44)';ctx.lineWidth=1.1;
+    for(let i=0;i<7;i++){const px=38+i*27;ctx.beginPath();ctx.moveTo(px,387);ctx.quadraticCurveTo(px-4,399,px,412);ctx.stroke();}
+    const pillow=ctx.createLinearGradient(34,358,97,399);
+    pillow.addColorStop(0,'#f5ecd8');pillow.addColorStop(1,'#b7a486');
+    roundRect(ctx,35,359,78,37,12,pillow,'#b68c58');
+    ctx.strokeStyle='rgba(151,120,76,.4)';ctx.lineWidth=1;ctx.strokeRect(41,365,66,25);
+    for(const px of [48,102]){ctx.fillStyle='#d3b275';ctx.beginPath();ctx.arc(px,378,1.6,0,Math.PI*2);ctx.fill();}
+    // Burgundy quilt with repeating embroidered rosettes.
+    const quilt=ctx.createLinearGradient(102,383,206,425);
+    quilt.addColorStop(0,'#8a4a42');quilt.addColorStop(.5,'#5b3035');quilt.addColorStop(1,'#33242a');
+    ctx.fillStyle=quilt;ctx.strokeStyle='#d2ad6f';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(107,380);ctx.quadraticCurveTo(153,369,207,389);ctx.lineTo(207,423);ctx.quadraticCurveTo(155,411,109,421);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(232,194,135,.6)';ctx.lineWidth=1;
+    for(let i=0;i<4;i++){const px=121+i*21;ctx.beginPath();ctx.moveTo(px,385);ctx.quadraticCurveTo(px+8,401,px,416);ctx.stroke();}
+    for(let i=0;i<5;i++){const px=119+i*18;ctx.fillStyle='#d6b477';ctx.beginPath();ctx.arc(px,399,2.2,0,Math.PI*2);ctx.fill();}
+    ctx.strokeStyle='#d9ba7b';ctx.lineWidth=2;for(const px of [113,205]){ctx.beginPath();ctx.moveTo(px,416);ctx.lineTo(px+5,428);ctx.stroke();}
+    ctx.fillStyle='#e0c17f';ctx.beginPath();ctx.arc(8,440,2.5,0,Math.PI*2);ctx.arc(229,440,2.5,0,Math.PI*2);ctx.fill();
     ctx.restore();
+  }
 
-    // Тяжёлое бордовое одеяло сползает на диван после пробуждения.
-    const blanketDrop=easeIntro((t-2.5)/1.65);
-    ctx.save();ctx.translate(486+blanketDrop*55,350+blanketDrop*29);ctx.rotate(blanketDrop*.34);
-    const blanket=ctx.createLinearGradient(-65,-25,95,34);
-    blanket.addColorStop(0,'#8a4c42');blanket.addColorStop(.55,'#572d31');blanket.addColorStop(1,'#31242a');
-    ctx.fillStyle=blanket;ctx.strokeStyle='#d0a45f';ctx.lineWidth=2.2;
-    ctx.beginPath();ctx.moveTo(-65,-18);ctx.quadraticCurveTo(-5,-42,57,-17);ctx.lineTo(95,18);ctx.quadraticCurveTo(34,45,-45,27);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(232,194,128,.62)';ctx.lineWidth=1;
-    ctx.beginPath();ctx.moveTo(-53,-12);ctx.quadraticCurveTo(1,-29,51,-11);ctx.lineTo(78,15);ctx.stroke();
+  function drawSleepingOblomov(){
+    if(!wakeState)return;
+    const t=wakeState.time;
+    const breathe=Math.sin(t*3.4)*1.5;
+    const wake=easeWake((t-1.45)/.72);
+    const sit=easeWake((t-2.05)/1.15);
+    const stand=easeWake((t-3.12)/1.48);
+    const blanket=easeWake((t-2.35)/.85);
+    const cx=126+stand*103;
+    const cy=388+stand*53-sit*5+breathe*(1-wake);
+    const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
+    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);ctx.scale(.68,.68);
+    // Subtle shadow on the mattress.
+    ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
+    // Slippers and soft dressing-gown legs.
+    ctx.strokeStyle='#bda780';ctx.lineWidth=15;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(34,4);ctx.quadraticCurveTo(58,12,68,21+stand*15);ctx.moveTo(42,9);ctx.quadraticCurveTo(68,18,78,27+stand*12);ctx.stroke();
+    ctx.strokeStyle='#5b4030';ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(67,21+stand*15);ctx.lineTo(78,24+stand*15);ctx.moveTo(77,27+stand*12);ctx.lineTo(88,30+stand*12);ctx.stroke();
+    // Rich green dressing gown with folded lapels and hand embroidery.
+    const robe=ctx.createLinearGradient(-40,-20,45,28);
+    robe.addColorStop(0,'#748b70');robe.addColorStop(.35,'#48634e');robe.addColorStop(.72,'#354c3e');robe.addColorStop(1,'#26392f');
+    ctx.fillStyle=robe;ctx.strokeStyle='#c7a46a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,0,54,20,-.04,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(230,206,153,.65)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(-38,-10);ctx.quadraticCurveTo(-8,5,35,13);ctx.moveTo(-31,12);ctx.quadraticCurveTo(0,-3,31,-13);ctx.stroke();
+    ctx.fillStyle='#e8d9bb';ctx.beginPath();ctx.moveTo(-27,-15);ctx.lineTo(-9,-7);ctx.lineTo(-20,8);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(-27,15);ctx.lineTo(-9,7);ctx.lineTo(-19,-8);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#d4b477';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(23,13);ctx.moveTo(-17,6);ctx.lineTo(18,-12);ctx.stroke();
+    for(let i=0;i<4;i++){ctx.fillStyle='#d6b878';ctx.beginPath();ctx.arc(8+i*7,-3+i*5,1.6,0,Math.PI*2);ctx.fill();}
+    // Arms move from the blanket to support the sitting motion.
+    ctx.strokeStyle='#314b3b';ctx.lineWidth=11;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-34,-3);ctx.quadraticCurveTo(-47,-16-wake*7,-48+sit*10,-8-sit*17);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(28,1);ctx.quadraticCurveTo(43,7,48+sit*5,16-sit*10);ctx.stroke();
+    ctx.fillStyle='#d6b391';ctx.beginPath();ctx.arc(-48+sit*10,-8-sit*17,5.5,0,Math.PI*2);ctx.arc(48+sit*5,16-sit*10,5.5,0,Math.PI*2);ctx.fill();
+    // Quilted blanket slides down the bed as he sits up.
+    ctx.save();ctx.translate(37+blanket*38,4+blanket*11);ctx.rotate(blanket*.18);
+    const cover=ctx.createLinearGradient(-18,-18,68,25);
+    cover.addColorStop(0,'#9a5147');cover.addColorStop(.48,'#633139');cover.addColorStop(1,'#38262c');
+    ctx.fillStyle=cover;ctx.strokeStyle='#d2ae70';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-27,-14);ctx.quadraticCurveTo(4,-27,34,-13);ctx.quadraticCurveTo(65,-5,75,17);ctx.quadraticCurveTo(35,31,-10,19);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(233,194,130,.65)';ctx.lineWidth=1;
+    for(let i=0;i<4;i++){const q=-14+i*18;ctx.beginPath();ctx.moveTo(q,-13);ctx.quadraticCurveTo(q+12,2,q+6,18);ctx.stroke();}
+    for(let i=0;i<5;i++){const q=-8+i*16;ctx.fillStyle='#d7b578';ctx.beginPath();ctx.arc(q,4+Math.sin(t*3+i)*1.2,2,0,Math.PI*2);ctx.fill();}
     ctx.restore();
-
-    // Пока герой спит, над подушкой поднимается едва заметное «хр-р».
-    if(t<1.7){
-      const snoreAlpha=1-t/1.7;
-      ctx.save();ctx.globalAlpha=snoreAlpha;
-      ctx.fillStyle='rgba(235,224,195,.82)';ctx.font='italic 15px Georgia';ctx.textAlign='center';
-      ctx.fillText('хр-р',318,280-Math.sin(t*3.2)*5);
-      ctx.strokeStyle='rgba(230,214,178,.68)';ctx.lineWidth=1;
-      ctx.beginPath();ctx.arc(338,263-Math.sin(t*3.2)*5,3,0,Math.PI*2);ctx.stroke();
+    // Face, tousled hair and a small moustache.
+    ctx.save();ctx.translate(-55,-3-sit*7);
+    ctx.fillStyle='#d8b391';ctx.beginPath();ctx.ellipse(0,0,17,19,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#bd8969';ctx.beginPath();ctx.ellipse(10,8,5,5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#49372b';ctx.beginPath();ctx.arc(0,-6,18,Math.PI,Math.PI*2);ctx.lineTo(17,-1);ctx.quadraticCurveTo(8,-7,4,-1);ctx.quadraticCurveTo(-7,-8,-16,7);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#2e2924';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-13,-9);ctx.quadraticCurveTo(-7,-17,-1,-10);ctx.moveTo(-2,-10);ctx.quadraticCurveTo(7,-17,13,-8);ctx.stroke();
+    ctx.fillStyle='#52392d';ctx.beginPath();ctx.ellipse(-14,7,3.5,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d0a17d';ctx.beginPath();ctx.moveTo(13,2);ctx.quadraticCurveTo(21,5,15,9);ctx.lineTo(10,7);ctx.fill();
+    if(wake>.58){
+      ctx.fillStyle='#f3e7d0';ctx.beginPath();ctx.ellipse(-4,2,3,3.7,0,0,Math.PI*2);ctx.ellipse(5,2,3,3.7,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(-3,2,1.5,0,Math.PI*2);ctx.arc(6,2,1.5,0,Math.PI*2);ctx.fill();
+    }else{
+      ctx.strokeStyle='#74513f';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-7,2);ctx.quadraticCurveTo(-4,4,-1,2);ctx.moveTo(2,2);ctx.quadraticCurveTo(5,4,8,2);ctx.stroke();
+    }
+    ctx.fillStyle='#51352c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(0,6,7,11);ctx.quadraticCurveTo(2,19,-5,14);ctx.fill();
+    ctx.restore();
+    // Soft snoring letters disappear as the eyes open.
+    if(t<1.8){
+      ctx.save();ctx.globalAlpha=(1-t/1.8)*.9;
+      ctx.fillStyle='#f2e4c6';ctx.font='italic 16px Georgia';ctx.textAlign='center';
+      ctx.fillText('хр-р…',-67,-31-Math.sin(t*4)*4);
+      ctx.strokeStyle='rgba(241,221,185,.7)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.arc(-39,-42,3+Math.sin(t*3)*1,0,Math.PI*2);ctx.stroke();
       ctx.restore();
     }
-
-    // Лицо остаётся вертикальным; глаза открываются, усы и волосы оживают.
-    ctx.save();ctx.translate(headX,headY);
-    ctx.fillStyle='#3b2b24';ctx.beginPath();ctx.arc(0,-4,19,Math.PI,Math.PI*2);ctx.lineTo(17,4);ctx.quadraticCurveTo(0,20,-18,5);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#d9b998';ctx.beginPath();ctx.ellipse(0,4,16,19,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#8e6d52';ctx.lineWidth=1;ctx.stroke();
-    ctx.fillStyle='#3a2b25';ctx.beginPath();ctx.arc(-14,1,5,0,Math.PI*2);ctx.arc(13,1,4,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#d0a986';ctx.beginPath();ctx.moveTo(12,5);ctx.lineTo(22,9);ctx.lineTo(12,12);ctx.fill();
-    ctx.strokeStyle='#514038';ctx.lineWidth=1.5;
-    if(wake>.35){ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(10,2+Math.sin(t*3)*.5);ctx.stroke();}
-    else{ctx.beginPath();ctx.moveTo(5,2);ctx.quadraticCurveTo(8,5,11,2);ctx.stroke();}
-    ctx.fillStyle='#4d332c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(1,7,8,12);ctx.quadraticCurveTo(2,20,-5,14);ctx.fill();
-    ctx.strokeStyle='#f0d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-4,16);ctx.lineTo(7,16);ctx.stroke();
-    ctx.fillStyle='#3a2b24';ctx.beginPath();ctx.arc(-6,-9,5,Math.PI,Math.PI*2);ctx.arc(7,-11,5,Math.PI,Math.PI*2);ctx.fill();
-    ctx.restore();
-
-    // Пылинки в золотом утреннем луче.
-    for(let i=0;i<22;i++){
-      const px=590+(i*37+t*9)%260,py=110+(i*23+Math.sin(t*1.5+i)*12)%250;
-      ctx.fillStyle='rgba(255,231,171,'+(.18+.32*(.5+.5*Math.sin(elapsed*2+i)))+')';
-      ctx.beginPath();ctx.arc(px,py,1+(i%3)*.45,0,Math.PI*2);ctx.fill();
-    }
-    const caption=t<2.1?'Илья Ильич ещё видит сладкие сны…':t<4.2?'Солнце уже заглянуло в комнату.':'Пора в путь, Илья Ильич!';
-    ctx.fillStyle='rgba(35,42,34,.76)';roundRect(ctx,250,466,460,40,8,ctx.fillStyle,'rgba(219,188,128,.66)');
-    ctx.fillStyle='#f0dfbb';ctx.font='italic 19px Georgia';ctx.textAlign='center';ctx.fillText(caption,W/2,492);
-    ctx.fillStyle='rgba(235,218,185,.75)';ctx.font='10px Arial';ctx.fillText('НАЖМИТЕ ENTER, ЧТОБЫ НАЧАТЬ ПУТЕШЕСТВИЕ',W/2,526);
-    if(fade>0){ctx.fillStyle='rgba(25,30,25,'+fade+')';ctx.fillRect(0,0,W,H);}
     ctx.restore();
   }
 
@@ -3435,9 +3416,9 @@
     }
     drawBackground();
     drawEnvironmentDetails();
-    if(mode==='intro'){drawOpeningCutscene();return;}
     if (level.boss && level.boss.active) drawBossArenaBackdrop(level.boss);
     drawPlatforms();
+    drawBedroomBed();
     if (!(level.boss && level.boss.active)) {
       drawHazards();
       for(const coin of level.coins)drawCoin(coin);
@@ -3457,7 +3438,6 @@
   function frame(timestamp){
     const dt=Math.min(.033,(timestamp-lastTime)/1000||0);lastTime=timestamp;
     if(mode==='playing')update(dt);
-    else if(mode==='intro')updateOpeningIntro(dt);
     render();
     requestAnimationFrame(frame);
   }
@@ -3496,12 +3476,7 @@
   }
 
   document.addEventListener('keydown',e=>{
-    if(mode==='intro'&&introState){
-      if((e.code==='Enter'||e.code==='Space'||e.code==='Escape')&&!e.repeat){
-        e.preventDefault();introState.skipRequested=true;
-      }
-      return;
-    }
+    if(wakeState)return;
     // On the Russian layout KeyA/KeyD/KeyW/KeyS type ф/в/ц/ы.
     // Do not handle game shortcuts or call preventDefault while typing a result name.
     if(isTextEntryTarget(e.target))return;
@@ -3514,7 +3489,6 @@
   },{passive:false});
   document.addEventListener('keyup',e=>keys.delete(e.code));
   document.addEventListener('pointerdown',resumeAudioFromGesture,{capture:true});
-  canvas.addEventListener('pointerdown',()=>{if(mode==='intro'&&introState)introState.skipRequested=true;});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden || !musicEnabled || (mode!=='playing' && mode!=='menu') || !audioContext) return;
     const context=audioContext;

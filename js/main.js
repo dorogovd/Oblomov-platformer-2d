@@ -20,6 +20,9 @@
   const difficultyPicker = document.getElementById('difficultyPicker');
   const difficultySelect = document.getElementById('difficultySelect');
   const difficultyDescription = document.getElementById('difficultyDescription');
+  const modalExtraActions = document.getElementById('modalExtraActions');
+  const secondaryActionOne = document.getElementById('secondaryActionOne');
+  const secondaryActionTwo = document.getElementById('secondaryActionTwo');
 
   const W = 960, H = 540;
   const FLOOR = 470;
@@ -218,7 +221,7 @@
     return {
       active: false, defeated: false, fightStarted: false,
       x: 2530, homeX: 2530, y: FLOOR - 232, w: 350, h: 232,
-      triggerX: 2268, minX: 2280, maxX: 2790, dir: 1,
+      triggerX: 0, minX: 2280, maxX: 2790, dir: 1,
       arenaStartX: 2260, arenaEndX: 3160, arenaCameraX: 2220,
       arenaTransition: 0,
       phase: 1, phaseTime: 0, attackTimer: 1.0,
@@ -247,8 +250,10 @@
       right.x += adjustment;
     }
 
-    // Уровень сложности влияет на ширину опасных участков и количество противников.
-    const hazards = src.hazards.map(h => {
+    // У каждого мира собственная схема препятствий для каждого режима сложности.
+    // Дополнительно ширина препятствий масштабируется настройкой выбранного режима.
+    const hazardLayout = (src.hazardsByDifficulty && src.hazardsByDifficulty[difficultyId]) || src.hazards;
+    const hazards = hazardLayout.map(h => {
       const width = Math.max(26, Math.round(h.w * settings.hazardScale));
       return {...h, x: h.x + (h.w-width)/2, w: width};
     });
@@ -269,13 +274,16 @@
         phase: i*1.7
       };
     });
+    const boss = index === LEVELS.length - 1 ? createFinalBoss() : null;
+    // В третьем мире вход в дверь ведёт на арену. После победы та же дверь становится выходом.
+    if (boss) boss.triggerX = Math.max(boss.arenaStartX + 40, src.goal - 36);
     return {
       ...src,
       platforms,
       coins: src.coins.map((c,i) => ({x:c[0],y:c[1],r:10,collected:false,phase:i*.7})),
       enemies,
       hazards,
-      boss: index === LEVELS.length - 1 ? createFinalBoss() : null
+      boss
     };
   }
 
@@ -308,9 +316,39 @@
     modalKicker.textContent=kicker; modalTitle.textContent=title; modalText.textContent=text;
     mainAction.textContent=button; modalNote.textContent=note||'';
     difficultyPicker.hidden = !showDifficulty;
+    configureModalActions([]);
     mainAction.onclick=action; overlay.classList.remove('hidden');
   }
   function hideOverlay(){overlay.classList.add('hidden');}
+
+  function configureModalActions(actions) {
+    const buttons = [secondaryActionOne, secondaryActionTwo];
+    buttons.forEach((button,index) => {
+      const item = actions[index];
+      button.hidden = !item;
+      button.onclick = item ? item.action : null;
+      if (item) button.textContent = item.label;
+    });
+    modalExtraActions.hidden = !actions.length;
+  }
+
+  function showMainMenu() {
+    stopMusic();
+    keys.clear();
+    jumpQueued = false;
+    mode = 'menu';
+    const saved = readSave();
+    if (saved) {
+      difficultyId = DIFFICULTIES[saved.difficultyId] ? saved.difficultyId : 'medium';
+      difficultySelect.value = difficultyId;
+      updateDifficultyDescription();
+      const savedLevelName = LEVELS[saved.levelIndex].name;
+      showOverlay('Главное меню','С возвращением, Илья Ильич!','Сохранённый прогресс находится на главе «'+savedLevelName+'». Можно продолжить прохождение или начать новую игру.','Продолжить игру','Выберите сложность для новой игры; продолжение использует сохранённый режим.',resumeGame,true);
+      configureModalActions([{label:'Начать новую игру',action:startGame}]);
+    } else {
+      showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
+    }
+  }
   function showEnd(win) {
     if (win) {
       clearProgress(); stopMusic(); playSound('win');
@@ -1166,11 +1204,58 @@
 
   function drawHazards(){
     for(const h of level.hazards){
-      const x=h.x-camera;if(x+h.w<0||x>W)continue;
-      ctx.fillStyle='#544d40';roundRect(ctx,x,h.y,h.w,h.h,4,ctx.fillStyle,'#2f342d');
-      ctx.fillStyle='#d1b278';ctx.fillRect(x+7,h.y+5,h.w-14,4);
-      ctx.strokeStyle='#786449';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+8,h.y);ctx.lineTo(x+8,h.y-17);ctx.moveTo(x+h.w-8,h.y);ctx.lineTo(x+h.w-8,h.y-17);ctx.stroke();
-      ctx.fillStyle='#f0dfb9';ctx.font='9px Arial';ctx.textAlign='center';ctx.fillText('ПРИСЕСТЬ',x+h.w/2,h.y+16);
+      const x=h.x-camera;
+      if(x+h.w<0||x>W)continue;
+      ctx.save();
+      if(level.kind==='room'){
+        // В комнате путь перекрывает низкая резная балка старой мебели.
+        const wood=ctx.createLinearGradient(0,h.y-18,0,h.y+8);
+        wood.addColorStop(0,'#a77b48');wood.addColorStop(.45,'#765033');wood.addColorStop(1,'#432f24');
+        ctx.fillStyle='rgba(20,18,14,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
+        roundRect(ctx,x+5,h.y-9,7,h.h+12,3,'#513a28','#2f261d');
+        roundRect(ctx,x+h.w-12,h.y-9,7,h.h+12,3,'#513a28','#2f261d');
+        roundRect(ctx,x+1,h.y-19,h.w-2,18,5,wood,'#38291f');
+        roundRect(ctx,x+5,h.y+1,h.w-10,8,3,'#5b3b27','#30241c');
+        ctx.strokeStyle='rgba(231,190,126,.75)';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(x+10,h.y-12);ctx.lineTo(x+h.w-10,h.y-12);ctx.moveTo(x+12,h.y+4);ctx.lineTo(x+h.w-12,h.y+4);ctx.stroke();
+        for(let xx=x+15;xx<x+h.w-12;xx+=22){ctx.fillStyle='#d4ad70';ctx.beginPath();ctx.arc(xx,h.y-10,2,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle='#ead4a6';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('БЕРЕГИСЬ',x+h.w/2,h.y-23);
+      }else if(level.kind==='garden'){
+        // В Обломовке путь перегораживает тяжёлая низкая ветвь с листьями и свисающими лозами.
+        ctx.fillStyle='rgba(24,38,23,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.54,5,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#533d28';ctx.lineWidth=14;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(x-3,h.y-9);ctx.quadraticCurveTo(x+h.w*.46,h.y-28,x+h.w+3,h.y-6);ctx.stroke();
+        ctx.strokeStyle='#9b7442';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(x+4,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-31,x+h.w-2,h.y-11);ctx.stroke();
+        const leafCount=Math.max(3,Math.floor(h.w/18));
+        for(let i=0;i<leafCount;i++){
+          const lx=x+9+i*(h.w-18)/Math.max(1,leafCount-1);
+          const ly=h.y-12-Math.sin(i*.8)*7;
+          ctx.fillStyle=i%2?'#58794a':'#78935a';
+          ctx.beginPath();ctx.ellipse(lx,ly,10,5,(i%2?.45:-.45),0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='rgba(205,211,143,.55)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(lx-5,ly);ctx.lineTo(lx+5,ly);ctx.stroke();
+        }
+        ctx.strokeStyle='#6b8a52';ctx.lineWidth=3;
+        for(const vx of [x+14,x+h.w-14]){
+          ctx.beginPath();ctx.moveTo(vx,h.y-6);ctx.quadraticCurveTo(vx-5,h.y+5,vx+2,h.y+h.h+5);ctx.stroke();
+          ctx.fillStyle='#759357';ctx.beginPath();ctx.ellipse(vx+2,h.y+h.h,5,8,.35,0,Math.PI*2);ctx.fill();
+        }
+      }else{
+        // На Невском низкая металлическая перекладина строительных лесов.
+        const metal=ctx.createLinearGradient(0,h.y-15,0,h.y+6);
+        metal.addColorStop(0,'#9aa49c');metal.addColorStop(.48,'#58635e');metal.addColorStop(1,'#303a37');
+        ctx.fillStyle='rgba(15,20,20,.25)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
+        roundRect(ctx,x+6,h.y-10,7,h.h+13,2,'#45514d','#202a27');
+        roundRect(ctx,x+h.w-13,h.y-10,7,h.h+13,2,'#45514d','#202a27');
+        roundRect(ctx,x+1,h.y-17,h.w-2,16,3,metal,'#252e2b');
+        ctx.save();ctx.beginPath();ctx.rect(x+5,h.y-14,h.w-10,9);ctx.clip();
+        for(let sx=x-12;sx<x+h.w+12;sx+=17){ctx.strokeStyle='#e2b24e';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(sx,h.y-14);ctx.lineTo(sx+13,h.y-5);ctx.stroke();}
+        ctx.restore();
+        for(const bx of [x+10,x+h.w-10]){ctx.fillStyle='#e0b65f';ctx.beginPath();ctx.arc(bx,h.y-7,2.4,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle='#f1d39a';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('РЕМОНТ',x+h.w/2,h.y-22);
+      }
+      ctx.restore();
     }
   }
 
@@ -1962,11 +2047,19 @@
       ctx.fillStyle='#e7d89f';ctx.beginPath();ctx.arc(x+10,438,3,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#e5d7a6';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.fillText('УСАДЬБА',x,374);
     } else {
-      const open = !!(level.boss && level.boss.defeated);
+      const boss=level.boss;
+      const open = !boss || !boss.active || boss.defeated;
+      const label = boss && boss.defeated ? 'ВЫХОД' : boss && boss.active ? 'ЗАПЕРТО' : 'БОСС-АРЕНА';
       ctx.fillStyle=open?'#526e58':'#455a50';roundRect(ctx,x-36,335,72,135,4,ctx.fillStyle,'#e1c68c');
-      ctx.fillStyle='#c1a678';ctx.fillRect(x-27,345,54,125);ctx.fillStyle=open?'#789b76':'#344b43';ctx.fillRect(x-20,355,40,115);
+      ctx.fillStyle='#c1a678';ctx.fillRect(x-27,345,54,125);
+      ctx.fillStyle=open?'#789b76':'#344b43';ctx.fillRect(x-20,355,40,115);
+      if(open){
+        const glow=ctx.createRadialGradient(x,405,3,x,405,42);
+        glow.addColorStop(0,'rgba(239,205,121,.34)');glow.addColorStop(1,'rgba(239,205,121,0)');
+        ctx.fillStyle=glow;ctx.fillRect(x-43,360,86,92);
+      }
       ctx.fillStyle='#f1d17c';ctx.beginPath();ctx.arc(x+13,410,3,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#f0e3c2';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.fillText(open?'ВЫХОД':'ЗАПЕРТО',x,320);
+      ctx.fillStyle='#f0e3c2';ctx.font='bold 10px Georgia';ctx.textAlign='center';ctx.fillText(label,x,320);
       if(!open){ctx.strokeStyle='#e6c46f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,389,8,Math.PI,0);ctx.lineTo(x+8,403);ctx.lineTo(x-8,403);ctx.closePath();ctx.stroke();}
     }
     ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+7,49,9,0,0,Math.PI*2);ctx.fill();
@@ -2112,12 +2205,28 @@
     requestAnimationFrame(frame);
   }
 
+  function resumePausedGame(){
+    mode='playing';
+    keys.clear();
+    jumpQueued=false;
+    hideOverlay();
+    startMusic();
+  }
+
   function togglePause(){
     if(mode==='playing'){
       mode='paused';
+      keys.clear();
+      jumpQueued=false;
       stopMusic();
-      showOverlay('Передышка','Обломов задумался…','Путешествие остановлено. Можно перевести дух и продолжить с того же места.','Продолжить','Нажмите P или Esc, чтобы вернуться в игру',()=>{mode='playing';hideOverlay();startMusic();});
-    } else if(mode==='paused') {mode='playing';hideOverlay();startMusic();}
+      showOverlay('Передышка','Обломов задумался…','Путешествие остановлено. Можно продолжить с того же места, начать прохождение заново или вернуться в главное меню.','Продолжить','Нажмите P или Esc, чтобы вернуться в игру',resumePausedGame);
+      configureModalActions([
+        {label:'Начать с начала',action:startGame},
+        {label:'Главное меню',action:showMainMenu}
+      ]);
+    } else if(mode==='paused') {
+      resumePausedGame();
+    }
   }
 
   document.addEventListener('keydown',e=>{
@@ -2147,15 +2256,9 @@
 
   const savedAtLaunch = readSave();
   if (savedAtLaunch) {
-    difficultyId = savedAtLaunch.difficultyId || 'medium';
-    difficultySelect.value = difficultyId; updateDifficultyDescription();
-    const savedLevelName = LEVELS[savedAtLaunch.levelIndex].name;
-    showOverlay('Сохранение найдено','С возвращением, Илья Ильич!','Ваш прогресс сохранён на главе «'+savedLevelName+'». Можно продолжить сохранённую игру или выбрать сложность и начать заново. Выбор сложности применяется только к новой игре; продолжение использует сохранённый режим.','Продолжить игру','Для новой игры выберите режим сложности ниже.',resumeGame,true);
-    const restart = document.createElement('button');
-    restart.className = 'secondary'; restart.textContent = 'Начать сначала';
-    restart.onclick = startGame; mainAction.after(restart);
+    showMainMenu();
   } else {
-    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Перед началом выберите сложность: от этого зависит число жизней, количество противников и опасность препятствий. Помогите Обломову пройти три мира и добраться до финала.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
+    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира, а затем войти в дверь финальной арены.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
   }
   const soundToggle = document.getElementById('soundToggle');
   soundToggle.addEventListener('click', () => {

@@ -47,20 +47,6 @@
   function ceilGridX(v){return Math.ceil((v-1e-7)/WORLD_GRID)*WORLD_GRID;}
   function floorGridX(v){return Math.floor((v+1e-7)/WORLD_GRID)*WORLD_GRID;}
   function gridRect(r){return {...r,x:snapGridX(r.x),y:r.y===FLOOR?FLOOR:snapGridY(r.y),w:snapGridSize(r.w),h:snapGridSize(r.h)};}
-  // Иллюстрации персонажа: отдельные кадры прозрачного спрайт-листа.
-  const oblomovAtlas = new Image();
-  let oblomovAtlasReady = false;
-  oblomovAtlas.onload = () => { oblomovAtlasReady = true; };
-  oblomovAtlas.onerror = () => { oblomovAtlasReady = false; };
-  oblomovAtlas.src = 'assets/oblomov/oblomov-guide-character.svg?v=oblomov-guide-hero-20261202-4';
-  function drawOblomovAtlasFrame(frame,x,y,w,h,alpha=1,flip=false){
-    if(!oblomovAtlasReady||!oblomovAtlas.naturalWidth)return false;
-    ctx.save();ctx.globalAlpha*=alpha;
-    if(flip){ctx.translate(x*2+w,0);ctx.scale(-1,1);}
-    ctx.drawImage(oblomovAtlas,0,0,oblomovAtlas.naturalWidth,oblomovAtlas.naturalHeight,x,y,w,h);
-    ctx.restore();return true;
-  }
-
   const keys = new Set();
   let mode = 'menu';
   let levelIndex = 0;
@@ -510,7 +496,7 @@
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
-    wakeState={time:0,duration:6.8};
+    wakeState={time:0,duration:4.7};
   }
 
   function nextLevel() {
@@ -2486,214 +2472,80 @@
 
   function drawSleepingOblomov(){
     if(!wakeState)return;
-    const t=Math.min(wakeState.time,wakeState.duration);
-    const sit=easeWake((t-1.55)/1.65);
-    const push=easeWake((t-1.72)/.90);
-    const stand=easeWake((t-4.35)/1.35);
-    const blanket=easeWake((t-1.85)/2.55);
-    const finalPose=easeWake((t-5.86)/.62);
-    const cx=148+stand*147;
-    const cy=411+stand*12+Math.sin(t*3.1)*(1-sit)*1.05;
-    const rotation=-Math.PI/2*(1-sit)*(1-stand);
-    const bounce=Math.sin(Math.max(0,t-4.8)*8)*2.2*(stand*(1-stand));
-    const guideAlpha=oblomovAtlasReady?finalPose:0;
-    ctx.save();
-
-    // Утренний солнечный луч и пылинки остаются в комнате, а не двигаются вместе с героем.
-    const light=ctx.createRadialGradient(139-camera,392,4,139-camera,392,156);
-    light.addColorStop(0,'rgba(255,222,151,.27)');
-    light.addColorStop(.52,'rgba(255,215,145,.10)');
-    light.addColorStop(1,'rgba(255,215,145,0)');
-    ctx.fillStyle=light;ctx.fillRect(-10-camera,290,320,215);
-    for(let i=0;i<9;i++){
-      const phase=(t*.33+i*.139)%1;
-      const dx=70-camera+i*20+Math.sin(t*1.45+i)*5;
-      const dy=445-phase*116;
-      ctx.globalAlpha=(1-phase)*.38;
-      ctx.fillStyle='#fff0c9';
-      ctx.beginPath();ctx.arc(dx,dy,1.05+(i%3)*.45,0,Math.PI*2);ctx.fill();
-    }
-    ctx.globalAlpha=1;
-
-    // Обломов нарисован широкоплечим, мягким и округлым: живот, короткий кафтан,
-    // светлая рубаха, золотой пояс и тёмные кудри — как на обложке руководства.
-    ctx.save();
-    ctx.globalAlpha=1-guideAlpha;
-    ctx.translate(cx-camera,cy+bounce);
-    ctx.rotate(rotation);
-    ctx.scale(.97+Math.sin(t*2.4)*.005,.86);
-    
-    // Ноги в светлых домашних брюках и широкие тёмно-коричневые туфли.
-    ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle='#e3d4bd';ctx.lineWidth=15;
-    ctx.beginPath();
-    ctx.moveTo(-12,18);ctx.quadraticCurveTo(-20,31,-17,45);
-    ctx.moveTo(11,17);ctx.quadraticCurveTo(19,31,20,45);
-    ctx.stroke();
-    ctx.strokeStyle='#b9a17f';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-15,27);ctx.lineTo(-14,40);ctx.moveTo(13,27);ctx.lineTo(16,40);ctx.stroke();
-    roundRect(ctx,-30,42,27,12,6,'#60412e','#34241f');
-    roundRect(ctx,7,42,28,12,6,'#60412e','#34241f');
-    ctx.fillStyle='#a77a4e';ctx.fillRect(-25,45,13,2);ctx.fillRect(13,45,14,2);
-
-    // Левая и правая руки: сначала он упирается локтями в матрас, затем расправляется.
-    const armReach=push;
-    ctx.strokeStyle='#176078';ctx.lineWidth=16;ctx.lineCap='round';
-    ctx.beginPath();
-    ctx.moveTo(-27,-22);ctx.quadraticCurveTo(-43,-9-armReach*8,-42+armReach*12,8+armReach*12);
-    ctx.moveTo(27,-21);ctx.quadraticCurveTo(42,-8+armReach*7,40-armReach*7,9+armReach*13);
-    ctx.stroke();
-    ctx.strokeStyle='#d9ad7e';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-34,-15);ctx.quadraticCurveTo(-41,-3,-35,7);ctx.moveTo(34,-14);ctx.quadraticCurveTo(40,-1,34,8);ctx.stroke();
-    ctx.fillStyle='#e5b98d';
-    ctx.beginPath();ctx.ellipse(-42+armReach*12,8+armReach*12,7,6,-.2,0,Math.PI*2);ctx.ellipse(40-armReach*7,9+armReach*13,7,6,.2,0,Math.PI*2);ctx.fill();
-
-    // Широкий округлый кафтан с объёмным животом, полами и золотой отделкой.
-    const coat=ctx.createLinearGradient(-39,-26,39,35);
-    coat.addColorStop(0,'#2b8294');coat.addColorStop(.34,'#17657b');coat.addColorStop(.72,'#105268');coat.addColorStop(1,'#0b3e50');
-    ctx.fillStyle=coat;ctx.strokeStyle='#d3b16f';ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.moveTo(-26,-29);
-    ctx.quadraticCurveTo(-43,-23,-39,4);
-    ctx.quadraticCurveTo(-37,33,-15,35);
-    ctx.quadraticCurveTo(0,40,17,34);
-    ctx.quadraticCurveTo(39,26,38,2);
-    ctx.quadraticCurveTo(40,-22,23,-30);
-    ctx.quadraticCurveTo(0,-40,-26,-29);
-    ctx.closePath();ctx.fill();ctx.stroke();
-    // Мягкая выпуклость живота, заметная даже под кафтаном.
-    ctx.fillStyle='rgba(40,130,148,.38)';
-    ctx.beginPath();ctx.ellipse(0,7,31,25,-.02,0,Math.PI*2);ctx.fill();
-    // Светлая рубаха и раздвоенные лацканы.
-    ctx.fillStyle='#f0e2c7';ctx.strokeStyle='#b89a69';ctx.lineWidth=1.2;
-    ctx.beginPath();ctx.moveTo(-10,-29);ctx.lineTo(0,-20);ctx.lineTo(12,-30);ctx.lineTo(9,-2);ctx.lineTo(0,8);ctx.lineTo(-9,-2);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle='#176078';ctx.strokeStyle='#d3b16f';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-27,-28);ctx.lineTo(-9,-19);ctx.lineTo(-1,-3);ctx.lineTo(-12,3);ctx.quadraticCurveTo(-27,-10,-27,-28);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.moveTo(24,-28);ctx.lineTo(10,-19);ctx.lineTo(2,-3);ctx.lineTo(13,4);ctx.quadraticCurveTo(27,-10,24,-28);ctx.closePath();ctx.fill();ctx.stroke();
-    // Золотой кушак и две свисающие кисточки.
-    ctx.strokeStyle='#c59b5c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-31,17);ctx.quadraticCurveTo(0,25,31,16);ctx.stroke();
-    ctx.strokeStyle='#e5c27c';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-28,14);ctx.quadraticCurveTo(0,22,28,13);ctx.stroke();
-    ctx.fillStyle='#e0bc79';ctx.beginPath();ctx.ellipse(2,20,4,3,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#d6b574';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(11,20);ctx.lineTo(19,35);ctx.moveTo(19,35);ctx.lineTo(16,39);ctx.moveTo(19,35);ctx.lineTo(23,39);ctx.stroke();
-    for(let i=0;i<3;i++){ctx.fillStyle='#e2bf7b';ctx.beginPath();ctx.arc(-14+i*14,-7+i*2,1.5,0,Math.PI*2);ctx.fill();}
-
-    // Большая мягкая голова с пухлыми щеками и характерными растрёпанными кудрями.
-    ctx.save();ctx.translate(0,-47-sit*1.5);
-    ctx.fillStyle='#e7b98d';ctx.strokeStyle='#9a624b';ctx.lineWidth=1.6;
-    ctx.beginPath();ctx.ellipse(0,0,22,23,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#d99f79';ctx.beginPath();ctx.ellipse(11,8,9,10,0,0,Math.PI*2);ctx.fill();
-    const hair='#493329',hairHi='#765039';
-    ctx.fillStyle=hair;ctx.beginPath();ctx.moveTo(-21,2);
-    ctx.bezierCurveTo(-27,-14,-13,-29,1,-27);
-    ctx.bezierCurveTo(13,-32,25,-20,22,-7);
-    ctx.quadraticCurveTo(22,-1,17,3);
-    ctx.quadraticCurveTo(9,-5,2,-4);
-    ctx.quadraticCurveTo(-8,-11,-16,4);
-    ctx.closePath();ctx.fill();
-    // Неровная линия кудрей, хорошо читаемая в маленьком размере.
-    for(const c of [[-18,-15,7],[-11,-23,7],[-1,-26,7],[10,-23,7],[18,-15,6],[-21,-5,5],[4,-17,5]]){
-      ctx.fillStyle=hair;ctx.beginPath();ctx.arc(c[0],c[1],c[2],0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=hairHi;ctx.beginPath();ctx.arc(c[0]-1,c[1]-2,Math.max(2,c[2]*.42),0,Math.PI*2);ctx.fill();
-    }
-    ctx.fillStyle='#e4b489';ctx.beginPath();ctx.ellipse(-21,0,4,6,0,0,Math.PI*2);ctx.fill();
-    // Глаза закрыты в начале, затем сонно приоткрываются.
-    const eyeOpen=easeWake((t-1.18)/.55);
-    ctx.strokeStyle='#382a24';ctx.lineWidth=2.2;ctx.lineCap='round';
-    if(eyeOpen<.55){
-      ctx.beginPath();ctx.moveTo(-9,-2);ctx.quadraticCurveTo(-5,1,-1,-2);ctx.moveTo(6,-2);ctx.quadraticCurveTo(10,1,14,-2);ctx.stroke();
+    const t=wakeState.time;
+    const breathe=Math.sin(t*3.4)*1.5;
+    const wake=easeWake((t-1.45)/.72);
+    const sit=easeWake((t-2.05)/1.15);
+    const stand=easeWake((t-3.12)/1.48);
+    const blanket=easeWake((t-2.35)/.85);
+    const cx=127+stand*168;
+    const cy=386+stand*55+breathe*(1-wake);
+    const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
+    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
+    // Subtle shadow on the mattress.
+    ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
+    // Slippers and soft dressing-gown legs.
+    ctx.strokeStyle='#bda780';ctx.lineWidth=15;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(34,4);ctx.quadraticCurveTo(58,12,68,21+stand*15);ctx.moveTo(42,9);ctx.quadraticCurveTo(68,18,78,27+stand*12);ctx.stroke();
+    ctx.strokeStyle='#5b4030';ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(67,21+stand*15);ctx.lineTo(78,24+stand*15);ctx.moveTo(77,27+stand*12);ctx.lineTo(88,30+stand*12);ctx.stroke();
+    // Rich green dressing gown with folded lapels and hand embroidery.
+    const robe=ctx.createLinearGradient(-40,-20,45,28);
+    robe.addColorStop(0,'#748b70');robe.addColorStop(.35,'#48634e');robe.addColorStop(.72,'#354c3e');robe.addColorStop(1,'#26392f');
+    ctx.fillStyle=robe;ctx.strokeStyle='#c7a46a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,0,54,20,-.04,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(230,206,153,.65)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(-38,-10);ctx.quadraticCurveTo(-8,5,35,13);ctx.moveTo(-31,12);ctx.quadraticCurveTo(0,-3,31,-13);ctx.stroke();
+    ctx.fillStyle='#e8d9bb';ctx.beginPath();ctx.moveTo(-27,-15);ctx.lineTo(-9,-7);ctx.lineTo(-20,8);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(-27,15);ctx.lineTo(-9,7);ctx.lineTo(-19,-8);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#d4b477';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(23,13);ctx.moveTo(-17,6);ctx.lineTo(18,-12);ctx.stroke();
+    for(let i=0;i<4;i++){ctx.fillStyle='#d6b878';ctx.beginPath();ctx.arc(8+i*7,-3+i*5,1.6,0,Math.PI*2);ctx.fill();}
+    // Arms move from the blanket to support the sitting motion.
+    ctx.strokeStyle='#314b3b';ctx.lineWidth=11;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-34,-3);ctx.quadraticCurveTo(-47,-16-wake*7,-48+sit*10,-8-sit*17);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(28,1);ctx.quadraticCurveTo(43,7,48+sit*5,16-sit*10);ctx.stroke();
+    ctx.fillStyle='#d6b391';ctx.beginPath();ctx.arc(-48+sit*10,-8-sit*17,5.5,0,Math.PI*2);ctx.arc(48+sit*5,16-sit*10,5.5,0,Math.PI*2);ctx.fill();
+    // Quilted blanket slides down the bed as he sits up.
+    ctx.save();ctx.translate(37+blanket*38,4+blanket*11);ctx.rotate(blanket*.18);
+    const cover=ctx.createLinearGradient(-18,-18,68,25);
+    cover.addColorStop(0,'#9a5147');cover.addColorStop(.48,'#633139');cover.addColorStop(1,'#38262c');
+    ctx.fillStyle=cover;ctx.strokeStyle='#d2ae70';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-27,-14);ctx.quadraticCurveTo(4,-27,34,-13);ctx.quadraticCurveTo(65,-5,75,17);ctx.quadraticCurveTo(35,31,-10,19);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(233,194,130,.65)';ctx.lineWidth=1;
+    for(let i=0;i<4;i++){const q=-14+i*18;ctx.beginPath();ctx.moveTo(q,-13);ctx.quadraticCurveTo(q+12,2,q+6,18);ctx.stroke();}
+    for(let i=0;i<5;i++){const q=-8+i*16;ctx.fillStyle='#d7b578';ctx.beginPath();ctx.arc(q,4+Math.sin(t*3+i)*1.2,2,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+    // Face, tousled hair and a small moustache.
+    ctx.save();ctx.translate(-55,-3-sit*7);
+    ctx.fillStyle='#d8b391';ctx.beginPath();ctx.ellipse(0,0,17,19,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#bd8969';ctx.beginPath();ctx.ellipse(10,8,5,5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#49372b';ctx.beginPath();ctx.arc(0,-6,18,Math.PI,Math.PI*2);ctx.lineTo(17,-1);ctx.quadraticCurveTo(8,-7,4,-1);ctx.quadraticCurveTo(-7,-8,-16,7);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#2e2924';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-13,-9);ctx.quadraticCurveTo(-7,-17,-1,-10);ctx.moveTo(-2,-10);ctx.quadraticCurveTo(7,-17,13,-8);ctx.stroke();
+    ctx.fillStyle='#52392d';ctx.beginPath();ctx.ellipse(-14,7,3.5,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d0a17d';ctx.beginPath();ctx.moveTo(13,2);ctx.quadraticCurveTo(21,5,15,9);ctx.lineTo(10,7);ctx.fill();
+    if(wake>.58){
+      ctx.fillStyle='#f3e7d0';ctx.beginPath();ctx.ellipse(-4,2,3,3.7,0,0,Math.PI*2);ctx.ellipse(5,2,3,3.7,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(-3,2,1.5,0,Math.PI*2);ctx.arc(6,2,1.5,0,Math.PI*2);ctx.fill();
     }else{
-      const blink=Math.max(0,1-Math.abs(t-2.05)/.12);
-      const eyeH=2+eyeOpen*2.2*(1-blink*.85);
-      ctx.fillStyle='#fff0d9';ctx.beginPath();ctx.ellipse(-5,-2,3,eyeH,0,0,Math.PI*2);ctx.ellipse(10,-2,3,eyeH,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#2d2723';ctx.beginPath();ctx.arc(-4,-2,1.3,0,Math.PI*2);ctx.arc(11,-2,1.3,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#74513f';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-7,2);ctx.quadraticCurveTo(-4,4,-1,2);ctx.moveTo(2,2);ctx.quadraticCurveTo(5,4,8,2);ctx.stroke();
     }
-    ctx.strokeStyle='#493128';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(0,11);ctx.quadraticCurveTo(6,14,12,10);ctx.stroke();
+    ctx.fillStyle='#51352c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(0,6,7,11);ctx.quadraticCurveTo(2,19,-5,14);ctx.fill();
     ctx.restore();
-    ctx.restore();
-
-    // Одеяло сползает с крупной фигуры, открывая кафтан и пояс.
-    if(t<5.0){
-      const qx=173+blanket*27-camera,qy=407+blanket*22;
-      ctx.save();ctx.translate(qx,qy);ctx.rotate(-.05+blanket*.12);
-      const quilt=ctx.createLinearGradient(-45,-20,54,30);
-      quilt.addColorStop(0,'#a85e50');quilt.addColorStop(.46,'#783e43');quilt.addColorStop(1,'#3f2a31');
-      ctx.fillStyle=quilt;ctx.strokeStyle='#d7b574';ctx.lineWidth=2.2;
-      ctx.beginPath();ctx.moveTo(-52,-14);ctx.quadraticCurveTo(-17,-31,20,-21);
-      ctx.quadraticCurveTo(58,-5,54,21);ctx.quadraticCurveTo(3,39,-50,20);ctx.closePath();ctx.fill();ctx.stroke();
-      ctx.strokeStyle='rgba(241,204,145,.65)';ctx.lineWidth=1.1;
-      for(let i=0;i<5;i++){const xx=-39+i*19;ctx.beginPath();ctx.moveTo(xx,-14);ctx.quadraticCurveTo(xx+12,3,xx+7,25);ctx.stroke();}
-      for(let i=0;i<5;i++){ctx.fillStyle='#e5c27d';ctx.beginPath();ctx.arc(-36+i*18,3+Math.sin(t*3+i)*1.2,2,0,Math.PI*2);ctx.fill();}
-      ctx.restore();
-    }
-
-    // Сонные буквы исчезают, когда Обломов наконец открывает глаза.
-    if(t<1.6){
-      ctx.save();ctx.globalAlpha=(1-t/1.6)*.85;
-      ctx.fillStyle='#f2e2c4';ctx.font='italic 15px Georgia';ctx.textAlign='center';
-      ctx.fillText('хр-р…',72-camera,358-Math.sin(t*4)*3);
+    // Soft snoring letters disappear as the eyes open.
+    if(t<1.8){
+      ctx.save();ctx.globalAlpha=(1-t/1.8)*.9;
+      ctx.fillStyle='#f2e4c6';ctx.font='italic 16px Georgia';ctx.textAlign='center';
+      ctx.fillText('хр-р…',-67,-31-Math.sin(t*4)*4);
+      ctx.strokeStyle='rgba(241,221,185,.7)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.arc(-39,-42,3+Math.sin(t*3)*1,0,Math.PI*2);ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
-
-    // В самом конце поза плавно переходит в точную иллюстрацию с обложки руководства.
-    if(guideAlpha>0){
-      const heroH=104,heroW=heroH*(128/144);
-      drawOblomovAtlasFrame(0,cx-camera-heroW/2,FLOOR-heroH,heroW,heroH,guideAlpha,false);
-    }
   }
 
-  function drawOblomovGameSprite(p){
-    const speed=Math.abs(p.vx||0);
-    const moving=speed>22;
-    const phase=(p.anim||0)*1.25;
-    const breath=Math.sin(elapsed*2.15);
-    const baseH=p.crouching?84:104;
-    const baseW=baseH*(128/144);
-    const stride=moving?Math.sin(phase):0;
-    const bob=moving?Math.abs(Math.sin(phase*1.35))*2.8:breath*.8;
-    const stretchY=moving?1+Math.sin(phase*2)*.018:1+breath*.009;
-    const stretchX=moving?1-Math.sin(phase*2)*.012:1-breath*.005;
-    const hurt=p.hurtAnim>0?Math.sin(elapsed*37)*.035:0;
-    const flip=p.face<0;
-    if(p.invuln>0&&Math.floor(elapsed*13)%2===0)return;
-    const cx=p.x+p.w/2-camera;
-    const bottom=p.y+p.h;
-    ctx.save();
-    ctx.fillStyle='rgba(35,27,20,.25)';
-    ctx.beginPath();ctx.ellipse(cx,p.y+p.h+3,p.grounded?23:15,4,0,0,Math.PI*2);ctx.fill();
-    ctx.translate(cx,bottom-baseH/2+bob);
-    ctx.rotate((moving?(flip?-1:1)*.025:Math.sin(elapsed*1.2)*.012)+hurt);
-    ctx.scale(stretchX,stretchY);
-    const collect=p.collectAnim>0?1+.045*Math.sin((1-p.collectAnim/.58)*Math.PI):1;
-    const w=baseW*collect,h=baseH*collect;
-    drawOblomovAtlasFrame(0,-w/2,-h/2,w,h,1,flip);
-    ctx.restore();
-  }
-
-  function drawOblomovGameSprite(p){
-    const speed=Math.abs(p.vx||0);
-    let frame=8;
-    if(p.hurtAnim>0)frame=15;
-    else if(p.crouching)frame=14;
-    else if(!p.grounded)frame=p.vy<0?12:13;
-    else if(speed>112)frame=11;
-    else if(speed>24)frame=(Math.floor((p.anim||0)*1.3)%2)?9:10;
-    const size=p.crouching?94:108,cx=p.x+p.w/2-camera,bottom=p.y+p.h;
-    const bob=p.grounded&&speed>24?Math.sin((p.anim||0)*1.3)*2.1:(!p.grounded?Math.sin(elapsed*7)*1.3:0);
-    ctx.save();ctx.fillStyle='rgba(35,27,20,.25)';
-    ctx.beginPath();ctx.ellipse(cx,p.y+p.h+3,p.grounded?22:14,4,0,0,Math.PI*2);ctx.fill();
-    const scale=p.collectAnim>0?1+.045*Math.sin((1-p.collectAnim/.58)*Math.PI):1,drawSize=size*scale;
-    drawOblomovAtlasFrame(frame,cx-drawSize/2,bottom-drawSize+bob,drawSize,drawSize,1,p.face<0);
-    ctx.restore();
-  }
-
-  function drawPlayer(){
+      function drawPlayer(){
     if(wakeState){drawSleepingOblomov();return;}
-    const p=player;
-    if(oblomovAtlasReady&&!p.blanketActive){drawOblomovGameSprite(p);return;}
-    const x=p.x-camera;const y=p.y;
+    const p=player;const x=p.x-camera;const y=p.y;
     const collect=p.collectAnim>0 ? Math.sin((1-p.collectAnim/.58)*Math.PI) : 0;
     const hurt=p.hurtAnim>0 ? Math.sin((1-p.hurtAnim/.62)*Math.PI) : 0;
     if(!p.blanketActive && p.invuln>0 && Math.floor(elapsed*13)%2===0 && hurt<.08)return;
@@ -3591,7 +3443,7 @@
     if(level.kind!=='room'||levelIndex!==0)return;
     const x=36-camera;
     if(x>W+240||x+216<-40)return;
-    ctx.save();ctx.translate(x,FLOOR);ctx.scale(216/207,90/141);ctx.translate(0,-FLOOR);
+    ctx.save();ctx.translate(x,FLOOR);ctx.scale(216/207,144/141);ctx.translate(0,-FLOOR);
     ctx.fillStyle='rgba(34,25,18,.30)';ctx.beginPath();ctx.ellipse(111,461,112,11,0,0,Math.PI*2);ctx.fill();
     const wood=ctx.createLinearGradient(0,332,0,470);
     wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');
@@ -3642,80 +3494,7 @@
     ctx.restore();
   }
 
-  function drawSleepingOblomovVector(){
-    if(!wakeState)return;
-    const t=wakeState.time;
-    const breathe=Math.sin(t*3.4)*1.5;
-    const wake=easeWake((t-1.45)/.72);
-    const sit=easeWake((t-2.05)/1.15);
-    const stand=easeWake((t-3.12)/1.48);
-    const blanket=easeWake((t-2.35)/.85);
-    const cx=127+stand*168;
-    const cy=386+stand*55+breathe*(1-wake);
-    const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
-    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
-    // Subtle shadow on the mattress.
-    ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
-    // Slippers and soft dressing-gown legs.
-    ctx.strokeStyle='#bda780';ctx.lineWidth=15;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(34,4);ctx.quadraticCurveTo(58,12,68,21+stand*15);ctx.moveTo(42,9);ctx.quadraticCurveTo(68,18,78,27+stand*12);ctx.stroke();
-    ctx.strokeStyle='#5b4030';ctx.lineWidth=8;
-    ctx.beginPath();ctx.moveTo(67,21+stand*15);ctx.lineTo(78,24+stand*15);ctx.moveTo(77,27+stand*12);ctx.lineTo(88,30+stand*12);ctx.stroke();
-    // Rich green dressing gown with folded lapels and hand embroidery.
-    const robe=ctx.createLinearGradient(-40,-20,45,28);
-    robe.addColorStop(0,'#748b70');robe.addColorStop(.35,'#48634e');robe.addColorStop(.72,'#354c3e');robe.addColorStop(1,'#26392f');
-    ctx.fillStyle=robe;ctx.strokeStyle='#c7a46a';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,0,54,20,-.04,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(230,206,153,.65)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-38,-10);ctx.quadraticCurveTo(-8,5,35,13);ctx.moveTo(-31,12);ctx.quadraticCurveTo(0,-3,31,-13);ctx.stroke();
-    ctx.fillStyle='#e8d9bb';ctx.beginPath();ctx.moveTo(-27,-15);ctx.lineTo(-9,-7);ctx.lineTo(-20,8);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(-27,15);ctx.lineTo(-9,7);ctx.lineTo(-19,-8);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#d4b477';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(23,13);ctx.moveTo(-17,6);ctx.lineTo(18,-12);ctx.stroke();
-    for(let i=0;i<4;i++){ctx.fillStyle='#d6b878';ctx.beginPath();ctx.arc(8+i*7,-3+i*5,1.6,0,Math.PI*2);ctx.fill();}
-    // Arms move from the blanket to support the sitting motion.
-    ctx.strokeStyle='#314b3b';ctx.lineWidth=11;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(-34,-3);ctx.quadraticCurveTo(-47,-16-wake*7,-48+sit*10,-8-sit*17);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(28,1);ctx.quadraticCurveTo(43,7,48+sit*5,16-sit*10);ctx.stroke();
-    ctx.fillStyle='#d6b391';ctx.beginPath();ctx.arc(-48+sit*10,-8-sit*17,5.5,0,Math.PI*2);ctx.arc(48+sit*5,16-sit*10,5.5,0,Math.PI*2);ctx.fill();
-    // Quilted blanket slides down the bed as he sits up.
-    ctx.save();ctx.translate(37+blanket*38,4+blanket*11);ctx.rotate(blanket*.18);
-    const cover=ctx.createLinearGradient(-18,-18,68,25);
-    cover.addColorStop(0,'#9a5147');cover.addColorStop(.48,'#633139');cover.addColorStop(1,'#38262c');
-    ctx.fillStyle=cover;ctx.strokeStyle='#d2ae70';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(-27,-14);ctx.quadraticCurveTo(4,-27,34,-13);ctx.quadraticCurveTo(65,-5,75,17);ctx.quadraticCurveTo(35,31,-10,19);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(233,194,130,.65)';ctx.lineWidth=1;
-    for(let i=0;i<4;i++){const q=-14+i*18;ctx.beginPath();ctx.moveTo(q,-13);ctx.quadraticCurveTo(q+12,2,q+6,18);ctx.stroke();}
-    for(let i=0;i<5;i++){const q=-8+i*16;ctx.fillStyle='#d7b578';ctx.beginPath();ctx.arc(q,4+Math.sin(t*3+i)*1.2,2,0,Math.PI*2);ctx.fill();}
-    ctx.restore();
-    // Face, tousled hair and a small moustache.
-    ctx.save();ctx.translate(-55,-3-sit*7);
-    ctx.fillStyle='#d8b391';ctx.beginPath();ctx.ellipse(0,0,17,19,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#bd8969';ctx.beginPath();ctx.ellipse(10,8,5,5,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#49372b';ctx.beginPath();ctx.arc(0,-6,18,Math.PI,Math.PI*2);ctx.lineTo(17,-1);ctx.quadraticCurveTo(8,-7,4,-1);ctx.quadraticCurveTo(-7,-8,-16,7);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#2e2924';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-13,-9);ctx.quadraticCurveTo(-7,-17,-1,-10);ctx.moveTo(-2,-10);ctx.quadraticCurveTo(7,-17,13,-8);ctx.stroke();
-    ctx.fillStyle='#52392d';ctx.beginPath();ctx.ellipse(-14,7,3.5,6,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#d0a17d';ctx.beginPath();ctx.moveTo(13,2);ctx.quadraticCurveTo(21,5,15,9);ctx.lineTo(10,7);ctx.fill();
-    if(wake>.58){
-      ctx.fillStyle='#f3e7d0';ctx.beginPath();ctx.ellipse(-4,2,3,3.7,0,0,Math.PI*2);ctx.ellipse(5,2,3,3.7,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(-3,2,1.5,0,Math.PI*2);ctx.arc(6,2,1.5,0,Math.PI*2);ctx.fill();
-    }else{
-      ctx.strokeStyle='#74513f';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-7,2);ctx.quadraticCurveTo(-4,4,-1,2);ctx.moveTo(2,2);ctx.quadraticCurveTo(5,4,8,2);ctx.stroke();
-    }
-    ctx.fillStyle='#51352c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(0,6,7,11);ctx.quadraticCurveTo(2,19,-5,14);ctx.fill();
-    ctx.restore();
-    // Soft snoring letters disappear as the eyes open.
-    if(t<1.8){
-      ctx.save();ctx.globalAlpha=(1-t/1.8)*.9;
-      ctx.fillStyle='#f2e4c6';ctx.font='italic 16px Georgia';ctx.textAlign='center';
-      ctx.fillText('хр-р…',-67,-31-Math.sin(t*4)*4);
-      ctx.strokeStyle='rgba(241,221,185,.7)';ctx.lineWidth=1.2;
-      ctx.beginPath();ctx.arc(-39,-42,3+Math.sin(t*3)*1,0,Math.PI*2);ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  function render(){
+    function render(){
     ctx.clearRect(0,0,W,H);
     if(!level){
       const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#d8c6a0');g.addColorStop(1,'#6d7962');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);

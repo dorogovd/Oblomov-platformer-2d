@@ -443,8 +443,9 @@
       const w=snapGridSize(base.w||dims[0]),h=snapGridSize(base.h||dims[1]);
       const y=snapGridY(type==='bee'?386:type==='dust'?(base.y??252):type==='spider'?(base.ceilingY??74)+36:FLOOR-h);
       const target=snapGridX(layer===0?base.x:base.x+layer*144);
-      const rawRadius=type==='spider'?0:Math.max(24,Math.min(48,(Number(base.max??base.min??base.x)-Number(base.min??base.x)-w)/2));
-      const radius=type==='spider'?0:snapGridSize(rawRadius),candidates=[];
+      const rawRadius=type==='spider'?0:Math.max(12,Math.min(48,(Number(base.max??base.min??base.x)-Number(base.min??base.x)-w)/2));
+      const densityLimitedRadius=settings.enemyMultiplier>1.2?Math.min(rawRadius,12):rawRadius;
+      const radius=type==='spider'?0:snapGridSize(densityLimitedRadius),candidates=[];
       for(const f of floors)for(let x=ceilGridX(f.x+24);x<=floorGridX(f.x+f.w-w-24);x+=WORLD_GRID){
         if(x<180||Math.abs(x+w/2-goal)<144)continue;
         const patrolMin=Math.max(f.x+24,snapGridX(x-radius));

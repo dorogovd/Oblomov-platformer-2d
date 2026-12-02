@@ -792,6 +792,22 @@
   }
 
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
+  function wrapCanvasText(context,text,maxWidth){
+    const words=String(text??'').trim().split(/\\s+/).filter(Boolean);
+    const lines=[];
+    let line='';
+    for(const word of words){
+      const candidate=line?line+' '+word:word;
+      if(line && context.measureText(candidate).width>maxWidth){
+        lines.push(line);
+        line=word;
+      } else {
+        line=candidate;
+      }
+    }
+    if(line)lines.push(line);
+    return lines.length?lines:[''];
+  }
   function addParticles(x,y,color,count=8){
     for(let i=0;i<count;i++) particles.push({x,y,vx:(Math.random()-.5)*170,vy:-Math.random()*180,life:.55+Math.random()*.35,max:.9,color,size:2+Math.random()*4});
   }
@@ -2410,8 +2426,8 @@
     ctx.globalAlpha=.92*pulse;
     roundRect(ctx,cx-206,bannerY-25,412,54,15,'rgba(29,38,35,.94)','#e0bd7d');
     ctx.fillStyle='#f0d7a2';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold 17px Georgia';ctx.fillText('ФАЗА '+(tr.to===4?'ФИНАЛ':tr.to)+' · '+titles[tr.to],cx,bannerY-7);
-    ctx.font='12px Georgia';ctx.fillStyle='#e9d8bd';ctx.fillText(subtitles[tr.to],cx,bannerY+13);
+    ctx.font='bold 17px Georgia';ctx.fillText('ФАЗА '+(tr.to===4?'ФИНАЛ':tr.to)+' · '+titles[tr.to],cx,bannerY-7,382);
+    ctx.font='12px Georgia';ctx.fillStyle='#e9d8bd';ctx.fillText(subtitles[tr.to],cx,bannerY+13,382);
     ctx.restore();
   }
 
@@ -2476,7 +2492,7 @@
       roundRect(ctx,barX+i*(segment+gap),barY,segment,10,3,ctx.fillStyle,'rgba(255,231,195,.25)');
     }
     const phaseNames={1:'I · Останься дома! Часы скрыты',2:'II · Завтра всё успеешь! Часы скрыты',3:'III · Ещё пять минут! Часы открыты — используйте подушку-ступень'};
-    ctx.fillStyle='#d9c99f';ctx.font='10px Arial';ctx.fillText(phaseNames[boss.phase],480,116);
+    ctx.fillStyle='#d9c99f';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(phaseNames[boss.phase],480,116,370);
   }
 
   function drawGoal(){
@@ -2595,9 +2611,7 @@
       const x=850+i*18;ctx.fillStyle=i<lives?'#d96f5d':'rgba(217,111,93,.22)';
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();
     }
-    // Нижняя подсказка.
-    roundRect(ctx,16,493,928,31,6,'rgba(27,42,35,.70)','rgba(238,220,174,.16)');
-    ctx.fillStyle='#c8c8ad';ctx.font='11px Arial';ctx.textAlign='left';
+    // Нижняя подсказка. Длинные фразы автоматически переносятся внутри плашки.
     const hint = level.boss && level.boss.active && !level.boss.defeated
       ? (level.boss.phase===3
         ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
@@ -2605,13 +2619,31 @@
           ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! КРАСНАЯ РАМКА — ХИТБОКС, КАСАНИЕ ОПАСНО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
           : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
       : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
-    if(level.boss && level.boss.active && !level.boss.defeated) ctx.font='bold 10px Arial';
-    ctx.fillText(hint,29,513);
+    const hintFont=level.boss && level.boss.active && !level.boss.defeated?'bold 10px Arial':'11px Arial';
+    ctx.font=hintFont;
+    const hintLines=wrapCanvasText(ctx,hint,884);
+    const hintLineHeight=13;
+    const hintHeight=Math.max(31,hintLines.length*hintLineHeight+12);
+    const hintY=H-hintHeight-16;
+    roundRect(ctx,16,hintY,928,hintHeight,6,'rgba(27,42,35,.70)','rgba(238,220,174,.16)');
+    ctx.fillStyle='#c8c8ad';ctx.textAlign='left';ctx.textBaseline='middle';
+    const hintStartY=hintY+(hintHeight-hintLines.length*hintLineHeight)/2+hintLineHeight/2;
+    hintLines.forEach((line,index)=>ctx.fillText(line,29,hintStartY+index*hintLineHeight,884));
+    ctx.textBaseline='alphabetic';
     if(toastTimer>0){
-      const tw=Math.min(560,Math.max(240,ctx.measureText(toast).width+44));
-      const toastY = level && level.boss && level.boss.active && !level.boss.defeated ? 130 : 77;
-      roundRect(ctx,(W-tw)/2,toastY,tw,33,7,'rgba(45,58,47,.94)','rgba(238,213,157,.42)');
-      ctx.fillStyle='#f0d99e';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText(toast,W/2,toastY+21);
+      ctx.save();
+      ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+      const toastLines=wrapCanvasText(ctx,toast,720);
+      const toastLineHeight=16;
+      const toastWidth=Math.min(W-32,Math.max(240,Math.max(...toastLines.map(line=>ctx.measureText(line).width))+36));
+      const toastHeight=16+toastLines.length*toastLineHeight;
+      const preferredToastY=level && level.boss && level.boss.active && !level.boss.defeated?130:77;
+      const toastY=Math.min(preferredToastY,H-toastHeight-12);
+      roundRect(ctx,(W-toastWidth)/2,toastY,toastWidth,toastHeight,7,'rgba(45,58,47,.94)','rgba(238,213,157,.42)');
+      ctx.fillStyle='#f0d99e';
+      const toastStartY=toastY+8+toastLineHeight/2;
+      toastLines.forEach((line,index)=>ctx.fillText(line,W/2,toastStartY+index*toastLineHeight,toastWidth-28));
+      ctx.restore();
     }
   }
 

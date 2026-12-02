@@ -2615,7 +2615,7 @@
 
     // Одеяло сползает с крупной фигуры, открывая кафтан и пояс.
     if(t<5.0){
-      const qx=130+blanket*27-camera,qy=407+blanket*22;
+      const qx=173+blanket*27-camera,qy=407+blanket*22;
       ctx.save();ctx.translate(qx,qy);ctx.rotate(-.05+blanket*.12);
       const quilt=ctx.createLinearGradient(-45,-20,54,30);
       quilt.addColorStop(0,'#a85e50');quilt.addColorStop(.46,'#783e43');quilt.addColorStop(1,'#3f2a31');

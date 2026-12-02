@@ -49,10 +49,37 @@
                 </svg>
               </div>
               <p class="book-caption">Три мира.<br>Одно пробуждение.</p>
+              <p class="book-caption victory-caption" id="victoryCaption" hidden>Покой побеждён.<br>Настало утро.</p>
               <div class="book-imprint">ПО МОТИВАМ РОМАНА<br>И. А. ГОНЧАРОВА</div>
               <div class="book-page-number">✦ &nbsp; 1859 &nbsp; ✦</div>
             </aside>
             <div class="book-right-page">
+              <div class="victory-artwork" id="victoryArtwork" hidden aria-hidden="true">
+                <svg viewBox="0 0 540 150" role="presentation">
+                  <defs>
+                    <linearGradient id="victoryDawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8edce"/><stop offset="1" stop-color="#cba86e"/></linearGradient>
+                    <linearGradient id="victoryCurtain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#78433b"/><stop offset="1" stop-color="#392b2a"/></linearGradient>
+                  </defs>
+                  <rect x="3" y="3" width="534" height="144" rx="8" fill="#e8d6b1" stroke="#a27a45" stroke-width="2"/>
+                  <rect x="10" y="10" width="520" height="130" rx="5" fill="url(#victoryDawn)" stroke="#d4b77d"/>
+                  <path d="M170 112V34Q170 18 187 18H353Q370 18 370 34V112" fill="#564331" stroke="#805d38" stroke-width="5"/>
+                  <path d="M184 105V39Q184 30 194 30H346Q356 30 356 39V105Z" fill="#8b9b84" stroke="#d7ba7d" stroke-width="3"/>
+                  <path d="M270 31V105M190 70H350" stroke="#d4c08d" stroke-width="2"/>
+                  <circle cx="270" cy="73" r="28" fill="#f3d48c" opacity=".92"/>
+                  <path d="M236 78Q270 35 304 78" fill="none" stroke="#f8eab9" stroke-width="3"/>
+                  <path d="M270 16V4M230 25L221 14M310 25L319 14M213 55L199 51M327 55L341 51" stroke="#c59852" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M166 23Q145 38 151 75Q154 98 173 116L184 105Q171 77 179 49Z" fill="url(#victoryCurtain)" stroke="#b48b56" stroke-width="2"/>
+                  <path d="M374 23Q395 38 389 75Q386 98 367 116L356 105Q369 77 361 49Z" fill="url(#victoryCurtain)" stroke="#b48b56" stroke-width="2"/>
+                  <path d="M145 118Q270 102 395 118L395 130H145Z" fill="#3c4c3e" stroke="#b18b54" stroke-width="3"/>
+                  <path d="M163 120V134M377 120V134" stroke="#765338" stroke-width="7" stroke-linecap="round"/>
+                  <path d="M211 115Q270 103 329 115" fill="none" stroke="#d8bd83" stroke-width="2"/>
+                  <circle cx="270" cy="119" r="6" fill="#e4c37b" stroke="#89633b" stroke-width="1.5"/>
+                  <path d="M34 75Q54 44 74 75Q54 105 34 75ZM466 75Q486 44 506 75Q486 105 466 75Z" fill="none" stroke="#a27a45" stroke-width="2"/>
+                  <path d="M51 75Q54 61 67 57M489 75Q486 61 473 57" fill="none" stroke="#a27a45" stroke-width="1.5"/>
+                  <path d="M22 22H72M468 22H518M22 128H72M468 128H518" stroke="#b18b54" stroke-width="1.5"/>
+                  <path d="M24 24l9 0-9 9M516 24l-9 0 9 9M24 126l9 0-9-9M516 126l-9 0 9-9" fill="none" stroke="#a27a45" stroke-width="1.5"/>
+                </svg>
+              </div>
               <div class="kicker" id="modalKicker">Литературное приключение</div>
               <h2 id="modalTitle">Пора просыпаться, Илья Ильич!</h2>
               <p id="modalText">Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и победить Великую Обломовщину, чтобы окончательно проснуться.</p>
@@ -123,6 +150,6 @@
   <p class="footnote">Учебный проект: управляемый персонаж, 3 уровня с разными мирами, сбор монет, приседание и бег, противники, жизни, битва с боссом, спецприёмы, таблица рекордов.</p>
 </div>
 
-<script src="js/main.js?v=hazard-danger-animated-20261202-1"></script>
+<script src="js/main.js?v=victory-keyboard-hazard-20261202-1"></script>
 </body>
 </html>

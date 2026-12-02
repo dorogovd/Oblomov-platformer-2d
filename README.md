@@ -2,6 +2,8 @@
 
 A browser-based 2D platformer by **Dmitrii Dorogov**, inspired by Ivan Goncharov's novel *Oblomov*.
 
+The game opens in the bedroom itself: Oblomov snores in bed, wakes up, and gets to his feet without switching to a separate cutscene screen.
+
 Explore three themed worlds, collect coins, avoid enemies and hazards, choose one of four difficulty levels, use the blanket ability, and face the multi-phase final boss: Great Oblomovshchina.
 
 ## Features

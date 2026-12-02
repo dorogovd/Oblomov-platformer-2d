@@ -77,3 +77,15 @@
 - Added the author credit “Dmitrii Dorogov” to the game header and project documentation.
 - Added separate obstacle layouts for every world and difficulty: fewer, narrower obstacles and fewer enemies on Easy; a more spaced-out route on Medium; denser, wider obstacles on Hard and Oblomovshchina.
 - Replaced identical low-bar artwork with room-specific wooden beams, garden branches, and urban construction scaffolding.
+
+
+## v29 — Results leaderboard, audio recovery, and collision-safe layouts
+
+- Added a victory-screen name field and a local results leaderboard available from the main menu.
+- Added a transparent scoring formula: 1,000 completion points, 100 per collected coin, 50 per enemy stomp, 250 per remaining life, and a time bonus of up to 3,600 points. Paused/menu time is excluded.
+- Separated real coin collection from enemy-stomp rewards so the HUD and leaderboard report the actual coin count.
+- Persisted elapsed run time and enemy-stomp count in checkpoint saves.
+- Improved Web Audio recovery after browser suspension, tab switching, keyboard input, and sound-toggle interactions.
+- Added collision-aware obstacle and coin placement; generated items are checked against platforms, each other, enemy spawn positions, and door areas.
+- Reworked the room obstacle as a low velvet canopy and replaced the modern Nevsky scaffold with period-appropriate wooden poles, planks, and rope lashings.
+- Documented that leaderboard records are stored locally in the current browser and are not shared online.

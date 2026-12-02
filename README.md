@@ -22,11 +22,10 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 ## Getting started
 
 1. Download or clone this repository.
-2. Start a local web server in the project directory (for example, run `python -m http.server 8000`).
-3. Open `http://localhost:8000` in a modern browser.
-4. Select a difficulty and start the journey.
+2. Open `index.html` in a modern browser (Chrome, Firefox, Edge, or Safari).
+3. Select a difficulty and start the journey.
 
-A local server is required because the project loads its external JSON-free static assets (CSS, JavaScript, and artwork) as separate files. No third-party libraries or external services are required.
+You can also serve the project through a local HTTP server (for example, run `python -m http.server 8000` and open `http://localhost:8000`). No installation, build step, third-party libraries, or external services are required.
 
 ## Controls
 

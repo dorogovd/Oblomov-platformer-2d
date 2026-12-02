@@ -1638,10 +1638,39 @@
           for(let xx=x+5;xx<x+p.w;xx+=34){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx+12,p.y+70);ctx.stroke();}
           ctx.fillStyle='#514e49';ctx.fillRect(x,p.y+11,p.w,p.h-11);
         }
+      } else if(level.kind==='room'){
+        // Приподнятые поверхности в комнате — крышки сундуков, комодов и низких столиков.
+        const furniture=ctx.createLinearGradient(0,p.y,0,p.y+p.h);
+        furniture.addColorStop(0,'#b18a57');furniture.addColorStop(.22,'#80603d');furniture.addColorStop(1,'#493122');
+        roundRect(ctx,x,p.y,p.w,p.h,4,furniture,'#3a281c');
+        ctx.fillStyle='#d7b77d';ctx.fillRect(x+5,p.y+2,p.w-10,3);
+        ctx.strokeStyle='rgba(235,204,148,.65)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x+9,p.y+8);ctx.lineTo(x+p.w-9,p.y+8);ctx.stroke();
+        for(const studX of [x+11,x+p.w-11]){
+          ctx.fillStyle='#e3c47f';ctx.beginPath();ctx.arc(studX,p.y+13,1.8,0,Math.PI*2);ctx.fill();
+        }
+      } else if(level.kind==='garden'){
+        // В Обломовке платформы выглядят как толстые корни и старые ветви.
+        const bark=ctx.createLinearGradient(0,p.y-2,0,p.y+p.h);
+        bark.addColorStop(0,'#9b8a52');bark.addColorStop(.35,'#675638');bark.addColorStop(1,'#403729');
+        ctx.fillStyle=bark;ctx.strokeStyle='#51452d';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+2,p.y+7);ctx.quadraticCurveTo(x+p.w*.2,p.y-3,x+p.w*.42,p.y+3);
+        ctx.quadraticCurveTo(x+p.w*.72,p.y-2,x+p.w-2,p.y+6);ctx.lineTo(x+p.w-5,p.y+p.h-3);
+        ctx.quadraticCurveTo(x+p.w*.55,p.y+p.h+2,x+4,p.y+p.h-2);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle='#b1b16e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8,p.y+6);ctx.quadraticCurveTo(x+p.w*.5,p.y,x+p.w-8,p.y+6);ctx.stroke();
+        for(let leafX=x+18;leafX<x+p.w-10;leafX+=42){
+          ctx.fillStyle='#82975c';ctx.beginPath();ctx.ellipse(leafX,p.y+3,7,3,-.25,0,Math.PI*2);ctx.fill();
+        }
       } else {
-        ctx.fillStyle=level.kind==='room'?'#806847':level.kind==='garden'?'#71945d':'#777168';
-        roundRect(ctx,x,p.y,p.w,p.h,5,ctx.fillStyle,'rgba(44,40,31,.45)');
-        ctx.fillStyle=level.kind==='garden'?'#a0b276':level.kind==='room'?'#c0a276':'#b0a18a';ctx.fillRect(x+3,p.y+2,p.w-6,4);
+        // На Невском приподнятые поверхности — грубые настилы временных лесов.
+        const plank=ctx.createLinearGradient(0,p.y,0,p.y+p.h);
+        plank.addColorStop(0,'#b18b5c');plank.addColorStop(.25,'#806044');plank.addColorStop(1,'#4c3a2b');
+        roundRect(ctx,x,p.y,p.w,p.h,2,plank,'#3c3025');
+        ctx.fillStyle='#d2ad78';ctx.fillRect(x+2,p.y+2,p.w-4,3);
+        ctx.strokeStyle='rgba(40,29,21,.55)';ctx.lineWidth=1;
+        for(let seam=x+28;seam<x+p.w;seam+=46){ctx.beginPath();ctx.moveTo(seam,p.y+6);ctx.lineTo(seam,p.y+p.h-2);ctx.stroke();}
+        ctx.fillStyle='#d0ae7c';
+        for(const studX of [x+9,x+p.w-9]){ctx.beginPath();ctx.arc(studX,p.y+11,1.8,0,Math.PI*2);ctx.fill();}
       }
     }
   }
@@ -1664,28 +1693,65 @@
       if(x+h.w<0||x>W)continue;
       ctx.save();
       if(level.kind==='room'){
-        // Низкий балдахин: тяжёлая бархатная драпировка вместо резной балки.
-        const post=ctx.createLinearGradient(0,h.y-15,0,h.y+h.h+15);
-        post.addColorStop(0,'#8e6840');post.addColorStop(.48,'#5c3c2b');post.addColorStop(1,'#30241e');
-        ctx.fillStyle='rgba(27,20,16,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.53,5,0,0,Math.PI*2);ctx.fill();
-        roundRect(ctx,x+4,h.y-8,8,h.h+24,2,post,'#2e241d');
-        roundRect(ctx,x+h.w-12,h.y-8,8,h.h+24,2,post,'#2e241d');
-        const cloth=ctx.createLinearGradient(0,h.y-31,0,h.y-5);
-        cloth.addColorStop(0,'#874b42');cloth.addColorStop(.55,'#60352f');cloth.addColorStop(1,'#3f2925');
-        ctx.fillStyle=cloth;ctx.strokeStyle='#d4b477';ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(x+2,h.y-29);ctx.lineTo(x+h.w-2,h.y-29);
-        ctx.quadraticCurveTo(x+h.w-7,h.y-10,x+h.w-19,h.y-8);
-        ctx.quadraticCurveTo(x+h.w*.68,h.y-17,x+h.w*.5,h.y-7);
-        ctx.quadraticCurveTo(x+h.w*.32,h.y-17,x+19,h.y-8);
-        ctx.quadraticCurveTo(x+7,h.y-10,x+2,h.y-29);
-        ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.strokeStyle='rgba(242,211,155,.85)';ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(x+8,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-2,x+h.w-8,h.y-13);ctx.stroke();
-        for(const tasselX of [x+17,x+h.w-17]){
-          ctx.strokeStyle='#d5b675';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tasselX,h.y-7);ctx.lineTo(tasselX,h.y+7);ctx.stroke();
-          ctx.fillStyle='#d5b675';ctx.beginPath();ctx.arc(tasselX,h.y+9,3,0,Math.PI*2);ctx.fill();
+        // В комнате Обломова путь преграждает низко свисающий резной карниз с тяжёлой парчовой завесой.
+        const shadowY=h.y+h.h+8;
+        ctx.fillStyle='rgba(25,18,14,.22)';
+        ctx.beginPath();ctx.ellipse(x+h.w/2,shadowY,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
+
+        const wood=ctx.createLinearGradient(0,h.y-32,0,h.y-15);
+        wood.addColorStop(0,'#a77a43');wood.addColorStop(.28,'#674329');wood.addColorStop(.72,'#3b291e');wood.addColorStop(1,'#241b17');
+        roundRect(ctx,x+1,h.y-31,h.w-2,15,4,wood,'#2a1e17');
+        ctx.strokeStyle='#d9b879';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(x+7,h.y-27);ctx.lineTo(x+h.w-7,h.y-27);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x+8,h.y-17);ctx.lineTo(x+h.w-8,h.y-17);ctx.stroke();
+
+        // Кованые подвесы по краям карниза.
+        for(const bracketX of [x+10,x+h.w-10]){
+          ctx.strokeStyle='#d5b16e';ctx.lineWidth=2;
+          ctx.beginPath();ctx.moveTo(bracketX,h.y-19);ctx.lineTo(bracketX,h.y-10);ctx.stroke();
+          ctx.fillStyle='#9a7040';ctx.beginPath();ctx.arc(bracketX,h.y-9,3.2,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#e3c88f';ctx.lineWidth=1;ctx.stroke();
         }
-        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-15);
+
+        // Бордовая парча с мягкими scallop-складками и золотым кантом.
+        const fabric=ctx.createLinearGradient(0,h.y-19,0,h.y+10);
+        fabric.addColorStop(0,'#8a5148');fabric.addColorStop(.48,'#653832');fabric.addColorStop(1,'#3b2927');
+        const panelCount=Math.max(2,Math.floor(h.w/34));
+        const step=(h.w-16)/panelCount;
+        const valancePath=()=>{
+          ctx.beginPath();ctx.moveTo(x+8,h.y-19);ctx.lineTo(x+h.w-8,h.y-19);
+          for(let i=0;i<panelCount;i++){
+            const right=x+h.w-8-i*step;
+            const left=right-step;
+            ctx.quadraticCurveTo((right+left)/2,h.y+8,left,h.y-5);
+          }
+          ctx.closePath();
+        };
+        valancePath();ctx.fillStyle=fabric;ctx.fill();ctx.strokeStyle='#d5b477';ctx.lineWidth=2;ctx.stroke();
+
+        // Вышитые вертикальные складки и тонкий золотой орнамент.
+        ctx.strokeStyle='rgba(238,207,151,.55)';ctx.lineWidth=1.1;
+        for(let i=1;i<panelCount;i++){
+          const foldX=x+8+i*step;
+          ctx.beginPath();ctx.moveTo(foldX,h.y-16);ctx.quadraticCurveTo(foldX-4,h.y-4,foldX,h.y+1);ctx.stroke();
+        }
+        ctx.strokeStyle='rgba(241,211,157,.78)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x+13,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-7,x+h.w-13,h.y-13);ctx.stroke();
+
+        // Небольшие вышитые медальоны вместо крупной надписи поверх препятствия.
+        for(const ornamentX of [x+h.w*.25,x+h.w*.5,x+h.w*.75]){
+          ctx.fillStyle='#d8b878';ctx.beginPath();ctx.arc(ornamentX,h.y-10,3.1,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#5b382d';ctx.beginPath();ctx.arc(ornamentX,h.y-10,1.35,0,Math.PI*2);ctx.fill();
+        }
+
+        // Кисти и бахрома обозначают нижний край тяжёлой ткани.
+        for(const tasselX of [x+16,x+h.w*.5,x+h.w-16]){
+          ctx.strokeStyle='#d9b878';ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(tasselX,h.y-3);ctx.lineTo(tasselX,h.y+h.h+5);ctx.stroke();
+          ctx.fillStyle='#d9b878';ctx.beginPath();ctx.arc(tasselX,h.y+h.h+6,2.4,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#c19a5e';ctx.lineWidth=2;
+          ctx.beginPath();ctx.moveTo(tasselX,h.y+h.h+8);ctx.lineTo(tasselX-2,h.y+h.h+13);ctx.moveTo(tasselX,h.y+h.h+8);ctx.lineTo(tasselX+2,h.y+h.h+13);ctx.stroke();
+        }
       }else if(level.kind==='garden'){
         // В Обломовке низко нависает старая тяжёлая ветвь.
         ctx.fillStyle='rgba(24,38,23,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.54,5,0,0,Math.PI*2);ctx.fill();

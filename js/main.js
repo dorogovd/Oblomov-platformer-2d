@@ -741,6 +741,11 @@
       if(saveResult.storage==='localStorage'){
         resultSaveStatus.textContent=position<=20?'Результат сохранён — место в таблице: '+position+'.':'Результат сохранён. Пока он за пределами первой двадцатки.';
         saveResultButton.textContent='Сохранено';
+      }else if(saveResult.storage==='sessionStorage'){
+        resultSaveStatus.textContent=position<=20
+          ? 'Результат сохранён в текущей сессии — место в таблице: '+position+'. Он останется после обновления страницы, пока открыта эта вкладка.'
+          : 'Результат сохранён в текущей сессии. Он останется после обновления страницы, пока открыта эта вкладка.';
+        saveResultButton.textContent='Сохранено в сессии';
       }else if(saveResult.storage==='IndexedDB'){
         resultSaveStatus.textContent=position<=20
           ? 'Результат сохранён в резервном хранилище — место в таблице: '+position+'.'

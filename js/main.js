@@ -328,9 +328,10 @@
   }
 
   function hazardVisualBounds(h, kind) {
-    if (kind === 'room') return {x:h.x-5,y:h.y-32,w:h.w+10,h:h.h+49};
-    if (kind === 'garden') return {x:h.x-11,y:h.y-38,w:h.w+22,h:h.h+46};
-    return {x:h.x-7,y:h.y-28,w:h.w+14,h:h.h+42};
+    // Bounds include the full animated silhouette, warning glow and moving tips.
+    if (kind === 'room') return {x:h.x-8,y:h.y-36,w:h.w+16,h:h.h+58};
+    if (kind === 'garden') return {x:h.x-16,y:h.y-44,w:h.w+32,h:h.h+58};
+    return {x:h.x-12,y:h.y-31,w:h.w+24,h:h.h+50};
   }
 
   function expandRect(rect, padding=0) {
@@ -1690,104 +1691,191 @@
   function drawHazards(){
     for(const h of level.hazards){
       const x=h.x-camera;
-      if(x+h.w<0||x>W)continue;
+      if(x+h.w<-24||x>W+24)continue;
+      const phase=elapsed*7.2+h.x*.017;
+      const pulse=.5+.5*Math.sin(phase);
+      const flash=Math.max(0,Math.sin(elapsed*12.5+h.x*.031));
       ctx.save();
+
+      // Every obstacle gets a subtle danger glow that pulses independently.
+      const dangerGlow=ctx.createRadialGradient(x+h.w/2,h.y+h.h*.1,4,x+h.w/2,h.y+h.h*.1,h.w*.78);
+      dangerGlow.addColorStop(0,'rgba(188,49,38,'+(.10+.13*pulse)+')');
+      dangerGlow.addColorStop(.58,'rgba(135,30,27,'+(.07+.07*pulse)+')');
+      dangerGlow.addColorStop(1,'rgba(105,20,20,0)');
+      ctx.fillStyle=dangerGlow;
+      ctx.fillRect(x-18,h.y-48,h.w+36,h.h+76);
+
       if(level.kind==='room'){
-        // В комнате Обломова путь преграждает низко свисающий резной карниз с тяжёлой парчовой завесой.
-        const shadowY=h.y+h.h+8;
-        ctx.fillStyle='rgba(25,18,14,.22)';
-        ctx.beginPath();ctx.ellipse(x+h.w/2,shadowY,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
+        // A heavy brocade canopy shudders as if it could snap down at any moment.
+        const shake=Math.sin(elapsed*9+h.x*.022)*1.8;
+        const clothSway=Math.sin(elapsed*5.7+h.x*.013)*2.6;
+        ctx.fillStyle='rgba(25,12,12,.32)';
+        ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+9,h.w*.56,6,0,0,Math.PI*2);ctx.fill();
 
-        const wood=ctx.createLinearGradient(0,h.y-32,0,h.y-15);
-        wood.addColorStop(0,'#a77a43');wood.addColorStop(.28,'#674329');wood.addColorStop(.72,'#3b291e');wood.addColorStop(1,'#241b17');
-        roundRect(ctx,x+1,h.y-31,h.w-2,15,4,wood,'#2a1e17');
-        ctx.strokeStyle='#d9b879';ctx.lineWidth=1.5;
-        ctx.beginPath();ctx.moveTo(x+7,h.y-27);ctx.lineTo(x+h.w-7,h.y-27);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(x+8,h.y-17);ctx.lineTo(x+h.w-8,h.y-17);ctx.stroke();
+        ctx.save();ctx.translate(shake,0);
+        const wood=ctx.createLinearGradient(0,h.y-34,0,h.y-13);
+        wood.addColorStop(0,'#b17b42');wood.addColorStop(.24,'#704326');wood.addColorStop(.68,'#3b261b');wood.addColorStop(1,'#211613');
+        roundRect(ctx,x+1,h.y-32,h.w-2,16,3,wood,'#201510');
+        ctx.strokeStyle='#e2bc73';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(x+6,h.y-28);ctx.lineTo(x+h.w-6,h.y-28);ctx.stroke();
+        ctx.strokeStyle='rgba(242,211,148,.65)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x+8,h.y-18);ctx.lineTo(x+h.w-8,h.y-18);ctx.stroke();
 
-        // Кованые подвесы по краям карниза.
-        for(const bracketX of [x+10,x+h.w-10]){
-          ctx.strokeStyle='#d5b16e';ctx.lineWidth=2;
-          ctx.beginPath();ctx.moveTo(bracketX,h.y-19);ctx.lineTo(bracketX,h.y-10);ctx.stroke();
-          ctx.fillStyle='#9a7040';ctx.beginPath();ctx.arc(bracketX,h.y-9,3.2,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='#e3c88f';ctx.lineWidth=1;ctx.stroke();
-        }
+        // Crimson underside and sharp points make the low clearance read as a threat.
+        ctx.strokeStyle='rgba(229,72,48,'+(.55+.35*flash)+')';ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(x+5,h.y-13);ctx.lineTo(x+h.w-5,h.y-13);ctx.stroke();
 
-        // Бордовая парча с мягкими scallop-складками и золотым кантом.
-        const fabric=ctx.createLinearGradient(0,h.y-19,0,h.y+10);
-        fabric.addColorStop(0,'#8a5148');fabric.addColorStop(.48,'#653832');fabric.addColorStop(1,'#3b2927');
-        const panelCount=Math.max(2,Math.floor(h.w/34));
+        const panelCount=Math.max(2,Math.floor(h.w/31));
         const step=(h.w-16)/panelCount;
-        const valancePath=()=>{
-          ctx.beginPath();ctx.moveTo(x+8,h.y-19);ctx.lineTo(x+h.w-8,h.y-19);
-          for(let i=0;i<panelCount;i++){
-            const right=x+h.w-8-i*step;
-            const left=right-step;
-            ctx.quadraticCurveTo((right+left)/2,h.y+8,left,h.y-5);
-          }
-          ctx.closePath();
-        };
-        valancePath();ctx.fillStyle=fabric;ctx.fill();ctx.strokeStyle='#d5b477';ctx.lineWidth=2;ctx.stroke();
+        const fabric=ctx.createLinearGradient(0,h.y-18,0,h.y+12);
+        fabric.addColorStop(0,'#9b5147');fabric.addColorStop(.4,'#682e2c');fabric.addColorStop(1,'#2d1d20');
+        ctx.beginPath();ctx.moveTo(x+8,h.y-18);ctx.lineTo(x+h.w-8,h.y-18);
+        for(let i=0;i<panelCount;i++){
+          const right=x+h.w-8-i*step,left=right-step;
+          const dip=4+Math.sin(elapsed*7.8+i*1.55+h.x*.019)*3+clothSway;
+          ctx.quadraticCurveTo((right+left)/2,h.y+dip,left,h.y-5+clothSway*.45);
+        }
+        ctx.closePath();ctx.fillStyle=fabric;ctx.fill();
+        ctx.strokeStyle='#d9ad68';ctx.lineWidth=2.2;ctx.stroke();
 
-        // Вышитые вертикальные складки и тонкий золотой орнамент.
-        ctx.strokeStyle='rgba(238,207,151,.55)';ctx.lineWidth=1.1;
+        // Animated folds and gold embroidery.
+        ctx.strokeStyle='rgba(246,205,147,.62)';ctx.lineWidth=1;
         for(let i=1;i<panelCount;i++){
           const foldX=x+8+i*step;
-          ctx.beginPath();ctx.moveTo(foldX,h.y-16);ctx.quadraticCurveTo(foldX-4,h.y-4,foldX,h.y+1);ctx.stroke();
+          const foldSwing=Math.sin(elapsed*8+i*1.8+h.x*.02)*2;
+          ctx.beginPath();ctx.moveTo(foldX,h.y-15);ctx.quadraticCurveTo(foldX-5+foldSwing,h.y-1,foldX+foldSwing,h.y+4+clothSway);ctx.stroke();
         }
-        ctx.strokeStyle='rgba(241,211,157,.78)';ctx.lineWidth=1;
-        ctx.beginPath();ctx.moveTo(x+13,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-7,x+h.w-13,h.y-13);ctx.stroke();
-
-        // Небольшие вышитые медальоны вместо крупной надписи поверх препятствия.
         for(const ornamentX of [x+h.w*.25,x+h.w*.5,x+h.w*.75]){
-          ctx.fillStyle='#d8b878';ctx.beginPath();ctx.arc(ornamentX,h.y-10,3.1,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#5b382d';ctx.beginPath();ctx.arc(ornamentX,h.y-10,1.35,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#edc77a';ctx.beginPath();ctx.arc(ornamentX,h.y-9,3.2,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#612d2b';ctx.beginPath();ctx.arc(ornamentX,h.y-9,1.3,0,Math.PI*2);ctx.fill();
         }
 
-        // Кисти и бахрома обозначают нижний край тяжёлой ткани.
-        for(const tasselX of [x+16,x+h.w*.5,x+h.w-16]){
-          ctx.strokeStyle='#d9b878';ctx.lineWidth=1.5;
-          ctx.beginPath();ctx.moveTo(tasselX,h.y-3);ctx.lineTo(tasselX,h.y+h.h+5);ctx.stroke();
-          ctx.fillStyle='#d9b878';ctx.beginPath();ctx.arc(tasselX,h.y+h.h+6,2.4,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='#c19a5e';ctx.lineWidth=2;
-          ctx.beginPath();ctx.moveTo(tasselX,h.y+h.h+8);ctx.lineTo(tasselX-2,h.y+h.h+13);ctx.moveTo(tasselX,h.y+h.h+8);ctx.lineTo(tasselX+2,h.y+h.h+13);ctx.stroke();
+        // Brass spear-like pendants hang from the valance; their red tips pulse.
+        for(let i=0;i<=panelCount;i++){
+          const tipX=x+8+i*step;
+          const tipSwing=Math.sin(elapsed*9+i*1.3+h.x*.015)*2;
+          const tipY=h.y+h.h+11+Math.sin(elapsed*8+i+h.x*.02)*1.8;
+          ctx.strokeStyle='#e1bb75';ctx.lineWidth=2;
+          ctx.beginPath();ctx.moveTo(tipX+tipSwing,h.y-2);ctx.lineTo(tipX+tipSwing,tipY-5);ctx.stroke();
+          ctx.fillStyle='#d5ad68';ctx.beginPath();ctx.moveTo(tipX-4+tipSwing,tipY-6);ctx.lineTo(tipX+tipSwing,tipY+1);ctx.lineTo(tipX+4+tipSwing,tipY-6);ctx.closePath();ctx.fill();
+          ctx.fillStyle='rgba(194,43,35,'+(.55+.4*pulse)+')';
+          ctx.beginPath();ctx.arc(tipX+tipSwing,tipY+1,2.1,0,Math.PI*2);ctx.fill();
         }
+
+        // The side brackets visibly rattle.
+        for(const bracketX of [x+10,x+h.w-10]){
+          ctx.strokeStyle='#d8ae68';ctx.lineWidth=2;
+          ctx.beginPath();ctx.moveTo(bracketX,h.y-19);ctx.lineTo(bracketX+shake*.45,h.y-9);ctx.stroke();
+          ctx.fillStyle='#8c452e';ctx.beginPath();ctx.arc(bracketX+shake*.45,h.y-8,3.4,0,Math.PI*2);ctx.fill();
+        }
+        ctx.restore();
+
+        // Brief red glints on the lower hem warn that touching it is dangerous.
+        ctx.fillStyle='rgba(255,81,53,'+(.25+.55*flash)+')';
+        for(let i=0;i<3;i++){
+          const sx=x+h.w*(.2+i*.3)+Math.sin(elapsed*13+i*2+h.x*.02)*3;
+          const sy=h.y+h.h+5+Math.sin(elapsed*10+i)*2;
+          ctx.beginPath();ctx.arc(sx,sy,1.5+flash,0,Math.PI*2);ctx.fill();
+        }
+
       }else if(level.kind==='garden'){
-        // В Обломовке низко нависает старая тяжёлая ветвь.
-        ctx.fillStyle='rgba(24,38,23,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.54,5,0,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#533d28';ctx.lineWidth=15;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(x-8,h.y-10);ctx.quadraticCurveTo(x+h.w*.46,h.y-34,x+h.w+8,h.y-7);ctx.stroke();
-        ctx.strokeStyle='#a47b48';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(x+1,h.y-16);ctx.quadraticCurveTo(x+h.w*.5,h.y-37,x+h.w-1,h.y-14);ctx.stroke();
-        const leafCount=Math.max(3,Math.floor(h.w/18));
+        // The old branch flexes like a living snare; thorny vines twitch below it.
+        const branchSway=Math.sin(elapsed*4.8+h.x*.018)*3.2;
+        const twitch=Math.sin(elapsed*11+h.x*.023);
+        ctx.fillStyle='rgba(18,30,14,.32)';
+        ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+7,h.w*.58,6,0,0,Math.PI*2);ctx.fill();
+
+        const branch=ctx.createLinearGradient(0,h.y-35,0,h.y+12);
+        branch.addColorStop(0,'#927342');branch.addColorStop(.35,'#594329');branch.addColorStop(1,'#29271d');
+        ctx.strokeStyle=branch;ctx.lineWidth=18;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(x-9,h.y-8+branchSway*.35);ctx.quadraticCurveTo(x+h.w*.46,h.y-37+branchSway,x+h.w+9,h.y-7-branchSway*.25);ctx.stroke();
+        ctx.strokeStyle='#b59456';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(x+1,h.y-15+branchSway*.35);ctx.quadraticCurveTo(x+h.w*.5,h.y-38+branchSway,x+h.w-1,h.y-14-branchSway*.25);ctx.stroke();
+
+        // Red warning thorns point down from the branch.
+        const thornCount=Math.max(4,Math.floor(h.w/17));
+        for(let i=0;i<thornCount;i++){
+          const tx=x+6+i*(h.w-12)/Math.max(1,thornCount-1);
+          const ty=h.y-5+Math.sin(elapsed*7+i*1.3+h.x*.02)*2.4;
+          const length=11+(i%2)*4;
+          ctx.fillStyle=i%2?'#8f4735':'#b16a3d';
+          ctx.beginPath();ctx.moveTo(tx-3,ty-4);ctx.quadraticCurveTo(tx+1,ty+1,tx+2+twitch*1.1,ty+length);ctx.quadraticCurveTo(tx-2,ty+8,tx-3,ty-4);ctx.closePath();ctx.fill();
+          ctx.strokeStyle='rgba(221,91,54,'+(.4+.45*pulse)+')';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(tx,ty+2);ctx.lineTo(tx+2+twitch,ty+length-1);ctx.stroke();
+        }
+
+        // Leaves shake, curl and flash crimson at the edges.
+        const leafCount=Math.max(4,Math.floor(h.w/15));
         for(let i=0;i<leafCount;i++){
-          const lx=x+8+i*(h.w-16)/Math.max(1,leafCount-1),ly=h.y-18-Math.sin(i*.8)*8;
-          ctx.fillStyle=i%2?'#58794a':'#78935a';ctx.beginPath();ctx.ellipse(lx,ly,10,5,(i%2?.45:-.45),0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='rgba(205,211,143,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(lx-5,ly);ctx.lineTo(lx+5,ly);ctx.stroke();
+          const lx=x+7+i*(h.w-14)/Math.max(1,leafCount-1);
+          const sway=Math.sin(elapsed*8.5+i*1.7+h.x*.021)*3.2;
+          const ly=h.y-22-Math.sin(i*.8)*7+branchSway*.35;
+          ctx.save();ctx.translate(lx+sway,ly);ctx.rotate(Math.sin(elapsed*9+i*2)*.24);
+          ctx.fillStyle=i%2?'#456a39':'#6f8247';
+          ctx.beginPath();ctx.ellipse(0,0,11,5.5,0,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='rgba(210,205,130,.7)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(7,0);ctx.stroke();
+          ctx.fillStyle='rgba(176,49,35,'+(.24+.45*pulse)+')';
+          ctx.beginPath();ctx.arc(7,0,1.8,0,Math.PI*2);ctx.fill();
+          ctx.restore();
         }
-        ctx.strokeStyle='#6b8a52';ctx.lineWidth=3;
-        for(const vx of [x+14,x+h.w-14]){
-          ctx.beginPath();ctx.moveTo(vx,h.y-7);ctx.quadraticCurveTo(vx-5,h.y+5,vx+2,h.y+h.h+4);ctx.stroke();
-          ctx.fillStyle='#759357';ctx.beginPath();ctx.ellipse(vx+2,h.y+h.h,5,8,.35,0,Math.PI*2);ctx.fill();
+
+        // Two tendrils swing down with pointed thorns at their ends.
+        for(let i=0;i<2;i++){
+          const vineX=x+(i===0?13:h.w-13);
+          const vineSwing=Math.sin(elapsed*6.8+i*2.7+h.x*.019)*4;
+          const endY=h.y+h.h+8+Math.sin(elapsed*8+i*2)*2;
+          ctx.strokeStyle='#506b37';ctx.lineWidth=3;
+          ctx.beginPath();ctx.moveTo(vineX,h.y-6);ctx.quadraticCurveTo(vineX-8+vineSwing,h.y+10,vineX+vineSwing,endY-5);ctx.stroke();
+          ctx.fillStyle='#a34e35';
+          ctx.beginPath();ctx.moveTo(vineX+vineSwing-4,endY-7);ctx.lineTo(vineX+vineSwing,endY+1);ctx.lineTo(vineX+vineSwing+4,endY-7);ctx.closePath();ctx.fill();
         }
+
       }else{
-        // На Невском — временные деревянные леса: брус, жерди и верёвочные узлы.
-        const timber=ctx.createLinearGradient(0,h.y-20,0,h.y+h.h+16);
-        timber.addColorStop(0,'#b58a54');timber.addColorStop(.5,'#805b37');timber.addColorStop(1,'#4c3928');
-        ctx.fillStyle='rgba(20,19,15,.24)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.53,5,0,0,Math.PI*2);ctx.fill();
-        roundRect(ctx,x+5,h.y-12,9,h.h+25,2,timber,'#392b20');
-        roundRect(ctx,x+h.w-14,h.y-12,9,h.h+25,2,timber,'#392b20');
-        roundRect(ctx,x+1,h.y-23,h.w-2,17,3,timber,'#382a1e');
+        // Wooden Nevsky scaffolding shivers under tension; loosened braces swing.
+        const shake=Math.sin(elapsed*12+h.x*.024)*2.4;
+        const rattle=Math.sin(elapsed*17+h.x*.013)*1.8;
+        ctx.fillStyle='rgba(19,18,14,.34)';
+        ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+9,h.w*.57,6,0,0,Math.PI*2);ctx.fill();
+
+        const timber=ctx.createLinearGradient(0,h.y-25,0,h.y+h.h+18);
+        timber.addColorStop(0,'#c09255');timber.addColorStop(.4,'#79502f');timber.addColorStop(1,'#30241c');
+        ctx.save();ctx.translate(shake,0);
+        // Stress glow along the overhead crosspiece.
+        ctx.fillStyle='rgba(172,46,30,'+(.10+.16*pulse)+')';
+        roundRect(ctx,x-4,h.y-28,h.w+8,10,2,ctx.fillStyle,null);
+        roundRect(ctx,x+5,h.y-12,9,h.h+24,2,timber,'#30231b');
+        roundRect(ctx,x+h.w-14,h.y-12,9,h.h+24,2,timber,'#30231b');
+        roundRect(ctx,x+1,h.y-24,h.w-2,16,2,timber,'#2f241c');
+
         ctx.strokeStyle='#d6b17b';ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(x+8,h.y-15);ctx.lineTo(x+h.w-8,h.y-15);ctx.stroke();
-        for(const tieX of [x+10,x+h.w-10]){
-          ctx.strokeStyle='#c9ad78';ctx.lineWidth=3;
-          ctx.beginPath();ctx.moveTo(tieX-5,h.y-10);ctx.lineTo(tieX+5,h.y-1);ctx.moveTo(tieX+5,h.y-10);ctx.lineTo(tieX-5,h.y-1);ctx.stroke();
-          ctx.strokeStyle='#e3cda0';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(tieX,h.y-6,5,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x+8,h.y-17);ctx.lineTo(x+h.w-8,h.y-17);ctx.stroke();
+        // Splintered warning teeth hang from the lower brace.
+        for(let i=0;i<4;i++){
+          const sx=x+12+i*(h.w-24)/3;
+          const sway=Math.sin(elapsed*11+i*2+h.x*.02)*2;
+          ctx.fillStyle=i%2?'#95663d':'#bb8950';
+          ctx.beginPath();ctx.moveTo(sx-4,h.y-8);ctx.lineTo(sx+4,h.y-8);ctx.lineTo(sx+sway,h.y+h.h+13);ctx.closePath();ctx.fill();
+          ctx.strokeStyle='rgba(229,88,48,'+(.3+.5*flash)+')';ctx.lineWidth=1.2;
+          ctx.beginPath();ctx.moveTo(sx,h.y-5);ctx.lineTo(sx+sway,h.y+h.h+8);ctx.stroke();
         }
-        ctx.strokeStyle='#6b482d';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(x+15,h.y-4);ctx.lineTo(x+h.w-15,h.y+h.h+9);ctx.stroke();
-        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-11);
+        // Rope lashings visibly vibrate.
+        for(const tieX of [x+10,x+h.w-10]){
+          ctx.strokeStyle='#cfb07a';ctx.lineWidth=3;
+          ctx.beginPath();ctx.moveTo(tieX-5+shake,h.y-10);ctx.lineTo(tieX+5+shake,h.y-1+rattle);ctx.moveTo(tieX+5+shake,h.y-10);ctx.lineTo(tieX-5+shake,h.y-1+rattle);ctx.stroke();
+          ctx.strokeStyle='#e5cda0';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(tieX+shake,h.y-6,5,0,Math.PI*2);ctx.stroke();
+        }
+        ctx.strokeStyle='#4b3425';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(x+15,h.y-6);ctx.lineTo(x+h.w-15,h.y+h.h+8);ctx.stroke();
+        ctx.restore();
+
+        // A few animated splinters and red stress sparks communicate imminent collapse.
+        ctx.fillStyle='rgba(238,91,48,'+(.28+.55*flash)+')';
+        for(let i=0;i<3;i++){
+          const sx=x+h.w*(.22+i*.28)+Math.sin(elapsed*14+i*2)*3;
+          const sy=h.y-22+Math.cos(elapsed*11+i)*3;
+          ctx.beginPath();ctx.moveTo(sx-3,sy);ctx.lineTo(sx,sy-5-flash*2);ctx.lineTo(sx+2,sy+2);ctx.closePath();ctx.fill();
+        }
       }
       ctx.restore();
     }

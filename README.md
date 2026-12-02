@@ -1,6 +1,6 @@
 # Oblomov: The Great Awakening
 
-A browser-based 2D platformer by **Dmitrii Dorogov**, inspired by Ivan Goncharov's novel *Oblomov*.
+A browser-based 2D platformer inspired by Ivan Goncharov's novel *Oblomov*.
 
 The game opens in the bedroom itself: Oblomov snores in bed, wakes up, and gets to his feet without switching to a separate cutscene screen.
 

@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#182522">
 <title>Обломов: Великий Подъём — 2D-платформер</title>
-<link rel="stylesheet" href="css/style.css?v=story-hazards-assets-20261203-8">
+<link rel="stylesheet" href="css/style.css?v=header-vignette-20261203-9">
 </head>
 <body>
 <div class="app">
   <header>
-    <div>
+    <div class="header-brand">
       <div class="eyebrow">Литературная аркада · 2D platformer</div>
       <img class="site-logo" src="assets/images/game-logo.svg" alt="Обломов: Великий Подъём">
       <p class="subtitle">Три главы, один будильник и решающая битва с Обломовщиной</p>
     </div>
-    <div class="header-actions">
+    <div class="header-side">
+      <img class="header-vignette" src="assets/images/header-vignette.svg?v=header-vignette-20261203-9" alt="" aria-hidden="true">
+      <div class="header-actions">
       <div class="audio-controls" role="group" aria-label="Настройки музыки и звуковых эффектов">
         <button class="audio-control" id="musicToggle" type="button" aria-label="Музыка включена" aria-pressed="true" title="Музыка"><span class="audio-glyph audio-note" aria-hidden="true">♫</span></button>
         <button class="audio-control" id="effectsToggle" type="button" aria-label="Звуковые эффекты включены" aria-pressed="true" title="Звуковые эффекты">
@@ -23,6 +25,7 @@
         </button>
       </div>
       <div class="chapter-mark">По мотивам романа И. А. Гончарова</div>
+      </div>
     </div>
   </header>
 
@@ -81,7 +84,7 @@
               </div>
               <div class="kicker" id="modalKicker">Литературное приключение</div>
               <h2 id="modalTitle">Пора просыпаться, Илья Ильич!</h2>
-              <p id="modalText">Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и победить Великую Обломовщину, чтобы окончательно проснуться.</p>
+              <p id="modalText">Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и добраться до старинных часов: за дверью скрывается сама Великая Обломовщина, с которой предстоит сразиться, чтобы окончательно разбудить героя.</p>
               <div class="difficulty-picker" id="difficultyPicker">
                 <label for="difficultySelect">Выберите сложность</label>
                 <select id="difficultySelect">
@@ -149,6 +152,6 @@
   <p class="footnote">Учебный проект: управляемый персонаж, 3 уровня с разными мирами, сбор монет, приседание и бег, противники, жизни, битва с боссом, спецприёмы, таблица рекордов.</p>
 </div>
 
-<script src="js/main.js?v=story-hazards-assets-20261203-8"></script>
+<script src="js/main.js?v=header-vignette-20261203-9"></script>
 </body>
 </html>

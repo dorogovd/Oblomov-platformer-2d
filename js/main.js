@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=same-world-wakeup-detail-pass-20261202-3');
+  const gameDataResponse = await fetch('data/game-data.json?v=same-world-wakeup-detail-pass-20261202-4');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 

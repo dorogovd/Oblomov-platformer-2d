@@ -439,7 +439,7 @@
       right.x += adjustment;
     }
 
-    const enemyCount = Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
+    const enemyCount = src.kind==='city' ? Math.min(src.enemies.length,Math.max(2,Math.round(src.enemies.length*Math.min(settings.enemyMultiplier,1)))) : Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
     const enemies=[];
     for(let i=0;i<enemyCount;i++){
       const base=src.enemies[i%src.enemies.length];
@@ -473,7 +473,8 @@
       const radius=type==='spider'?0:Math.min(46,Math.max(20,(base.max-base.min-w)/2));
       const patrolMin=Math.max(chosen.floor.x+22,x-radius);
       const patrolMax=Math.min(chosen.floor.x+chosen.floor.w-w-22,x+radius);
-      enemies.push({...base,x,y,w,h,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
+      const speedScale=src.kind==='city'?Math.max(.85,1+(settings.enemyMultiplier-.85)*.35):1;
+      enemies.push({...base,x,y,w,h,speed:(base.speed||0)*speedScale,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
         homeX:x,patrolMin,patrolMax,baseY:y,ceilingY:base.ceilingY??72,
         hangLength:base.hangLength??160,flyAmplitude:base.flyAmplitude??34});
     }

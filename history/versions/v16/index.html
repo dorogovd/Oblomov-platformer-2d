@@ -278,7 +278,20 @@
         win: [[523, 659, .16, 'sine', .05], [659, 784, .18, 'sine', .05], [784, 1047, .3, 'sine', .05]],
         lose: [[330, 220, .22, 'triangle', .05], [220, 110, .35, 'triangle', .045]],
         bossStart: [[110, 82, .35, 'sawtooth', .045], [164, 110, .42, 'triangle', .04]],
-        bossHit: [[620, 880, .12, 'triangle', .065], [880, 1175, .18, 'sine', .055]]
+        bossHit: [[620, 880, .12, 'triangle', .065], [880, 1175, .18, 'sine', .055]],
+        bossThrow: [[520, 270, .16, 'sawtooth', .035], [340, 125, .24, 'triangle', .045]],
+        bossPillowHit: [[155, 62, .16, 'square', .055], [310, 125, .22, 'triangle', .035]],
+        bossPhase: [[220, 330, .18, 'triangle', .035], [330, 494, .24, 'sine', .04], [494, 659, .3, 'sine', .032]],
+        bossRoll: [[92, 48, .42, 'sawtooth', .025], [138, 72, .36, 'triangle', .03]],
+        bossRollWindup: [[170, 125, .32, 'triangle', .035], [250, 190, .22, 'sawtooth', .018]],
+        bossRollCharge: [[58, 42, .38, 'sawtooth', .04], [116, 72, .3, 'triangle', .035]],
+        bossRollStun: [[210, 150, .16, 'triangle', .04], [520, 390, .24, 'sine', .025]],
+        bossRollCue: [[740, 980, .10, 'sine', .035], [980, 1240, .13, 'triangle', .03]],
+        bossRollHit: [[95, 48, .22, 'sawtooth', .055], [145, 80, .24, 'triangle', .045]],
+        bossClockOpen: [[392, 523, .18, 'sine', .035], [523, 784, .24, 'triangle', .045], [784, 1047, .34, 'sine', .04]],
+        bossBodyImpact: [[125, 68, .2, 'sawtooth', .055], [82, 48, .3, 'triangle', .04]],
+        bossRollImpact: [[72, 42, .28, 'sawtooth', .04], [108, 72, .19, 'triangle', .035]],
+        bossTransition: [[196, 294, .16, 'triangle', .035], [294, 440, .22, 'sine', .04], [440, 587, .3, 'sine', .035]]
       };
       (presets[type] || []).forEach(([from, to, duration, wave, volume], i) => {
         const osc = audioContext.createOscillator();
@@ -423,10 +436,12 @@
     return {
       active: false, defeated: false, fightStarted: false,
       x: 2530, homeX: 2530, y: FLOOR - 232, w: 350, h: 232,
-      triggerX: 2268, minX: 2500, maxX: 2690, dir: 1,
+      triggerX: 2268, minX: 2280, maxX: 2790, dir: 1,
       arenaStartX: 2260, arenaEndX: 3160, arenaCameraX: 2220,
       arenaTransition: 0,
       phase: 1, phaseTime: 0, attackTimer: 1.0,
+      phaseTransition: null, shotIndex: 0, rollBounceCooldown: 0,
+      rollState: 'idle', rollStateTimer: 0, rollTargetX: 0, rollCycles: 0, rollDirection: -1,
       firstFightStart: true,
       hp: settings.bossHp, maxHp: settings.bossHp,
       speed: settings.bossSpeed, openTime: settings.bossOpenTime,
@@ -563,11 +578,11 @@
     return 40;
   }
 
-  function damagePlayer() {
+  function damagePlayer(soundType='hit') {
     if (player.invuln>0 || mode!=='playing') return;
     lives--;
     player.hurtAnim = .62;
-    playSound('hit');
+    playSound(soundType);
     addParticles(player.x+player.w/2,player.y+player.h/2,'#d66e55',14);
     if (lives<=0) { mode='lost'; clearProgress(); showEnd(false); return; }
 
@@ -581,31 +596,94 @@
 
   function rects(a,b){return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;}
 
+  function clampValue(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+  function prepareBossRoll(boss, p) {
+    const playerCenter = p.x + p.w / 2;
+    const bossCenter = boss.x + boss.w / 2;
+    boss.rollDirection = playerCenter < bossCenter ? -1 : 1;
+    const overshoot = boss.rollDirection < 0 ? -82 : 82;
+    const rawTarget = playerCenter - boss.w / 2 + overshoot;
+    let target = clampValue(rawTarget, boss.minX, boss.maxX);
+    // Если герой оказался совсем рядом, босс отходит к противоположной стороне,
+    // чтобы следующий рывок действительно пересёк арену, а не закончился на месте.
+    if (Math.abs(target - boss.x) < 190) {
+      target = boss.rollDirection < 0 ? boss.minX : boss.maxX;
+    }
+    boss.rollTargetX = target;
+    boss.rollState = 'windup';
+    const windupByDifficulty = {easy:1.12, medium:.96, hard:.82, oblomov:.72};
+    boss.rollStateTimer = (windupByDifficulty[difficultyId] || .96) / Math.max(.78, boss.speed);
+    boss.rollWarningPulse = 0;
+    playSound('bossRollWindup');
+    showToast('Босс наводится! Следите за полосой и приготовьтесь перепрыгнуть рывок', 2.0);
+  }
+
+  function finishBossRoll(boss, hitPlayer) {
+    boss.rollState = 'stun';
+    boss.rollStateTimer = hitPlayer ? .68 : .92;
+    boss.rollCycles = (boss.rollCycles || 0) + 1;
+    boss.rollImpactTimer = .55;
+    boss.projectiles.length = 0;
+    playSound(hitPlayer ? 'bossRollHit' : 'bossRollStun');
+    if (!hitPlayer) playSound('bossRollImpact');
+    addParticles(boss.x + boss.w / 2, FLOOR - 28, hitPlayer ? '#d9b8a0' : '#dfc58e', hitPlayer ? 16 : 22);
+    showToast(hitPlayer ? 'Рывок задел Обломова! Босс теряет темп…' : 'Босс врезался и оглушён — приготовьтесь к следующему рывку', 1.65);
+  }
+
   function setBossPhase(boss, phase) {
-    // Снаряды предыдущей фазы не должны преследовать героя в новой фазе,
-    // особенно во время прыжка на уязвимые часы.
+    const previousPhase = boss.phase;
+    const changing = boss.fightStarted && previousPhase !== phase;
+    // Снаряды предыдущей фазы не должны преследовать героя во время трансформации.
     boss.projectiles.length = 0;
     boss.phase = phase;
     boss.phaseTime = 0;
-    // В третьей фазе появляется широкая мягкая ступень-подушка под будильником.
-    // В остальных фазах арена снова полностью свободна.
+    boss.phaseTransition = changing ? {from:previousPhase,to:phase,elapsed:0,duration:1.28,style:phase===2?'roll':phase===3?'unfurl':'reset'} : null;
+
+    // Убираем ступень предыдущего открытия. Новую поставим ниже, уже после
+    // возврата босса в домашнюю позицию: иначе она оставалась там, где босс
+    // закончил рывок во II фазе.
     if (level && level.boss === boss && level.boss.active) {
       level.platforms = level.platforms.filter(platform => !platform.bossStep);
-      if (phase === 3) level.platforms.push({
-        x: boss.x + boss.w/2 - 220, y: FLOOR - 58, w: 150, h: 18, bossStep: true
-      });
     }
+
+    if (changing) toastTimer = 0;
     if (phase === 1) {
       boss.x = boss.homeX;
-      boss.attackTimer = boss.firstFightStart ? 2.8 : .75;
+      boss.attackTimer = boss.firstFightStart ? 2.8 : .82;
       boss.firstFightStart = false;
-      showToast('Фаза I: «Останься дома!» — часы скрыты, уклоняйтесь от подушек', 2.6);
+      if (!changing) showToast('Фаза I: «Останься дома!» — уклоняйтесь от подушек на трёх высотах', 2.6);
     } else if (phase === 2) {
-      boss.dir = 1;
-      showToast('Фаза II: «Завтра всё успеешь!» — перепрыгните через свёрнутое одеяло', 2.6);
+      boss.rollCycles = 0;
+      boss.rollState = 'idle';
+      boss.rollImpactTimer = .55;
+      boss.x = boss.homeX;
+      if (!changing) showToast('Фаза II: «Завтра всё успеешь!» — следите за прицелом и прыгайте через рывки', 2.8);
     } else {
       boss.x = boss.homeX;
-      showToast('Фаза III: «Ещё пять минут!» — запрыгните на подушку-ступень, затем прыгните на циферблат!', 3.1);
+      if (!changing) showToast('Фаза III: «Ещё пять минут!» — часы открыты! Используйте подушку-ступень', 3.1);
+    }
+
+    // Подушка-ступень привязана к постоянному месту босса на арене,
+    // а не к его временной координате после рывка. Циферблат расположен
+    // над правым краем подушки и остаётся достижимым прыжком.
+    if (phase === 3 && level && level.boss === boss && boss.active) {
+      const fixedStepX = boss.homeX + boss.w/2 - 220;
+      level.platforms.push({
+        x: fixedStepX, y: FLOOR - 58, w: 150, h: 18, bossStep: true
+      });
+      boss.stepAnchorX = fixedStepX;
+    } else {
+      boss.stepAnchorX = null;
+    }
+
+    if (phase === 2) prepareBossRoll(boss, player);
+
+    if (changing) {
+      playSound('bossTransition');
+      playSound('bossPhase');
+      if (phase === 2) playSound('bossRoll');
+      if (phase === 3) playSound('bossClockOpen');
     }
   }
 
@@ -647,29 +725,123 @@
     }
     if (!boss.active || !boss.fightStarted) return;
 
+    // Во время превращения управление персонажем остаётся свободным,
+    // но атаки следующей фазы не начинаются до окончания визуального перехода.
+    if (boss.phaseTransition) {
+      boss.phaseTransition.elapsed += dt;
+      if (boss.phaseTransition.elapsed < boss.phaseTransition.duration) return;
+      boss.phaseTransition = null;
+    }
+
     boss.phaseTime += dt;
     if (boss.flash > 0) boss.flash = Math.max(0, boss.flash - dt);
 
     if (boss.phase === 1) {
       boss.attackTimer -= dt;
       if (boss.attackTimer <= 0) {
-        boss.projectiles.push({x:boss.x+35, y:FLOOR-75, w:42, h:27, vx:-235*boss.speed, spin:0});
-        boss.attackTimer = Math.max(.86, 1.55 / boss.speed);
+        // Босс прицеливается в текущую горизонтальную позицию героя.
+        // Вертикальная высота выбирается по отдельной тактической дорожке:
+        // низкая — перепрыгнуть, средняя — присесть, высокая — остаться на земле.
+        const lanePattern = [0,1,2,1,0,2];
+        const lanes = [
+          {name:'низко', targetY:FLOOR-18, dodge:'прыжок'},
+          {name:'середина', targetY:FLOOR-78, dodge:'приседание'},
+          {name:'высоко', targetY:FLOOR-135, dodge:'остаться на земле'}
+        ];
+        const lane = lanes[lanePattern[boss.shotIndex % lanePattern.length]];
+        boss.shotIndex++;
+        const playerCenterX = p.x + p.w/2;
+        const bossCenterX = boss.x + boss.w/2;
+        const fromLeftSide = playerCenterX < bossCenterX;
+        // Выстрел производится из ближайшей к Обломову стороны свернувшегося одеяла.
+        const startX = fromLeftSide ? boss.x + 23 : boss.x + boss.w - 23;
+        const startY = FLOOR - 137;
+        const speed = 385 * boss.speed;
+        const dx = playerCenterX - startX;
+        const dy = lane.targetY - startY;
+        const distance = Math.max(1, Math.hypot(dx,dy));
+        const flightTime = distance / speed;
+        const velocityX = dx / distance * speed;
+        const velocityY = dy / distance * speed;
+        boss.projectiles.push({
+          x:startX-24, y:startY-16, w:48, h:32,
+          vx:velocityX, vy:velocityY, spin:0, lane:lane.name, dodge:lane.dodge,
+          targetX:playerCenterX, targetY:lane.targetY,
+          ttl:Math.max(1.2,flightTime+1.15), wobble:Math.random()*Math.PI*2
+        });
+        playSound('bossThrow');
+        boss.attackTimer = Math.max(.92, 1.58 / boss.speed);
       }
       if (boss.phaseTime >= 5.8) setBossPhase(boss, 2);
     } else if (boss.phase === 2) {
-      boss.x += boss.dir * 225 * boss.speed * dt;
-      if (boss.x < boss.minX) { boss.x = boss.minX; boss.dir = 1; }
-      if (boss.x > boss.maxX) { boss.x = boss.maxX; boss.dir = -1; }
-      if (boss.phaseTime >= 4.3) setBossPhase(boss, 3);
+      // Фаза II — не фоновое катание, а серия прицельных таранов.
+      // Босс фиксирует позицию героя, телеграфирует опасную полосу и несётся через неё.
+      boss.rollStateTimer = Math.max(0, boss.rollStateTimer - dt);
+      boss.rollWarningPulse = (boss.rollWarningPulse || 0) + dt * 7;
+      boss.rollImpactTimer = Math.max(0, (boss.rollImpactTimer || 0) - dt);
+
+      if (boss.rollState === 'windup') {
+        if (boss.rollStateTimer <= 0) {
+          boss.rollState = 'charge';
+          boss.rollJumpCueShown = false;
+          boss.dir = boss.rollDirection;
+          playSound('bossRollCharge');
+          showToast('ОН НЕСЁТСЯ! ПРЫГАЙТЕ ЧЕРЕЗ СВЁРНУТЫЙ КОВЁР!', 1.15);
+        }
+      } else if (boss.rollState === 'charge') {
+        const distance = boss.rollTargetX - boss.x;
+        const step = Math.sign(distance) * 760 * boss.speed * dt;
+        const reachedTarget = Math.abs(distance) <= Math.abs(step) + 2;
+        if (reachedTarget) boss.x = boss.rollTargetX;
+        else boss.x += step;
+
+        // Низкий хитбокс соответствует катящемуся рулону: перепрыгнуть его можно,
+        // но приседание и пассивное ожидание в стороне не спасают от прицельного прохода.
+        const gapToHero = boss.rollDirection < 0
+          ? boss.x + 34 - (p.x + p.w)
+          : p.x - (boss.x + boss.w - 34);
+        const jumpCueDistance = 270 * boss.speed;
+        if (!boss.rollJumpCueShown && gapToHero <= jumpCueDistance) {
+          boss.rollJumpCueShown = true;
+          playSound('bossRollCue');
+          showToast('СЕЙЧАС! ПРЫГАЙТЕ ЧЕРЕЗ РЫВОК!', .95);
+        }
+        const rollHitbox = {x:boss.x+34, y:FLOOR-72, w:boss.w-68, h:72};
+        if (p.invuln <= 0 && rects(p, rollHitbox)) {
+          damagePlayer('bossRollHit');
+          if (mode !== 'playing') return;
+          finishBossRoll(boss, true);
+        } else if (reachedTarget) {
+          finishBossRoll(boss, false);
+        }
+      } else if (boss.rollState === 'stun') {
+        if (boss.rollStateTimer <= 0) {
+          if (boss.rollCycles >= 2) {
+            setBossPhase(boss, 3);
+          } else {
+            // После оглушения босс перекатывается на другой край и готовит новый рывок.
+            boss.rollState = 'reposition';
+            boss.rollTargetX = boss.rollDirection < 0 ? boss.maxX : boss.minX;
+            boss.rollStateTimer = 0;
+            playSound('bossRoll');
+          }
+        }
+      } else if (boss.rollState === 'reposition') {
+        const distance = boss.rollTargetX - boss.x;
+        const step = Math.sign(distance) * 610 * boss.speed * dt;
+        if (Math.abs(distance) <= Math.abs(step) + 2) {
+          boss.x = boss.rollTargetX;
+          prepareBossRoll(boss, p);
+        } else {
+          boss.x += step;
+          boss.dir = Math.sign(distance) || boss.dir;
+        }
+      }
     } else if (boss.phase === 3) {
-      // Будильник открыт ограниченное время; если не успеть, цикл начинается снова.
       if (boss.phaseTime >= boss.openTime) setBossPhase(boss, 1);
     }
 
-    // Часы проверяются первыми: успешное попадание не может быть перебито
-    // оставшимся снарядом в тот же кадр.
-    // Часы физически и визуально существуют как цель только в третьей фазе.
+    // Часы проверяются первыми: попадание всегда важнее остальных столкновений.
     if (boss.phase === 3) {
       const clockRect = {x:boss.x + boss.w/2 - 88, y:boss.clockY, w:176, h:20};
       const landedOnClock = p.vy > 80 &&
@@ -681,8 +853,6 @@
         p.y = clockRect.y - p.h;
         p.vy = -480;
         p.grounded = false;
-        // После удара Обломова мягко отбрасывает влево от корпуса босса.
-        // Это не даёт ему приземлиться внутри хитбокса одеяла после отскока.
         p.invuln = Math.max(p.invuln || 0, 2.6);
         p.bossRecoilT = .7;
         playSound('bossHit');
@@ -691,6 +861,7 @@
           boss.hp = 0;
           boss.defeated = true;
           boss.projectiles = [];
+          boss.phaseTransition = {from:3,to:4,elapsed:0,duration:.85};
           level.platforms = level.platforms.filter(platform => !platform.bossStep);
           addParticles(boss.x+boss.w/2, FLOOR-70, '#d8cbb1', 30);
           addParticles(boss.x+boss.w/2-30, FLOOR-90, '#b39b74', 18);
@@ -705,35 +876,34 @@
       }
     }
 
-    // Снаряды текущей фазы обновляются после проверки часов.
+    // Все снаряды имеют индивидуальную траекторию по X и Y.
     for (const pillow of boss.projectiles) {
       pillow.x += pillow.vx * dt;
-      pillow.spin += dt * 5;
+      pillow.y += pillow.vy * dt;
+      pillow.spin += dt * (5.5 + Math.min(2,Math.abs(pillow.vy)/160));
+      pillow.ttl -= dt;
     }
-    boss.projectiles = boss.projectiles.filter(pillow => pillow.x + pillow.w > camera - 100 && pillow.x < camera + W + 100);
-    // В третьей фазе атакующих подушек нет: игрок должен сосредоточиться на часах.
+    boss.projectiles = boss.projectiles.filter(pillow => pillow.ttl > 0 && pillow.x + pillow.w > camera - 100 && pillow.x < camera + W + 100 && pillow.y < FLOOR+30 && pillow.y > -80);
+
     if (boss.phase !== 3) {
       for (let i=boss.projectiles.length-1; i>=0; i--) {
         const pillow = boss.projectiles[i];
         if (rects(p, pillow)) {
           boss.projectiles.splice(i,1);
-          if (p.invuln <= 0) { damagePlayer(); return; }
+          if (p.invuln <= 0) { damagePlayer('bossPillowHit'); return; }
+          playSound('bossPillowHit');
         }
       }
     } else {
       boss.projectiles.length = 0;
     }
 
-    // В фазах I-II вся масса одеяла опасна. В фазе III центр раскрывается:
-    // оставляем свободный коридор над будильником, чтобы герой мог приземлиться на него,
-    // не получая урон от общего хитбокса туловища раньше, чем сработает попадание по часам.
-    const bodyY = boss.y + 54;
-    const bodyH = boss.h - 54;
-    const bodyRect = {x:boss.x+20, y:bodyY, w:boss.w-40, h:bodyH};
-    // Во время открытого уязвимого окна передняя часть одеяла откинута.
-    // Поэтому герой может безопасно зайти на корпус и запрыгнуть на часы;
-    // опасный контакт с телом действует в фазах I-II, а в фазе III цель — часы.
-    if (boss.phase !== 3 && p.bossRecoilT <= 0 && p.vy >= 0 && p.invuln <= 0 && rects(p, bodyRect)) damagePlayer();
+    // В первой фазе опасен корпус-одеяло. Во второй отдельный низкий хитбокс
+    // активен только во время рывка. В третьей тело открыто для прыжка на часы.
+    if (boss.phase === 1) {
+      const bodyRect = {x:boss.x+20, y:boss.y+54, w:boss.w-40, h:boss.h-54};
+      if (p.bossRecoilT <= 0 && p.vy >= 0 && p.invuln <= 0 && rects(p, bodyRect)) damagePlayer('bossBodyImpact');
+    }
   }
 
   function update(dt) {
@@ -827,8 +997,7 @@
       if(enemy.type==='bee')enemy.y=385+Math.sin(elapsed*3+enemy.phase)*21;
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
-        else if(p.invuln<=0) { damagePlayer(); if(mode!=='playing') return; }
+        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}        else if(p.invuln<=0) { damagePlayer(); if(mode!=='playing') return; }
       }
     }
 
@@ -997,7 +1166,8 @@
 
     // Бархатный занавес эффектно раздвигается от центра к кулисам.
     const curtain = Math.max(0, 1 - t*1.12);
-    if (curtain > 0) {      const panel = W*.51*curtain;
+    if (curtain > 0) {
+      const panel = W*.51*curtain;
       ctx.save(); ctx.globalAlpha = curtain;
       const leftGrad=ctx.createLinearGradient(0,0,panel,0);leftGrad.addColorStop(0,'#401f29');leftGrad.addColorStop(1,'#733746');
       const rightGrad=ctx.createLinearGradient(W-panel,0,W,0);rightGrad.addColorStop(0,'#733746');rightGrad.addColorStop(1,'#401f29');
@@ -1134,7 +1304,10 @@
       ctx.strokeStyle='#b89a68';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-17,25);ctx.quadraticCurveTo(0,30,18,24);ctx.stroke();
       ctx.fillStyle='#d9ad83';ctx.beginPath();ctx.arc(13,10,12,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#503e32';ctx.beginPath();ctx.arc(10,4,12,Math.PI,Math.PI*2);ctx.quadraticCurveTo(22,0,24,12);ctx.lineTo(18,9);ctx.closePath();ctx.fill();
-      ctx.fillStyle='#f0dfc4';ctx.beginPath();ctx.arc(17,10,2,0,Math.PI*2);ctx.fill();
+      // Два глаза даже в присевшей позе: маленькие светлые белки и зрачки.
+      ctx.fillStyle='#f4e8d2';ctx.beginPath();ctx.ellipse(12,10,2.7,3.2,-.08,0,Math.PI*2);ctx.ellipse(19,10,2.7,3.2,.08,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(12.8,10.2,1.35,0,Math.PI*2);ctx.arc(19.8,10.2,1.35,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(12.2,9.1,.65,0,Math.PI*2);ctx.arc(19.2,9.1,.65,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#49372b';ctx.fillRect(-21,32,18,7);ctx.fillRect(7,32,18,7);
       ctx.strokeStyle='#b58a54';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(15,18);ctx.quadraticCurveTo(10,22,4,19);ctx.stroke();
     } else {
@@ -1186,9 +1359,14 @@
       // Пряди и бакенбарды делают силуэт узнаваемым.
       ctx.strokeStyle='#30271f';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-9,-5);ctx.quadraticCurveTo(-5,-10,0,-7);ctx.moveTo(0,-7);ctx.quadraticCurveTo(7,-11,11,-5);ctx.moveTo(-12,1);ctx.lineTo(-13,12);ctx.stroke();
       ctx.fillStyle='#49372a';ctx.beginPath();ctx.ellipse(-12,10,3.2,6,0,0,Math.PI*2);ctx.fill();
-      // Бровь, глаз, выступающий нос, ухо и спокойная улыбка.
-      ctx.strokeStyle='#513b2d';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(3,5);ctx.quadraticCurveTo(7,2,11,6);ctx.stroke();
-      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(8,9,1.8,0,Math.PI*2);ctx.fill();
+      // Два хорошо различимых глаза, слегка направленных в сторону движения.
+      // Светлые белки отделяют их от волос и щеки даже в маленьком игровом спрайте.
+      ctx.strokeStyle='#513b2d';ctx.lineWidth=1.7;ctx.beginPath();
+      ctx.moveTo(-2,5);ctx.quadraticCurveTo(1,2,4,5);
+      ctx.moveTo(5,5);ctx.quadraticCurveTo(8,2,11,5);ctx.stroke();
+      ctx.fillStyle='#f4e8d2';ctx.beginPath();ctx.ellipse(1,9,2.65,3.1,-.06,0,Math.PI*2);ctx.ellipse(8,9,2.65,3.1,.05,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(1.7,9.3,1.45,0,Math.PI*2);ctx.arc(8.7,9.3,1.45,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.88)';ctx.beginPath();ctx.arc(1.15,8.35,.68,0,Math.PI*2);ctx.arc(8.15,8.35,.68,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#d6a17a';ctx.beginPath();ctx.moveTo(12,12);ctx.quadraticCurveTo(19,13,17,17);ctx.quadraticCurveTo(14,18,11,16);ctx.fill();
       ctx.strokeStyle='#97694f';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(10,22);ctx.quadraticCurveTo(5,25,0,22);ctx.stroke();
       ctx.fillStyle='rgba(185,91,72,.25)';ctx.beginPath();ctx.ellipse(-5,17,4,2.4,0,0,Math.PI*2);ctx.fill();
@@ -1257,6 +1435,207 @@
     if(boss.flash>0){ctx.fillStyle='rgba(255,250,220,'+(boss.flash/.48*.45)+')';ctx.beginPath();ctx.arc(0,cy,49,0,Math.PI*2);ctx.fill();}
   }
 
+  function drawBossPhaseTwoVisual(boss, screenX) {
+    // Фаза II: та же Великая Обломовщина, свернувшаяся в тяжёлый живой рулон.
+    // Визуальный язык совпадает с основной формой: вышитый бирюзовый бархат,
+    // кремовые подушки, золотой кант, кисточки, чашка и сонное лицо.
+    const t=boss.phaseTime;
+    const state=boss.rollState || 'windup';
+    const windupPulse=state==='windup' ? .5+.5*Math.sin((boss.rollWarningPulse||0)*2.1) : 0;
+    const chargeShake=state==='charge' ? Math.sin(t*52)*3.4 : 0;
+    const stunWobble=state==='stun' ? Math.sin((.92-boss.rollStateTimer)*28)*.10 : 0;
+    const bounce=state==='charge' ? Math.abs(Math.sin(t*24)) : Math.abs(Math.sin(t*8));
+    const lean=state==='windup' ? -(boss.rollDirection||boss.dir||1)*(.08+.06*windupPulse)
+      : state==='charge' ? (boss.dir||1)*(.20+chargeShake*.004) : stunWobble;
+    const squash=state==='stun' ? .86 : state==='charge' ? 1.045 : 1+bounce*.018;
+
+    // Полосатая разметка показывает, какую часть арены накроет следующий таран.
+    if (state==='windup' && Number.isFinite(boss.rollTargetX)) {
+      const laneLeft=Math.min(boss.x,boss.rollTargetX)-camera+24;
+      const laneRight=Math.max(boss.x+boss.w,boss.rollTargetX+boss.w)-camera-24;
+      const laneW=Math.max(40,laneRight-laneLeft);
+      ctx.save();
+      ctx.globalAlpha=.22+.20*windupPulse;
+      ctx.fillStyle='#d85f4e';
+      roundRect(ctx,laneLeft,FLOOR-12,laneW,8,4,'#d85f4e',null);
+      ctx.globalAlpha=.5+.3*windupPulse;
+      ctx.strokeStyle='#f0bd79';ctx.lineWidth=2;ctx.setLineDash([12,9]);
+      ctx.beginPath();ctx.moveTo(laneLeft,FLOOR-18);ctx.lineTo(laneRight,FLOOR-18);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#f4d18c';ctx.font='bold 11px Arial';ctx.textAlign='center';
+      ctx.fillText('ЗОНА РЫВКА — ГОТОВЬТЕСЬ ПРЫГАТЬ',(laneLeft+laneRight)/2,FLOOR-28);
+      ctx.restore();
+    } else if (state==='charge' && boss.rollJumpCueShown && player) {
+      const markerX=player.x+player.w/2-camera;
+      ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle='#f4cf85';ctx.fillStyle='#f4cf85';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(markerX,FLOOR-42);ctx.lineTo(markerX,FLOOR-17);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(markerX-8,FLOOR-26);ctx.lineTo(markerX,FLOOR-16);ctx.lineTo(markerX+8,FLOOR-26);ctx.stroke();
+      ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ПРЫЖОК!',markerX,FLOOR-50);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(screenX+boss.w/2+chargeShake,FLOOR-46+(state==='charge'?bounce*1.5:state==='stun'?5:0));
+    ctx.rotate(lean);
+    ctx.scale(1.04,squash);
+
+    // Тень и пыль от тяжёлого перекатывающегося одеяла.
+    ctx.fillStyle='rgba(9,15,14,.38)';ctx.beginPath();ctx.ellipse(0,55,216,20,0,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<7;i++){
+      const a=t*5+i*1.72, r=170+(i%3)*16;
+      const dx=Math.cos(a)*r, dy=38+Math.sin(a*1.4)*13;
+      ctx.globalAlpha=.18+(i%3)*.06;ctx.fillStyle=i%2?'#d7c6a5':'#e9dcc2';
+      ctx.beginPath();ctx.arc(dx,dy,5+(i%3)*2,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+
+    // Задний ряд подушек с кисточками и цветочным рисунком.
+    drawBossPillow(-142,-126,105,66,-.32,'#d9c8a9');
+    drawBossPillow(-63,-151,112,68,-.12,'#b69c78');
+    drawBossPillow(50,-151,116,69,.12,'#e1cfad');
+    drawBossPillow(137,-124,105,65,.32,'#c7ae88');
+    for(const side of [-1,1]){
+      ctx.strokeStyle='#d5b77d';ctx.lineWidth=3;
+      for(let j=0;j<3;j++){
+        const tx=side*(150+j*8), ty=-109+j*17;
+        ctx.beginPath();ctx.moveTo(tx,ty);ctx.quadraticCurveTo(tx+side*7,ty+13,tx+side*4,ty+21);ctx.stroke();
+        ctx.fillStyle='#d9bd83';ctx.beginPath();ctx.ellipse(tx+side*4,ty+23,4,7,side*.3,0,Math.PI*2);ctx.fill();
+      }
+    }
+
+    // Нижний свёрнутый валик — широкая мягкая форма, а не гладкий цилиндр.
+    const base=ctx.createLinearGradient(0,-132,0,38);
+    base.addColorStop(0,'#506c60');base.addColorStop(.2,'#38594f');base.addColorStop(.54,'#294740');base.addColorStop(.82,'#1c3734');base.addColorStop(1,'#132826');
+    ctx.fillStyle=base;ctx.strokeStyle='#d5b477';ctx.lineWidth=5;
+    ctx.beginPath();
+    ctx.moveTo(-182,-64);ctx.bezierCurveTo(-198,-113,-151,-151,-92,-143);
+    ctx.quadraticCurveTo(-25,-166,39,-145);ctx.bezierCurveTo(119,-163,190,-129,188,-65);
+    ctx.quadraticCurveTo(194,4,123,24);ctx.quadraticCurveTo(0,51,-123,24);
+    ctx.bezierCurveTo(-182,8,-198,-25,-182,-64);ctx.closePath();ctx.fill();ctx.stroke();
+
+    // Три перекрывающихся витка ткани идут по диагонали, как слои тяжёлого одеяла.
+    const folds=[
+      {y:-118,c:'#648174',w:15,a:-.22},{y:-82,c:'#45675b',w:19,a:.14},{y:-43,c:'#294a43',w:17,a:-.12}
+    ];
+    for(const f of folds){
+      ctx.save();ctx.rotate(f.a);
+      ctx.strokeStyle='rgba(10,27,25,.5)';ctx.lineWidth=f.w+7;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-167,f.y+4);ctx.bezierCurveTo(-92,f.y-26,65,f.y+27,168,f.y-4);ctx.stroke();
+      ctx.strokeStyle=f.c;ctx.lineWidth=f.w;ctx.beginPath();ctx.moveTo(-167,f.y);ctx.bezierCurveTo(-92,f.y-26,65,f.y+27,168,f.y-4);ctx.stroke();
+      ctx.strokeStyle='rgba(232,207,158,.68)';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(-156,f.y-4);ctx.bezierCurveTo(-84,f.y-28,68,f.y+21,156,f.y-8);ctx.stroke();
+      ctx.restore();
+    }
+
+    // Спиральные торцы свёрнутого одеяла: завитки выглядят как ткань, а не колёса.
+    for(const side of [-1,1]){
+      const sx=side*145, sy=-55;
+      const end=ctx.createRadialGradient(sx-side*12,sy-15,4,sx,sy,62);
+      end.addColorStop(0,'#203c37');end.addColorStop(.3,'#547064');end.addColorStop(.66,'#29453f');end.addColorStop(1,'#172d2b');
+      ctx.fillStyle=end;ctx.strokeStyle='#d7b97e';ctx.lineWidth=4;
+      ctx.beginPath();ctx.ellipse(sx,sy,51,67,side*.12,0,Math.PI*2);ctx.fill();ctx.stroke();
+      // Вместо колёсных концентрических окружностей — настоящий спиральный завиток ткани.
+      ctx.strokeStyle='rgba(13,30,28,.82)';ctx.lineWidth=8;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(sx-side*25,sy-42);ctx.bezierCurveTo(sx+side*43,sy-67,sx+side*62,sy-12,sx+side*27,sy+12);ctx.bezierCurveTo(sx+side*1,sy+33,sx-side*31,sy+7,sx-side*12,sy-15);ctx.stroke();
+      ctx.strokeStyle='rgba(239,217,174,.9)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(sx-side*25,sy-42);ctx.bezierCurveTo(sx+side*43,sy-67,sx+side*62,sy-12,sx+side*27,sy+12);ctx.bezierCurveTo(sx+side*1,sy+33,sx-side*31,sy+7,sx-side*12,sy-15);ctx.stroke();
+      ctx.strokeStyle='#c19d65';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(sx-side*35,sy-44);ctx.quadraticCurveTo(sx-side*57,sy,sx-side*31,sy+43);ctx.stroke();
+      // Пуговица-крепление и короткий ручной шов на торце рулона.
+      ctx.fillStyle='#d9b979';ctx.beginPath();ctx.arc(sx+side*5,sy+2,4,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='rgba(245,224,184,.72)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(sx-side*3,sy-2);ctx.lineTo(sx+side*10,sy+7);ctx.moveTo(sx+side*10,sy-2);ctx.lineTo(sx-side*3,sy+7);ctx.stroke();
+    }
+
+    // Центральная стёганая панель с дамасским узором и ромбовой простёжкой.
+    const panel=ctx.createLinearGradient(0,-128,0,28);
+    panel.addColorStop(0,'#55796d');panel.addColorStop(.45,'#3b6256');panel.addColorStop(1,'#203c37');
+    ctx.fillStyle=panel;ctx.strokeStyle='rgba(226,198,144,.92)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(-112,-115);ctx.quadraticCurveTo(-68,-148,0,-135);ctx.quadraticCurveTo(72,-148,113,-112);
+    ctx.quadraticCurveTo(137,-55,111,-6);ctx.quadraticCurveTo(0,30,-111,-6);ctx.quadraticCurveTo(-137,-55,-112,-115);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.save();ctx.beginPath();ctx.ellipse(0,-59,112,77,0,0,Math.PI*2);ctx.clip();
+    ctx.strokeStyle='rgba(231,207,159,.43)';ctx.lineWidth=1.6;
+    for(let i=-5;i<=5;i++){
+      ctx.beginPath();ctx.moveTo(i*25-38,-142);ctx.lineTo(i*25+42,24);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(i*25+38,-142);ctx.lineTo(i*25-42,24);ctx.stroke();
+    }
+    // Мотивы ветвей и золотых листьев по краям панели.
+    ctx.strokeStyle='rgba(218,187,127,.72)';ctx.lineWidth=1.8;
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(side*80,-94);ctx.quadraticCurveTo(side*55,-70,side*76,-40);ctx.quadraticCurveTo(side*91,-18,side*68,-3);ctx.stroke();
+      for(let k=0;k<3;k++){
+        const yy=-80+k*25;ctx.beginPath();ctx.ellipse(side*(69+(k%2)*8),yy,5,10,side*.7,0,Math.PI*2);ctx.stroke();
+      }
+    }
+    ctx.restore();
+    drawQuiltRosette(-72,-61,.72);drawQuiltRosette(72,-61,.72);
+    drawQuiltRosette(0,-117,.62);
+    // Дополнительная широкая складка-перехват подчёркивает, что существо именно свернулось в рулон.
+    ctx.lineCap='round';
+    ctx.strokeStyle='rgba(12,29,27,.68)';ctx.lineWidth=19;
+    ctx.beginPath();ctx.moveTo(-145,-93);ctx.bezierCurveTo(-112,-126,-73,-121,-42,-92);ctx.bezierCurveTo(8,-48,66,-61,116,-98);ctx.stroke();
+    ctx.strokeStyle='#55776a';ctx.lineWidth=13;
+    ctx.beginPath();ctx.moveTo(-145,-96);ctx.bezierCurveTo(-112,-129,-73,-124,-42,-95);ctx.bezierCurveTo(8,-51,66,-64,116,-101);ctx.stroke();
+    ctx.strokeStyle='rgba(232,207,159,.8)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-145,-102);ctx.bezierCurveTo(-112,-135,-73,-130,-42,-101);ctx.bezierCurveTo(8,-57,66,-70,116,-107);ctx.stroke();
+    // Короткие стежки по канту и маленькие листочки на ткани.
+    ctx.strokeStyle='rgba(239,217,174,.7)';ctx.lineWidth=1.6;
+    for(let i=0;i<9;i++){
+      const xx=-92+i*23, yy=-18+Math.sin(i*.72)*5;
+      ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+7,yy-9,xx+13,yy);ctx.quadraticCurveTo(xx+7,yy+8,xx,yy);ctx.stroke();
+    }
+
+    // Сонное лицо выглядывает из складок; веки, брови и морщинки прорисованы отдельно.
+    ctx.fillStyle='#132724';ctx.beginPath();ctx.ellipse(-31,-92,26,15,-.08,0,Math.PI*2);ctx.ellipse(31,-92,26,15,.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d9ad61';ctx.shadowColor='#efbd64';ctx.shadowBlur=10;
+    ctx.beginPath();ctx.ellipse(-31,-91,15,6,-.05,0,Math.PI*2);ctx.ellipse(31,-91,15,6,.05,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#30251f';ctx.beginPath();ctx.arc(-31,-91,3.3,0,Math.PI*2);ctx.arc(31,-91,3.3,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#b88c57';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-58,-111);ctx.quadraticCurveTo(-33,-126,-7,-111);ctx.moveTo(7,-111);ctx.quadraticCurveTo(33,-126,58,-111);ctx.stroke();
+    ctx.strokeStyle='rgba(17,34,31,.7)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-22,-67);ctx.quadraticCurveTo(0,-56,22,-67);ctx.stroke();
+    ctx.strokeStyle='#c7a06a';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(-16,-68);ctx.quadraticCurveTo(0,-61,16,-68);ctx.stroke();
+    // Щёки из маленьких складок и короткие декоративные швы.
+    ctx.strokeStyle='rgba(226,199,151,.55)';ctx.lineWidth=1.5;
+    for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*47,-74);ctx.quadraticCurveTo(side*57,-68,side*62,-76);ctx.stroke();}
+
+    // Кисточки и бахрома вдоль нижней кромки рулона.
+    ctx.strokeStyle='#d6b77c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-136,7);ctx.quadraticCurveTo(0,39,136,7);ctx.stroke();
+    for(let i=-7;i<=7;i++){
+      const tx=i*18, drop=15+Math.abs(i%3)*3;
+      ctx.strokeStyle=i%2?'#d8bd83':'#8d6a4b';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(tx,10+Math.abs(i)*.45);ctx.quadraticCurveTo(tx+3,drop-2,tx+(i%2?7:-5),drop+5);ctx.stroke();
+      ctx.fillStyle='#d8bd83';ctx.beginPath();ctx.arc(tx+(i%2?7:-5),drop+5,2.5,0,Math.PI*2);ctx.fill();
+    }
+    // Чашка чая закреплена в мягкой складке и имеет блюдце, ручку и фарфоровую роспись.
+    ctx.save();ctx.translate(162,-48);ctx.rotate(-.08);
+    ctx.fillStyle='rgba(9,18,17,.24)';ctx.beginPath();ctx.ellipse(17,18,30,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#b99b6a';ctx.strokeStyle='#72563a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(17,13,28,5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    const cupShade=ctx.createLinearGradient(0,-12,0,14);cupShade.addColorStop(0,'#fff1d2');cupShade.addColorStop(.58,'#e3d3b1');cupShade.addColorStop(1,'#bba17b');
+    ctx.fillStyle=cupShade;ctx.strokeStyle='#74583b';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-2,-12);ctx.quadraticCurveTo(0,8,7,10);ctx.lineTo(27,10);ctx.quadraticCurveTo(35,7,36,-12);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(17,-12,19,5,0,0,Math.PI*2);ctx.fillStyle='#f7e9ca';ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.arc(36,-1,9,-Math.PI*.42,Math.PI*.42);ctx.stroke();
+    ctx.strokeStyle='#6c8b7c';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(17,-1,7,Math.PI*.12,Math.PI*.88);ctx.stroke();
+    ctx.fillStyle='#bd9356';ctx.beginPath();ctx.arc(17,-1,2.1,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(2,-8);ctx.quadraticCurveTo(5,2,7,4);ctx.stroke();
+    ctx.restore();
+
+    // Движущиеся пылинки и мягкий след перекатывания.
+    ctx.globalAlpha=.36;
+    for(let i=0;i<6;i++){
+      const dx=-195-i*22+((t*110+i*34)%120),dy=22+Math.sin(t*8+i)*8;
+      ctx.fillStyle=i%2?'#e7d8bd':'#bfa985';ctx.beginPath();ctx.arc(dx,dy,4+(i%3)*2,0,Math.PI*2);ctx.fill();
+    }
+    // Во время оглушения вокруг рулона кружатся звёздочки — короткое окно перед новым рывком.
+    if (state==='stun') {
+      const stunProgress=1-Math.max(0,boss.rollStateTimer)/.92;
+      ctx.save();ctx.globalAlpha=.75*(1-stunProgress*.25);ctx.fillStyle='#f4d58c';ctx.strokeStyle='#d6b36f';ctx.lineWidth=2;
+      for(let i=0;i<3;i++){
+        const a=t*5+i*Math.PI*2/3, sx=Math.cos(a)*150, sy=-154+Math.sin(a*1.4)*15;
+        ctx.beginPath();ctx.moveTo(sx,sy-8);ctx.lineTo(sx+3,sy-2);ctx.lineTo(sx+10,sy);ctx.lineTo(sx+3,sy+3);ctx.lineTo(sx,sy+10);ctx.lineTo(sx-3,sy+3);ctx.lineTo(sx-10,sy);ctx.lineTo(sx-3,sy-2);ctx.closePath();ctx.fill();ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function drawBossVector() {
     const boss = level && level.boss;
     if (!boss || !boss.active || boss.defeated) return;
@@ -1267,17 +1646,7 @@
 
     ctx.save();ctx.globalAlpha=entranceAlpha;
     if (boss.phase === 2) {
-      // Огромный свёрнутый ковёр из нескольких слоёв стёганого одеяла.
-      const spin=Math.sin(boss.phaseTime*8)*.12;
-      ctx.translate(x+boss.w/2,FLOOR-49);ctx.rotate(spin);
-      ctx.fillStyle='rgba(14,18,18,.38)';ctx.beginPath();ctx.ellipse(0,54,190,17,0,0,Math.PI*2);ctx.fill();
-      const rollGrad=ctx.createLinearGradient(0,-112,0,14);rollGrad.addColorStop(0,'#d0b38a');rollGrad.addColorStop(.22,'#425c53');rollGrad.addColorStop(.55,'#263f3d');rollGrad.addColorStop(.82,'#6b453a');rollGrad.addColorStop(1,'#2d2925');
-      roundRect(ctx,-174,-104,348,104,48,rollGrad,'#cfad70');
-      ctx.strokeStyle='#d9bd82';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(-135,-52,39,50,0,0,Math.PI*2);ctx.ellipse(135,-52,39,50,0,0,Math.PI*2);ctx.stroke();
-      ctx.strokeStyle='rgba(231,205,151,.8)';ctx.lineWidth=2;
-      for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(-120,-92+i*14);ctx.quadraticCurveTo(0,-65+i*10,120,-92+i*14);ctx.stroke();}
-      drawQuiltRosette(-82,-53,1.5);drawQuiltRosette(82,-53,1.5);
-      for(let i=-5;i<=5;i++){ctx.fillStyle=i%2?'#d7bd85':'#8c684b';ctx.beginPath();ctx.moveTo(i*25,-4);ctx.lineTo(i*25+8,14);ctx.lineTo(i*25+16,-4);ctx.fill();}
+      drawBossPhaseTwoVisual(boss, x);
     } else {
       // Тяжёлые тапочки и широкий силуэт под одеялом.
       ctx.translate(x+boss.w/2,FLOOR);
@@ -1400,10 +1769,12 @@
     ctx.restore();
 
     for (const pillow of boss.projectiles) {
-      const px=pillow.x-camera;
-      ctx.save();ctx.translate(px+pillow.w/2,pillow.y+pillow.h/2);ctx.rotate(pillow.spin);
-      roundRect(ctx,-pillow.w/2,-pillow.h/2,pillow.w,pillow.h,9,'#d8cbb1','#85765d');
-      ctx.strokeStyle='rgba(94,77,55,.6)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-pillow.w/2+7,0);ctx.quadraticCurveTo(0,-5,pillow.w/2-7,0);ctx.stroke();
+      const px=pillow.x-camera, py=pillow.y;
+      ctx.save();
+      ctx.globalAlpha=.28;ctx.strokeStyle='#e7d7b7';ctx.lineWidth=5;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(px+pillow.w/2-pillow.vx*.055,py+pillow.h/2-pillow.vy*.055);ctx.lineTo(px+pillow.w/2,py+pillow.h/2);ctx.stroke();
+      ctx.globalAlpha=1;ctx.translate(px+pillow.w/2,py+pillow.h/2);ctx.rotate(pillow.spin);
+      drawBossPillow(0,0,pillow.w,pillow.h,0,pillow.lane==='низко'?'#d8cbb1':pillow.lane==='середина'?'#c9b9a2':'#e5d6bb');
       ctx.restore();
     }
   }
@@ -1454,12 +1825,88 @@
     ctx.restore();
   }
 
+  function drawBossPhaseTransition(boss) {
+    const tr=boss.phaseTransition;
+    if(!tr) return;
+    const progress=Math.max(0,Math.min(1,tr.elapsed/tr.duration));
+    const pulse=Math.sin(progress*Math.PI);
+    if(pulse<=0) return;
+    const cx=boss.x+boss.w/2-camera, cy=FLOOR-126;
+    ctx.save();
+    // Световой всплеск и вращающиеся кольца делают сам момент трансформации заметным.
+    ctx.globalAlpha=.74*pulse;
+    const halo=ctx.createRadialGradient(cx,cy,10,cx,cy,265);
+    halo.addColorStop(0,'rgba(255,226,157,.36)');halo.addColorStop(.52,'rgba(211,166,91,.15)');halo.addColorStop(1,'rgba(211,166,91,0)');
+    ctx.fillStyle=halo;ctx.fillRect(cx-275,cy-260,550,520);
+    ctx.strokeStyle='rgba(237,205,145,.84)';ctx.lineWidth=3;
+    for(let ring=0;ring<4;ring++){
+      const rx=90+ring*25+progress*18, ry=38+ring*15+progress*10;
+      ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,progress*Math.PI*(ring%2?1:-1),.2,Math.PI*1.86);ctx.stroke();
+    }
+
+    if(tr.to===2){
+      // На входе во II фазу ткань оборачивает босса широкими спиральными лентами.
+      for(let side of [-1,1]){
+        ctx.save();ctx.translate(cx,cy);ctx.scale(side,1);ctx.rotate(progress*Math.PI*1.6);
+        ctx.strokeStyle='rgba(44,78,67,.86)';ctx.lineWidth=18;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(0,-18);ctx.bezierCurveTo(70,-108,188,-42,135,28);ctx.bezierCurveTo(96,83,27,65,41,9);ctx.stroke();
+        ctx.strokeStyle='rgba(232,201,143,.92)';ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.moveTo(0,-18);ctx.bezierCurveTo(70,-108,188,-42,135,28);ctx.bezierCurveTo(96,83,27,65,41,9);ctx.stroke();
+        ctx.restore();
+      }
+    } else if(tr.to===3){
+      // На входе в III фазу две створки одеяла расходятся, открывая золотой свет часов.
+      const open=progress;
+      for(const side of [-1,1]){
+        ctx.save();ctx.translate(cx,cy);ctx.scale(side,1);
+        ctx.fillStyle='rgba(33,67,57,'+.56*(1-open)+')';ctx.strokeStyle='rgba(225,193,131,.9)';ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(0,-100);ctx.quadraticCurveTo(58,-128,82,-72);ctx.quadraticCurveTo(118,-12,170,32);
+        ctx.quadraticCurveTo(92,54,30,12);ctx.quadraticCurveTo(5,-25,0,-100);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha=.66*pulse*(.35+.65*open);
+      ctx.strokeStyle='#ffe2a0';ctx.lineWidth=3;
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6, r1=35+open*10, r2=68+open*36;
+        ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);ctx.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);ctx.stroke();
+      }
+    }
+
+    // Вихрь из перьев, пыли и маленьких подушек.
+    ctx.globalAlpha=.78*pulse;
+    for(let i=0;i<11;i++){
+      const a=progress*Math.PI*4+i*Math.PI*2/11;
+      const radius=70+((i*23)%92);
+      const px=cx+Math.cos(a)*radius, py=cy+Math.sin(a)*radius*.48;
+      ctx.save();ctx.translate(px,py);ctx.rotate(a+.7);
+      if(i%3===0){
+        drawBossPillow(0,0,25,15,a*.08,'#dfcfb2');
+      } else {
+        ctx.strokeStyle='rgba(225,197,143,.95)';ctx.lineWidth=2.2;
+        ctx.beginPath();ctx.moveTo(-9,-4);ctx.quadraticCurveTo(2,-13,11,3);ctx.stroke();
+        ctx.fillStyle='rgba(235,222,193,.8)';ctx.beginPath();ctx.ellipse(0,0,5,2,0,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const titles={1:'ОСТАНЬСЯ ДОМА!',2:'ЗАВТРА ВСЁ УСПЕЕШЬ!',3:'ЕЩЁ ПЯТЬ МИНУТ!',4:'ПОКОЙ ПОБЕЖДЁН'};
+    const subtitles={1:'Подушки летят в цель',2:'Одеяло сворачивается в живой ковёр',3:'Складки расходятся — часы открыты!',4:'Великая Обломовщина повержена'};
+    const bannerY=198;
+    ctx.globalAlpha=.92*pulse;
+    roundRect(ctx,cx-206,bannerY-25,412,54,15,'rgba(29,38,35,.94)','#e0bd7d');
+    ctx.fillStyle='#f0d7a2';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 17px Georgia';ctx.fillText('ФАЗА '+(tr.to===4?'ФИНАЛ':tr.to)+' · '+titles[tr.to],cx,bannerY-7);
+    ctx.font='12px Georgia';ctx.fillStyle='#e9d8bd';ctx.fillText(subtitles[tr.to],cx,bannerY+13);
+    ctx.restore();
+  }
+
   function drawBoss() {
     const boss = level && level.boss;
     if (!boss || !boss.active || boss.defeated) return;
     if (!boss.fightStarted && boss.arenaTransition < .4) return;
     if (boss.phase === 2 || !bossArtImage.complete || !bossArtImage.naturalWidth) {
       drawBossVector();
+      drawBossPhaseTransition(boss);
       return;
     }
     const centerX = boss.x + boss.w/2 - camera;
@@ -1493,6 +1940,7 @@
       drawQuiltRosette(sx+47,FLOOR-18,.55);
     }
     ctx.restore();
+    drawBossPhaseTransition(boss);
     // Подушки-снаряды отрисовываются поверх основного спрайта.
     for (const pillow of boss.projectiles) {
       const px=pillow.x-camera;
@@ -1548,8 +1996,7 @@
     ctx.fillStyle='#fff0b0';ctx.font='bold 12px Georgia';ctx.textAlign='center';ctx.fillText('₽',665,42);
     ctx.fillStyle='#f0e3c8';ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillText(String(totalCoins),683,43);
     ctx.fillStyle='#b8c4ac';ctx.font='10px Arial';ctx.fillText('МОНЕТЫ',713,42);
-    ctx.fillStyle='#c9c4a9';ctx.font='9px Arial';ctx.textAlign='right';ctx.fillText((DIFFICULTIES[difficultyId]||DIFFICULTIES.medium).name.toUpperCase(),805,28);
-    ctx.fillStyle='#d5d0ba';ctx.font='10px Arial';ctx.textAlign='left';ctx.fillText('ЖИЗНИ',827,28);
+    ctx.fillStyle='#c9c4a9';ctx.font='9px Arial';ctx.textAlign='right';ctx.fillText((DIFFICULTIES[difficultyId]||DIFFICULTIES.medium).name.toUpperCase(),805,28);    ctx.fillStyle='#d5d0ba';ctx.font='10px Arial';ctx.textAlign='left';ctx.fillText('ЖИЗНИ',827,28);
     const maxLives = (DIFFICULTIES[difficultyId] || DIFFICULTIES.medium).startingLives;
     for(let i=0;i<maxLives;i++){
       const x=850+i*18;ctx.fillStyle=i<lives?'#d96f5d':'rgba(217,111,93,.22)';
@@ -1558,7 +2005,14 @@
     // Нижняя подсказка.
     roundRect(ctx,16,493,928,31,6,'rgba(27,42,35,.70)','rgba(238,220,174,.16)');
     ctx.fillStyle='#c8c8ad';ctx.font='11px Arial';ctx.textAlign='left';
-    const hint = level.boss && level.boss.active && !level.boss.defeated ? (level.boss.phase===3 ? 'БОСС: запрыгните на большую подушку перед боссом, затем на часы' : 'БОСС: будильник скрыт под одеялом — уворачивайтесь от атак') : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
+    const hint = level.boss && level.boss.active && !level.boss.defeated
+      ? (level.boss.phase===3
+        ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
+        : level.boss.phase===2
+          ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! ПЕРЕПРЫГНИТЕ КАТЯЩЕЕСЯ ОДЕЯЛО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
+          : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
+      : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
+    if(level.boss && level.boss.active && !level.boss.defeated) ctx.font='bold 10px Arial';
     ctx.fillText(hint,29,513);
     if(toastTimer>0){
       const tw=Math.min(560,Math.max(240,ctx.measureText(toast).width+44));

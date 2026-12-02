@@ -366,12 +366,19 @@
       const anchorX=e.homeX??e.x,hang=e.hangLength??180;
       return {x:anchorX-20,y:e.ceilingY-12,w:e.w+40,h:e.h+hang+60};
     }
-    if(e.type==='dust')return {x:e.x-12,y:e.baseY-e.flyAmplitude-12,w:e.w+24,h:e.h+e.flyAmplitude*2+24};
+    if(e.type==='dust'){
+      const anchorX=e.homeX??e.x;
+      return {x:anchorX-12,y:e.baseY-e.flyAmplitude-12,w:e.w+24,h:e.h+e.flyAmplitude*2+24};
+    }
     return {x:e.x-12,y:e.y-12,w:e.w+24,h:e.h+24};
   }
   function enemyPlacementBounds(e){
-    if(e.type==='spider'||e.type==='dust')return enemyVisualBounds(e);
+    if(e.type==='spider')return enemyVisualBounds(e);
     const left=Math.min(e.x,e.patrolMin??e.x),right=Math.max(e.x,e.patrolMax??e.x);
+    if(e.type==='dust'){
+      const b=enemyVisualBounds(e);
+      return {...b,x:left-12,w:right-left+e.w+24};
+    }
     if(e.type==='bee'){
       const baseY=e.baseY??e.y;
       return {x:left-12,y:baseY-36,w:right-left+e.w+24,h:e.h+72};

@@ -692,8 +692,8 @@
   }
 
   async function saveRunResult() {
-    const name=playerNameInput.value.trim().replace(/\\s+/g,' ');
-    if(name.length<2||name.length>20||!/^[\\p{L}\\p{N} ._'-]{2,20}$/u.test(name)){
+    const name=playerNameInput.value.trim().replace(/\s+/g,' ');
+    if(name.length<2||name.length>20||!/^[\p{L}\p{N} ._'-]{2,20}$/u.test(name)){
       resultSaveStatus.textContent='Введите имя длиной от 2 до 20 символов.';
       resultSaveStatus.classList.add('error');
       playerNameInput.focus();

@@ -255,3 +255,82 @@
   .audio-control { width:34px; height:33px; }
   .audio-note { font-size:22px; }
 }
+
+
+/* Victory screen: an illuminated book spread; bespoke character art is added separately. */
+.victory-caption { color:#7b5736 !important; }
+.victory-artwork {
+  position:relative; width:min(100%,520px); margin:0 auto 13px;
+  filter:drop-shadow(0 5px 8px rgba(67,44,23,.18));
+  animation:victoryRise .8s cubic-bezier(.2,.8,.2,1) both;
+}
+.victory-artwork svg { display:block; width:100%; height:auto; }
+.modal.victory-screen {
+  width:min(900px,100%); max-height:100%; overflow-y:auto; padding:0;
+  border:0; background:transparent; box-shadow:none;
+}
+.modal.victory-screen .book-spread {
+  display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+  min-height:420px; overflow:hidden; border:1px solid #9d7745; border-radius:5px 8px 8px 5px;
+  background:#e7d5ae; box-shadow:0 20px 60px rgba(0,0,0,.48),inset 0 0 0 4px rgba(255,248,220,.25);
+}
+.modal.victory-screen .book-left-page {
+  display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+  padding:28px 22px 20px; text-align:center; color:#59452e;
+  background:
+    radial-gradient(ellipse at 50% 42%,rgba(255,252,226,.7),transparent 58%),
+    repeating-linear-gradient(0deg,rgba(128,93,52,.025) 0,rgba(128,93,52,.025) 1px,transparent 1px,transparent 5px),
+    linear-gradient(105deg,#d9c394,#f1e4c4 48%,#ddc99e);
+  border-right:1px solid rgba(117,81,43,.34);
+}
+.modal.victory-screen .book-left-page::after {
+  content:""; position:absolute; inset:12px; border:1px solid rgba(151,113,62,.45);
+  outline:1px solid rgba(255,249,224,.38); outline-offset:-5px; pointer-events:none;
+}
+.modal.victory-screen .book-right-page {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  padding:26px 34px 25px; text-align:center;
+  background:
+    radial-gradient(ellipse at 46% 40%,rgba(255,255,244,.68),transparent 66%),
+    repeating-linear-gradient(0deg,rgba(128,93,52,.025) 0,rgba(128,93,52,.025) 1px,transparent 1px,transparent 5px),
+    linear-gradient(100deg,#eee0be 0%,#f6ebd0 54%,#e8d6b1 100%);
+}
+.modal.victory-screen .book-right-page::after {
+  content:""; position:absolute; inset:12px; border:1px solid rgba(151,113,62,.30); pointer-events:none;
+}
+.modal.victory-screen .kicker { color:#987142; font-size:9px; letter-spacing:.22em; }
+.modal.victory-screen h2 { color:#473723; font:700 clamp(25px,3.2vw,34px)/1.08 Georgia,serif; }
+.modal.victory-screen .book-right-page > p { color:#5f513b; font:14px/1.58 Georgia,serif; max-width:455px; }
+.modal.victory-screen .result-save-panel { position:relative; z-index:1; }
+.modal.victory-screen .result-save-panel label { color:#80613a; }
+.modal.victory-screen .result-save-row input {
+  border:1px solid rgba(137,101,56,.55); background:rgba(255,250,231,.78);
+  color:#493a29; box-shadow:inset 0 1px 3px rgba(89,63,34,.08);
+}
+.modal.victory-screen .primary {
+  background:linear-gradient(180deg,#eacb81,#d7ad5a); color:#3e2e1b;
+  box-shadow:0 4px 0 #9e7741,inset 0 1px rgba(255,255,255,.55);
+}
+.modal.victory-screen .secondary { color:#735536; border-color:rgba(127,91,49,.46); background:rgba(255,250,230,.24); }
+.modal.victory-screen .result-score-preview { color:#77664d !important; }
+.modal.victory-screen .result-save-status { color:#667f57 !important; }
+.modal.victory-screen .result-save-status.error { color:#9d4f42 !important; }
+.modal.victory-screen .book-vignette { max-width:245px; }
+@keyframes victoryRise {
+  from { opacity:0; transform:translateY(12px) scale(.98); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@media (max-width:760px) {
+  .modal.victory-screen { width:100%; }
+  .modal.victory-screen .book-spread { grid-template-columns:1fr; min-height:0; }
+  .modal.victory-screen .book-left-page {
+    min-height:150px; padding:14px 20px 10px; gap:4px;
+    background:linear-gradient(105deg,#d9c394,#f1e4c4 48%,#ddc99e);
+    border-right:0; border-bottom:1px solid rgba(117,81,43,.34);
+  }
+  .modal.victory-screen .book-left-page::after { inset:7px; }
+  .modal.victory-screen .book-logo { width:min(290px,78%); }
+  .modal.victory-screen .book-vignette,.modal.victory-screen .book-edition,.modal.victory-screen .book-imprint,.modal.victory-screen .book-page-number { display:none; }
+  .modal.victory-screen .book-right-page { padding:22px 18px 22px; }
+  .victory-artwork { margin-bottom:9px; }
+}

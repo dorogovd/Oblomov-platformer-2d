@@ -37,6 +37,8 @@ A local HTTP server is required to load the external JSON configuration file. No
 
 [Open the separate Russian user guide (PDF)](https://github.com/dorogovd/Oblomov-platformer-2d/blob/manual/oblomov-user-guide-ru-final.pdf). The guide is stored separately from the game source and is not included in the project archive.
 
+The current PDF remains available; its cover and illustrations will be synchronized with the new game artwork after the final images are approved.
+
 ## Controls
 
 | Action | Keyboard |

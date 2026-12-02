@@ -342,6 +342,16 @@
     return {x:rect.x-padding,y:rect.y-padding,w:rect.w+padding*2,h:rect.h+padding*2};
   }
 
+  function enemyVisualBounds(enemy){
+    if(enemy.type==='spider'){
+      return {x:enemy.x-7,y:enemy.ceilingY-8,w:enemy.w+14,h:enemy.h+enemy.hangLength+48};
+    }
+    if(enemy.type==='dust'){
+      return {x:enemy.x-5,y:enemy.baseY-enemy.flyAmplitude-6,w:enemy.w+10,h:enemy.h+enemy.flyAmplitude*2+12};
+    }
+    return {x:enemy.x-4,y:enemy.y-4,w:enemy.w+8,h:enemy.h+8};
+  }
+
   function placeHazardsSafely(layout, kind, platforms, enemies, goal, settings) {
     const floors = platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
     const raisedPlatforms = platforms.filter(p=>p.y!==FLOOR);
@@ -364,7 +374,7 @@
         const visual = hazardVisualBounds(h,kind);
         if (raisedPlatforms.some(platform=>rects(visual,platform))) continue;
         if (placed.some(other=>rects(expandRect(visual,18),hazardVisualBounds(other,kind)))) continue;
-        if (enemies.some(enemy=>rects(expandRect(visual,4),{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h}))) continue;
+        if (enemies.some(enemy=>rects(expandRect(visual,4),enemyVisualBounds(enemy)))) continue;
         if (goal && rects(expandRect(visual,10),{x:goal-46,y:335,w:92,h:135})) continue;
         chosen=h;
         break;
@@ -396,7 +406,7 @@
         if(platforms.some(platform=>rects(box,platform)))continue;
         if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
         if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
-        if(enemies.some(enemy=>rects(box,{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h})))continue;
+        if(enemies.some(enemy=>rects(box,enemyVisualBounds(enemy))))continue;
         if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
         chosen=x;
         break;
@@ -407,7 +417,7 @@
           if(platforms.some(platform=>rects(box,platform)))continue;
           if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
           if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
-          if(enemies.some(enemy=>rects(box,{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h})))continue;
+          if(enemies.some(enemy=>rects(box,enemyVisualBounds(enemy))))continue;
           if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
           chosen=x;break;
         }
@@ -2260,7 +2270,7 @@
         for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3);ctx.lineTo(Math.cos(a)*10,Math.sin(a)*10);ctx.stroke();}
         ctx.fillStyle='#e0c17f';ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fill();ctx.restore();
       }
-      horse(20,1,.78,0);horse(43,2,.75,1.4);
+      horse(12,1,.72,0);horse(34,2,.72,1.4);
       ctx.strokeStyle='#d1a767';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,-9);ctx.quadraticCurveTo(2,-18,21,-15);ctx.moveTo(-8,0);ctx.quadraticCurveTo(7,-6,39,-10);ctx.stroke();
       ctx.strokeStyle='#765236';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-34,-43);ctx.quadraticCurveTo(-8,-35,17,-15);ctx.moveTo(-34,-43);ctx.quadraticCurveTo(6,-32,39,-13);ctx.stroke();
 
@@ -3276,7 +3286,7 @@
     ctx.fillStyle='#3a2b25';ctx.beginPath();ctx.arc(-14,1,5,0,Math.PI*2);ctx.arc(13,1,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#d0a986';ctx.beginPath();ctx.moveTo(12,5);ctx.lineTo(22,9);ctx.lineTo(12,12);ctx.fill();
     ctx.strokeStyle='#514038';ctx.lineWidth=1.5;
-    if(wake>.35){ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(10,2+Math.sin(elapsed*3)*.5);ctx.stroke();}
+    if(wake>.35){ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(10,2+Math.sin(t*3)*.5);ctx.stroke();}
     else{ctx.beginPath();ctx.moveTo(5,2);ctx.quadraticCurveTo(8,5,11,2);ctx.stroke();}
     ctx.fillStyle='#4d332c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(1,7,8,12);ctx.quadraticCurveTo(2,20,-5,14);ctx.fill();
     ctx.strokeStyle='#f0d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-4,16);ctx.lineTo(7,16);ctx.stroke();
@@ -3285,7 +3295,7 @@
 
     // Пылинки в золотом утреннем луче.
     for(let i=0;i<22;i++){
-      const px=590+(i*37+elapsed*9)%260,py=110+(i*23+Math.sin(elapsed*1.5+i)*12)%250;
+      const px=590+(i*37+t*9)%260,py=110+(i*23+Math.sin(t*1.5+i)*12)%250;
       ctx.fillStyle='rgba(255,231,171,'+(.18+.32*(.5+.5*Math.sin(elapsed*2+i)))+')';
       ctx.beginPath();ctx.arc(px,py,1+(i%3)*.45,0,Math.PI*2);ctx.fill();
     }

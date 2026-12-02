@@ -61,3 +61,10 @@
 - The same enemy can count as a new contact only after leaving the player's hitbox and entering it again.
 - The third contact still only tears the blanket; the collision is absorbed and does not cost a life.
 - The cooldown indicator now displays whole seconds, without decimal fractions.
+
+
+## v27 — Russian ability documentation
+
+- Clarified in the Russian README that one continuous enemy pass counts as one blanket contact.
+- Documented that a new contact is counted only after the enemy exits the player's hitbox and enters it again.
+- Confirmed the third contact tears the blanket without damage or loss of a life.

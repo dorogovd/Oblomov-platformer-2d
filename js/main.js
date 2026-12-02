@@ -2603,7 +2603,7 @@
     if(eyeOpen<.55){
       ctx.beginPath();ctx.moveTo(-9,-2);ctx.quadraticCurveTo(-5,1,-1,-2);ctx.moveTo(6,-2);ctx.quadraticCurveTo(10,1,14,-2);ctx.stroke();
     }else{
-      const blink=1-Math.max(0,1-Math.abs(t-2.05)/.12);
+      const blink=Math.max(0,1-Math.abs(t-2.05)/.12);
       const eyeH=2+eyeOpen*2.2*(1-blink*.85);
       ctx.fillStyle='#fff0d9';ctx.beginPath();ctx.ellipse(-5,-2,3,eyeH,0,0,Math.PI*2);ctx.ellipse(10,-2,3,eyeH,0,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#2d2723';ctx.beginPath();ctx.arc(-4,-2,1.3,0,Math.PI*2);ctx.arc(11,-2,1.3,0,Math.PI*2);ctx.fill();

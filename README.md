@@ -61,6 +61,7 @@ On touch devices, use the on-screen controls.
 │       └── boss-art.png       # Final boss artwork
 ├── history/
 │   └── versions/              # Preserved historical standalone builds
+├── oblomov-user-guide-ru-final.pdf # Russian user guide (PDF)
 ├── README.md                  # English project documentation
 ├── README_RU.md               # Russian project documentation
 └── CHANGELOG.md               # Project change history

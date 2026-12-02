@@ -473,31 +473,44 @@
       "enemies": [
         {
           "x": 650,
-          "min": 620,
-          "max": 690,
+          "min": 610,
+          "max": 735,
           "type": "dust",
-          "speed": 58
+          "speed": 54,
+          "y": 248,
+          "flyAmplitude": 34
         },
         {
-          "x": 1140,
-          "min": 1125,
-          "max": 1195,
-          "type": "dust",
-          "speed": 67
+          "x": 1015,
+          "min": 980,
+          "max": 1090,
+          "type": "mouse",
+          "speed": 105
         },
         {
-          "x": 1740,
-          "min": 1740,
-          "max": 1810,
-          "type": "dust",
-          "speed": 72
+          "x": 1400,
+          "min": 1350,
+          "max": 1510,
+          "type": "spider",
+          "speed": 0,
+          "ceilingY": 74,
+          "hangLength": 178
         },
         {
-          "x": 2500,
-          "min": 2500,
-          "max": 2570,
+          "x": 1920,
+          "min": 1880,
+          "max": 2025,
+          "type": "mouse",
+          "speed": 112
+        },
+        {
+          "x": 2390,
+          "min": 2350,
+          "max": 2495,
           "type": "dust",
-          "speed": 65
+          "speed": 62,
+          "y": 272,
+          "flyAmplitude": 42
         }
       ],
       "hazards": [
@@ -1064,25 +1077,25 @@
       ],
       "enemies": [
         {
-          "x": 680,
-          "min": 660,
-          "max": 730,
-          "type": "clerk",
-          "speed": 66
+          "x": 682,
+          "min": 630,
+          "max": 785,
+          "type": "crowd",
+          "speed": 50
         },
         {
-          "x": 1210,
-          "min": 1180,
-          "max": 1260,
-          "type": "cab",
-          "speed": 76
+          "x": 1200,
+          "min": 1125,
+          "max": 1365,
+          "type": "carriage",
+          "speed": 88
         },
         {
           "x": 1810,
-          "min": 1780,
-          "max": 1860,
-          "type": "clerk",
-          "speed": 70
+          "min": 1755,
+          "max": 1940,
+          "type": "crowd",
+          "speed": 54
         }
       ],
       "hazards": [

@@ -2521,7 +2521,7 @@
     ctx.globalAlpha=1-guideAlpha;
     ctx.translate(cx-camera,cy+bounce);
     ctx.rotate(rotation);
-    ctx.scale(.98+Math.sin(t*2.4)*.008,1);
+    ctx.scale(.97+Math.sin(t*2.4)*.005,.86);
     
     // Ноги в светлых домашних брюках и широкие тёмно-коричневые туфли.
     ctx.lineCap='round';ctx.lineJoin='round';

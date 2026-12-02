@@ -330,10 +330,10 @@
   }
 
   function hazardVisualBounds(h, kind) {
-    // Bounds include all animated flames, biting insects, and loose masonry above the obstacle.
-    if (kind === 'room') return {x:h.x-10,y:h.y-68,w:h.w+20,h:h.h+42};
-    if (kind === 'garden') return {x:h.x-20,y:h.y-72,w:h.w+40,h:h.h+42};
-    return {x:h.x-18,y:h.y-68,w:h.w+36,h:h.h+42};
+    // Bounds include all animated flames, biting insects, loose masonry, and the lower frame.
+    if (kind === 'room') return {x:h.x-10,y:h.y-68,w:h.w+20,h:h.h+74};
+    if (kind === 'garden') return {x:h.x-20,y:h.y-72,w:h.w+40,h:h.h+96};
+    return {x:h.x-18,y:h.y-68,w:h.w+36,h:h.h+84};
   }
 
   function expandRect(rect, padding=0) {
@@ -1912,8 +1912,8 @@
         // Stress glow along the overhead crosspiece.
         ctx.fillStyle='rgba(172,46,30,'+(.10+.16*pulse)+')';
         roundRect(ctx,x-4,h.y-28,h.w+8,10,2,ctx.fillStyle,null);
-        roundRect(ctx,x+5,h.y-12,9,h.h+24,2,timber,'#30231b');
-        roundRect(ctx,x+h.w-14,h.y-12,9,h.h+24,2,timber,'#30231b');
+        roundRect(ctx,x+5,h.y-12,9,h.h+12,2,timber,'#30231b');
+        roundRect(ctx,x+h.w-14,h.y-12,9,h.h+12,2,timber,'#30231b');
         roundRect(ctx,x+1,h.y-24,h.w-2,16,2,timber,'#2f241c');
 
         ctx.strokeStyle='#d6b17b';ctx.lineWidth=2;

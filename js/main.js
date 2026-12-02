@@ -3225,6 +3225,22 @@
     ctx.fillStyle='#e8ca85';ctx.beginPath();ctx.arc(218,240,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(247,207,121,.15)';ctx.beginPath();ctx.arc(218,240,35,0,Math.PI*2);ctx.fill();
 
+    // Пол из тёмного паркета и овальный ковёр с растительным орнаментом.
+    const parquet=ctx.createLinearGradient(0,420,0,540);
+    parquet.addColorStop(0,'#70513a');parquet.addColorStop(.38,'#4e392d');parquet.addColorStop(1,'#2d2825');
+    ctx.fillStyle=parquet;ctx.fillRect(0,420,W,120);
+    ctx.strokeStyle='rgba(220,184,124,.20)';ctx.lineWidth=1;
+    for(let y=438;y<540;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    for(let x=0;x<W;x+=94){ctx.beginPath();ctx.moveTo(x,420);ctx.lineTo(x-22,540);ctx.stroke();}
+    ctx.fillStyle='#4b2d31';ctx.strokeStyle='#c19b60';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(482,463,323,38,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(224,190,126,.66)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.ellipse(482,463,308,29,0,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12,rx=482+Math.cos(a)*295,ry=463+Math.sin(a)*26;
+      ctx.fillStyle='#d2ae6b';ctx.beginPath();ctx.arc(rx,ry,2,0,Math.PI*2);ctx.fill();
+    }
+
     // Резной диван с бархатной обивкой, пуговицами и золочёными подлокотниками.
     ctx.fillStyle='rgba(25,21,18,.4)';ctx.beginPath();ctx.ellipse(482,445,275,28,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#523622';roundRect(ctx,218,309,530,121,22,ctx.fillStyle,'#b08a51');
@@ -3250,7 +3266,8 @@
     ctx.strokeStyle='rgba(124,86,48,.45)';ctx.lineWidth=1;ctx.strokeRect(-48,-14,96,29);ctx.restore();
 
     // Обломов поднимается: корпус из горизонтального положения переходит в вертикальное.
-    const bodyX=484+stand*70,bodyY=351+stand*29-sit*7,angle=sit*1.12+stand*.45;
+    const breath=Math.sin(t*2.8)*1.8*(1-wake);
+    const bodyX=484+stand*70,bodyY=351+stand*29-sit*7+breath,angle=sit*1.12+stand*.45;
     const headX=bodyX-Math.cos(angle)*91,headY=bodyY-Math.sin(angle)*91-3;
     ctx.save();ctx.translate(bodyX,bodyY);ctx.rotate(angle);
     ctx.strokeStyle='#342c27';ctx.lineWidth=17;ctx.lineCap='round';
@@ -3278,6 +3295,17 @@
     ctx.strokeStyle='rgba(232,194,128,.62)';ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(-53,-12);ctx.quadraticCurveTo(1,-29,51,-11);ctx.lineTo(78,15);ctx.stroke();
     ctx.restore();
+
+    // Пока герой спит, над подушкой поднимается едва заметное «хр-р».
+    if(t<1.7){
+      const snoreAlpha=1-t/1.7;
+      ctx.save();ctx.globalAlpha=snoreAlpha;
+      ctx.fillStyle='rgba(235,224,195,.82)';ctx.font='italic 15px Georgia';ctx.textAlign='center';
+      ctx.fillText('хр-р',318,280-Math.sin(t*3.2)*5);
+      ctx.strokeStyle='rgba(230,214,178,.68)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(338,263-Math.sin(t*3.2)*5,3,0,Math.PI*2);ctx.stroke();
+      ctx.restore();
+    }
 
     // Лицо остаётся вертикальным; глаза открываются, усы и волосы оживают.
     ctx.save();ctx.translate(headX,headY);

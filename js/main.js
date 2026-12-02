@@ -2512,12 +2512,28 @@
   document.addEventListener('keyup',e=>keys.delete(e.code));
   document.addEventListener('pointerdown',resumeAudioFromGesture,{capture:true});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden && musicEnabled && (mode==='playing'||mode==='menu')){
-      const context=getAudioContext();
-      const restart=()=>{if(context.state==='running'&&musicEnabled){if(mode==='playing')startMusic(true);else if(mode==='menu')startMenuMusic(true);}};
-      if(context && context.state!=='running'){
-        try{context.resume().then(restart).catch(()=>{});}catch(_){}
-      }else if(context)restart();
+    if(document.hidden || !musicEnabled || (mode!=='playing' && mode!=='menu') || !audioContext) return;
+    const context=audioContext;
+    const continueExistingMusic=()=>{
+      if(context!==audioContext || context.state!=='running' || !musicEnabled || (mode!=='playing' && mode!=='menu')) return;
+      if(musicTimer===null){
+        // Музыка ещё не была запущена (например, автозапуск был заблокирован).
+        if(mode==='playing')startMusic(false);
+        else startMenuMusic(false);
+      }else{
+        // Сохраняем musicBeat и существующий таймер. Планировщик сам перенесёт
+        // ближайшую ноту вперёд, если браузер задержал таймер в фоновой вкладке.
+        scheduleMusicBeat(mode==='menu');
+      }
+    };
+    if(context.state==='running'){
+      continueExistingMusic();
+    }else{
+      try{
+        const resumed=context.resume();
+        if(resumed && typeof resumed.then==='function')resumed.then(continueExistingMusic).catch(()=>{});
+        else continueExistingMusic();
+      }catch(_){}
     }
   });
   window.addEventListener('blur',()=>keys.clear());

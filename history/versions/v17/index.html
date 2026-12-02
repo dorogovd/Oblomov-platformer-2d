@@ -283,6 +283,11 @@
         bossPillowHit: [[155, 62, .16, 'square', .055], [310, 125, .22, 'triangle', .035]],
         bossPhase: [[220, 330, .18, 'triangle', .035], [330, 494, .24, 'sine', .04], [494, 659, .3, 'sine', .032]],
         bossRoll: [[92, 48, .42, 'sawtooth', .025], [138, 72, .36, 'triangle', .03]],
+        bossRollWindup: [[170, 125, .32, 'triangle', .035], [250, 190, .22, 'sawtooth', .018]],
+        bossRollCharge: [[58, 42, .38, 'sawtooth', .04], [116, 72, .3, 'triangle', .035]],
+        bossRollStun: [[210, 150, .16, 'triangle', .04], [520, 390, .24, 'sine', .025]],
+        bossRollCue: [[740, 980, .10, 'sine', .035], [980, 1240, .13, 'triangle', .03]],
+        bossRollHit: [[95, 48, .22, 'sawtooth', .055], [145, 80, .24, 'triangle', .045]],
         bossClockOpen: [[392, 523, .18, 'sine', .035], [523, 784, .24, 'triangle', .045], [784, 1047, .34, 'sine', .04]],
         bossBodyImpact: [[125, 68, .2, 'sawtooth', .055], [82, 48, .3, 'triangle', .04]],
         bossRollImpact: [[72, 42, .28, 'sawtooth', .04], [108, 72, .19, 'triangle', .035]],
@@ -431,11 +436,12 @@
     return {
       active: false, defeated: false, fightStarted: false,
       x: 2530, homeX: 2530, y: FLOOR - 232, w: 350, h: 232,
-      triggerX: 2268, minX: 2500, maxX: 2690, dir: 1,
+      triggerX: 2268, minX: 2280, maxX: 2790, dir: 1,
       arenaStartX: 2260, arenaEndX: 3160, arenaCameraX: 2220,
       arenaTransition: 0,
       phase: 1, phaseTime: 0, attackTimer: 1.0,
       phaseTransition: null, shotIndex: 0, rollBounceCooldown: 0,
+      rollState: 'idle', rollStateTimer: 0, rollTargetX: 0, rollCycles: 0, rollDirection: -1,
       firstFightStart: true,
       hp: settings.bossHp, maxHp: settings.bossHp,
       speed: settings.bossSpeed, openTime: settings.bossOpenTime,
@@ -590,6 +596,41 @@
 
   function rects(a,b){return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;}
 
+  function clampValue(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+  function prepareBossRoll(boss, p) {
+    const playerCenter = p.x + p.w / 2;
+    const bossCenter = boss.x + boss.w / 2;
+    boss.rollDirection = playerCenter < bossCenter ? -1 : 1;
+    const overshoot = boss.rollDirection < 0 ? -82 : 82;
+    const rawTarget = playerCenter - boss.w / 2 + overshoot;
+    let target = clampValue(rawTarget, boss.minX, boss.maxX);
+    // Если герой оказался совсем рядом, босс отходит к противоположной стороне,
+    // чтобы следующий рывок действительно пересёк арену, а не закончился на месте.
+    if (Math.abs(target - boss.x) < 190) {
+      target = boss.rollDirection < 0 ? boss.minX : boss.maxX;
+    }
+    boss.rollTargetX = target;
+    boss.rollState = 'windup';
+    const windupByDifficulty = {easy:1.12, medium:.96, hard:.82, oblomov:.72};
+    boss.rollStateTimer = (windupByDifficulty[difficultyId] || .96) / Math.max(.78, boss.speed);
+    boss.rollWarningPulse = 0;
+    playSound('bossRollWindup');
+    showToast('Босс наводится! Следите за полосой и приготовьтесь перепрыгнуть рывок', 2.0);
+  }
+
+  function finishBossRoll(boss, hitPlayer) {
+    boss.rollState = 'stun';
+    boss.rollStateTimer = hitPlayer ? .68 : .92;
+    boss.rollCycles = (boss.rollCycles || 0) + 1;
+    boss.rollImpactTimer = .55;
+    boss.projectiles.length = 0;
+    playSound(hitPlayer ? 'bossRollHit' : 'bossRollStun');
+    if (!hitPlayer) playSound('bossRollImpact');
+    addParticles(boss.x + boss.w / 2, FLOOR - 28, hitPlayer ? '#d9b8a0' : '#dfc58e', hitPlayer ? 16 : 22);
+    showToast(hitPlayer ? 'Рывок задел Обломова! Босс теряет темп…' : 'Босс врезался и оглушён — приготовьтесь к следующему рывку', 1.65);
+  }
+
   function setBossPhase(boss, phase) {
     const previousPhase = boss.phase;
     const changing = boss.fightStarted && previousPhase !== phase;
@@ -599,27 +640,52 @@
     boss.phaseTime = 0;
     boss.phaseTransition = changing ? {from:previousPhase,to:phase,elapsed:0,duration:1.28,style:phase===2?'roll':phase===3?'unfurl':'reset'} : null;
 
+    // Убираем ступень предыдущего открытия. Новую поставим ниже, уже после
+    // возврата босса в домашнюю позицию: иначе она оставалась там, где босс
+    // закончил рывок во II фазе.
     if (level && level.boss === boss && level.boss.active) {
       level.platforms = level.platforms.filter(platform => !platform.bossStep);
-      if (phase === 3) level.platforms.push({
-        x: boss.x + boss.w/2 - 220, y: FLOOR - 58, w: 150, h: 18, bossStep: true
-      });
     }
 
     if (changing) toastTimer = 0;
     if (phase === 1) {
       boss.x = boss.homeX;
-      boss.attackTimer = boss.firstFightStart ? 2.8 : .82;
+      // Первый бросок (и первый бросок после возвращения из III фазы)
+      // не должен попадать в стартовую неуязвимость героя. Во время анимации
+      // перехода таймеры атак остановлены, а invuln продолжает уменьшаться,
+      // поэтому учитываем защиту, которая останется к концу трансформации.
+      const transitionTime = boss.phaseTransition ? boss.phaseTransition.duration : 0;
+      const protectionAtFightResume = Math.max(0, (player.invuln || 0) - transitionTime);
+      // Бросок запускается с небольшим запасом после окончания защиты,
+      // чтобы снаряд успел долететь и стать опасным, а не «сгореть» на invuln.
+      boss.attackTimer = Math.max(.82, protectionAtFightResume + .22);
       boss.firstFightStart = false;
       if (!changing) showToast('Фаза I: «Останься дома!» — уклоняйтесь от подушек на трёх высотах', 2.6);
     } else if (phase === 2) {
-      boss.dir = 1;
+      boss.rollCycles = 0;
+      boss.rollState = 'idle';
       boss.rollImpactTimer = .55;
-      if (!changing) showToast('Фаза II: «Завтра всё успеешь!» — босс сворачивается и катится по арене', 2.8);
+      boss.x = boss.homeX;
+      if (!changing) showToast('Фаза II: «Завтра всё успеешь!» — следите за прицелом и прыгайте через рывки', 2.8);
     } else {
       boss.x = boss.homeX;
       if (!changing) showToast('Фаза III: «Ещё пять минут!» — часы открыты! Используйте подушку-ступень', 3.1);
     }
+
+    // Подушка-ступень привязана к постоянному месту босса на арене,
+    // а не к его временной координате после рывка. Циферблат расположен
+    // над правым краем подушки и остаётся достижимым прыжком.
+    if (phase === 3 && level && level.boss === boss && boss.active) {
+      const fixedStepX = boss.homeX + boss.w/2 - 220;
+      level.platforms.push({
+        x: fixedStepX, y: FLOOR - 58, w: 150, h: 18, bossStep: true
+      });
+      boss.stepAnchorX = fixedStepX;
+    } else {
+      boss.stepAnchorX = null;
+    }
+
+    if (phase === 2) prepareBossRoll(boss, player);
 
     if (changing) {
       playSound('bossTransition');
@@ -714,20 +780,73 @@
         playSound('bossThrow');
         boss.attackTimer = Math.max(.92, 1.58 / boss.speed);
       }
-      if (boss.phaseTime >= 5.8) setBossPhase(boss, 2);
+      // Не завершаем фазу раньше, чем первая отложенная подушка успеет
+      // долететь до героя: на лёгком режиме у неё самая длинная траектория.
+      if (boss.phaseTime >= 6.4) setBossPhase(boss, 2);
     } else if (boss.phase === 2) {
-      boss.rollBounceCooldown = Math.max(0,(boss.rollBounceCooldown||0)-dt);
-      boss.x += boss.dir * 225 * boss.speed * dt;
-      let bounced = false;
-      if (boss.x < boss.minX) { boss.x = boss.minX; boss.dir = 1; bounced = true; }
-      if (boss.x > boss.maxX) { boss.x = boss.maxX; boss.dir = -1; bounced = true; }
-      if (bounced && boss.rollBounceCooldown <= 0) {
-        playSound('bossRollImpact');
-        boss.rollBounceCooldown = .72;
-        boss.rollImpactTimer = .42;
+      // Фаза II — не фоновое катание, а серия прицельных таранов.
+      // Босс фиксирует позицию героя, телеграфирует опасную полосу и несётся через неё.
+      boss.rollStateTimer = Math.max(0, boss.rollStateTimer - dt);
+      boss.rollWarningPulse = (boss.rollWarningPulse || 0) + dt * 7;
+      boss.rollImpactTimer = Math.max(0, (boss.rollImpactTimer || 0) - dt);
+
+      if (boss.rollState === 'windup') {
+        if (boss.rollStateTimer <= 0) {
+          boss.rollState = 'charge';
+          boss.rollJumpCueShown = false;
+          boss.dir = boss.rollDirection;
+          playSound('bossRollCharge');
+          showToast('ОН НЕСЁТСЯ! ПРЫГАЙТЕ ЧЕРЕЗ СВЁРНУТЫЙ КОВЁР!', 1.15);
+        }
+      } else if (boss.rollState === 'charge') {
+        const distance = boss.rollTargetX - boss.x;
+        const step = Math.sign(distance) * 760 * boss.speed * dt;
+        const reachedTarget = Math.abs(distance) <= Math.abs(step) + 2;
+        if (reachedTarget) boss.x = boss.rollTargetX;
+        else boss.x += step;
+
+        // Низкий хитбокс соответствует катящемуся рулону: перепрыгнуть его можно,
+        // но приседание и пассивное ожидание в стороне не спасают от прицельного прохода.
+        const gapToHero = boss.rollDirection < 0
+          ? boss.x + 34 - (p.x + p.w)
+          : p.x - (boss.x + boss.w - 34);
+        const jumpCueDistance = 270 * boss.speed;
+        if (!boss.rollJumpCueShown && gapToHero <= jumpCueDistance) {
+          boss.rollJumpCueShown = true;
+          playSound('bossRollCue');
+          showToast('СЕЙЧАС! ПРЫГАЙТЕ ЧЕРЕЗ РЫВОК!', .95);
+        }
+        const rollHitbox = {x:boss.x+34, y:FLOOR-72, w:boss.w-68, h:72};
+        if (p.invuln <= 0 && rects(p, rollHitbox)) {
+          damagePlayer('bossRollHit');
+          if (mode !== 'playing') return;
+          finishBossRoll(boss, true);
+        } else if (reachedTarget) {
+          finishBossRoll(boss, false);
+        }
+      } else if (boss.rollState === 'stun') {
+        if (boss.rollStateTimer <= 0) {
+          if (boss.rollCycles >= 2) {
+            setBossPhase(boss, 3);
+          } else {
+            // После оглушения босс перекатывается на другой край и готовит новый рывок.
+            boss.rollState = 'reposition';
+            boss.rollTargetX = boss.rollDirection < 0 ? boss.maxX : boss.minX;
+            boss.rollStateTimer = 0;
+            playSound('bossRoll');
+          }
+        }
+      } else if (boss.rollState === 'reposition') {
+        const distance = boss.rollTargetX - boss.x;
+        const step = Math.sign(distance) * 610 * boss.speed * dt;
+        if (Math.abs(distance) <= Math.abs(step) + 2) {
+          boss.x = boss.rollTargetX;
+          prepareBossRoll(boss, p);
+        } else {
+          boss.x += step;
+          boss.dir = Math.sign(distance) || boss.dir;
+        }
       }
-      if (boss.rollImpactTimer > 0) boss.rollImpactTimer -= dt;
-      if (boss.phaseTime >= 4.3) setBossPhase(boss, 3);
     } else if (boss.phase === 3) {
       if (boss.phaseTime >= boss.openTime) setBossPhase(boss, 1);
     }
@@ -789,11 +908,12 @@
       boss.projectiles.length = 0;
     }
 
-    // В фазах I-II корпус опасен. Во время третьей фазы он открыт для прыжка на часы.
-    const bodyY = boss.y + 54;
-    const bodyH = boss.h - 54;
-    const bodyRect = {x:boss.x+20, y:bodyY, w:boss.w-40, h:bodyH};
-    if (boss.phase !== 3 && p.bossRecoilT <= 0 && p.vy >= 0 && p.invuln <= 0 && rects(p, bodyRect)) damagePlayer('bossBodyImpact');
+    // В первой фазе опасен корпус-одеяло. Во второй отдельный низкий хитбокс
+    // активен только во время рывка. В третьей тело открыто для прыжка на часы.
+    if (boss.phase === 1) {
+      const bodyRect = {x:boss.x+20, y:boss.y+54, w:boss.w-40, h:boss.h-54};
+      if (p.bossRecoilT <= 0 && p.vy >= 0 && p.invuln <= 0 && rects(p, bodyRect)) damagePlayer('bossBodyImpact');
+    }
   }
 
   function update(dt) {
@@ -877,7 +997,6 @@
         }
       }
     }
-
     // Обычные противники встречаются до арены; бой с боссом проходит один на один.
     if (!(level.boss && level.boss.active)) for(const enemy of level.enemies){
       if(!enemy.alive)continue;
@@ -997,6 +1116,7 @@
     // Тёплая виньетка и линия горизонта.
     const vignette=ctx.createLinearGradient(0,0,0,H);vignette.addColorStop(0,'rgba(24,30,25,.02)');vignette.addColorStop(1,'rgba(25,27,22,.20)');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
   }
+
   function drawBossArenaBackdrop(boss) {
     const t = Math.max(0, Math.min(1, boss.arenaTransition / 1.65));
     ctx.save();
@@ -1194,7 +1314,10 @@
       ctx.strokeStyle='#b89a68';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-17,25);ctx.quadraticCurveTo(0,30,18,24);ctx.stroke();
       ctx.fillStyle='#d9ad83';ctx.beginPath();ctx.arc(13,10,12,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#503e32';ctx.beginPath();ctx.arc(10,4,12,Math.PI,Math.PI*2);ctx.quadraticCurveTo(22,0,24,12);ctx.lineTo(18,9);ctx.closePath();ctx.fill();
-      ctx.fillStyle='#f0dfc4';ctx.beginPath();ctx.arc(17,10,2,0,Math.PI*2);ctx.fill();
+      // Два глаза даже в присевшей позе: маленькие светлые белки и зрачки.
+      ctx.fillStyle='#f4e8d2';ctx.beginPath();ctx.ellipse(12,10,2.7,3.2,-.08,0,Math.PI*2);ctx.ellipse(19,10,2.7,3.2,.08,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(12.8,10.2,1.35,0,Math.PI*2);ctx.arc(19.8,10.2,1.35,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(12.2,9.1,.65,0,Math.PI*2);ctx.arc(19.2,9.1,.65,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#49372b';ctx.fillRect(-21,32,18,7);ctx.fillRect(7,32,18,7);
       ctx.strokeStyle='#b58a54';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(15,18);ctx.quadraticCurveTo(10,22,4,19);ctx.stroke();
     } else {
@@ -1246,9 +1369,14 @@
       // Пряди и бакенбарды делают силуэт узнаваемым.
       ctx.strokeStyle='#30271f';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-9,-5);ctx.quadraticCurveTo(-5,-10,0,-7);ctx.moveTo(0,-7);ctx.quadraticCurveTo(7,-11,11,-5);ctx.moveTo(-12,1);ctx.lineTo(-13,12);ctx.stroke();
       ctx.fillStyle='#49372a';ctx.beginPath();ctx.ellipse(-12,10,3.2,6,0,0,Math.PI*2);ctx.fill();
-      // Бровь, глаз, выступающий нос, ухо и спокойная улыбка.
-      ctx.strokeStyle='#513b2d';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(3,5);ctx.quadraticCurveTo(7,2,11,6);ctx.stroke();
-      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(8,9,1.8,0,Math.PI*2);ctx.fill();
+      // Два хорошо различимых глаза, слегка направленных в сторону движения.
+      // Светлые белки отделяют их от волос и щеки даже в маленьком игровом спрайте.
+      ctx.strokeStyle='#513b2d';ctx.lineWidth=1.7;ctx.beginPath();
+      ctx.moveTo(-2,5);ctx.quadraticCurveTo(1,2,4,5);
+      ctx.moveTo(5,5);ctx.quadraticCurveTo(8,2,11,5);ctx.stroke();
+      ctx.fillStyle='#f4e8d2';ctx.beginPath();ctx.ellipse(1,9,2.65,3.1,-.06,0,Math.PI*2);ctx.ellipse(8,9,2.65,3.1,.05,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(1.7,9.3,1.45,0,Math.PI*2);ctx.arc(8.7,9.3,1.45,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.88)';ctx.beginPath();ctx.arc(1.15,8.35,.68,0,Math.PI*2);ctx.arc(8.15,8.35,.68,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#d6a17a';ctx.beginPath();ctx.moveTo(12,12);ctx.quadraticCurveTo(19,13,17,17);ctx.quadraticCurveTo(14,18,11,16);ctx.fill();
       ctx.strokeStyle='#97694f';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(10,22);ctx.quadraticCurveTo(5,25,0,22);ctx.stroke();
       ctx.fillStyle='rgba(185,91,72,.25)';ctx.beginPath();ctx.ellipse(-5,17,4,2.4,0,0,Math.PI*2);ctx.fill();
@@ -1322,11 +1450,41 @@
     // Визуальный язык совпадает с основной формой: вышитый бирюзовый бархат,
     // кремовые подушки, золотой кант, кисточки, чашка и сонное лицо.
     const t=boss.phaseTime;
-    const bounce=Math.abs(Math.sin(t*12.5));
-    const lean=Math.sin(t*8.4)*.045*(boss.dir||1);
-    const squash=1+bounce*.035;
+    const state=boss.rollState || 'windup';
+    const windupPulse=state==='windup' ? .5+.5*Math.sin((boss.rollWarningPulse||0)*2.1) : 0;
+    const chargeShake=state==='charge' ? Math.sin(t*52)*3.4 : 0;
+    const stunWobble=state==='stun' ? Math.sin((.92-boss.rollStateTimer)*28)*.10 : 0;
+    const bounce=state==='charge' ? Math.abs(Math.sin(t*24)) : Math.abs(Math.sin(t*8));
+    const lean=state==='windup' ? -(boss.rollDirection||boss.dir||1)*(.08+.06*windupPulse)
+      : state==='charge' ? (boss.dir||1)*(.20+chargeShake*.004) : stunWobble;
+    const squash=state==='stun' ? .86 : state==='charge' ? 1.045 : 1+bounce*.018;
+
+    // Полосатая разметка показывает, какую часть арены накроет следующий таран.
+    if (state==='windup' && Number.isFinite(boss.rollTargetX)) {
+      const laneLeft=Math.min(boss.x,boss.rollTargetX)-camera+24;
+      const laneRight=Math.max(boss.x+boss.w,boss.rollTargetX+boss.w)-camera-24;
+      const laneW=Math.max(40,laneRight-laneLeft);
+      ctx.save();
+      ctx.globalAlpha=.22+.20*windupPulse;
+      ctx.fillStyle='#d85f4e';
+      roundRect(ctx,laneLeft,FLOOR-12,laneW,8,4,'#d85f4e',null);
+      ctx.globalAlpha=.5+.3*windupPulse;
+      ctx.strokeStyle='#f0bd79';ctx.lineWidth=2;ctx.setLineDash([12,9]);
+      ctx.beginPath();ctx.moveTo(laneLeft,FLOOR-18);ctx.lineTo(laneRight,FLOOR-18);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#f4d18c';ctx.font='bold 11px Arial';ctx.textAlign='center';
+      ctx.fillText('ЗОНА РЫВКА — ГОТОВЬТЕСЬ ПРЫГАТЬ',(laneLeft+laneRight)/2,FLOOR-28);
+      ctx.restore();
+    } else if (state==='charge' && boss.rollJumpCueShown && player) {
+      const markerX=player.x+player.w/2-camera;
+      ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle='#f4cf85';ctx.fillStyle='#f4cf85';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(markerX,FLOOR-42);ctx.lineTo(markerX,FLOOR-17);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(markerX-8,FLOOR-26);ctx.lineTo(markerX,FLOOR-16);ctx.lineTo(markerX+8,FLOOR-26);ctx.stroke();
+      ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ПРЫЖОК!',markerX,FLOOR-50);
+      ctx.restore();
+    }
+
     ctx.save();
-    ctx.translate(screenX+boss.w/2,FLOOR-46+bounce*2.5);
+    ctx.translate(screenX+boss.w/2+chargeShake,FLOOR-46+(state==='charge'?bounce*1.5:state==='stun'?5:0));
     ctx.rotate(lean);
     ctx.scale(1.04,squash);
 
@@ -1474,6 +1632,16 @@
     for(let i=0;i<6;i++){
       const dx=-195-i*22+((t*110+i*34)%120),dy=22+Math.sin(t*8+i)*8;
       ctx.fillStyle=i%2?'#e7d8bd':'#bfa985';ctx.beginPath();ctx.arc(dx,dy,4+(i%3)*2,0,Math.PI*2);ctx.fill();
+    }
+    // Во время оглушения вокруг рулона кружатся звёздочки — короткое окно перед новым рывком.
+    if (state==='stun') {
+      const stunProgress=1-Math.max(0,boss.rollStateTimer)/.92;
+      ctx.save();ctx.globalAlpha=.75*(1-stunProgress*.25);ctx.fillStyle='#f4d58c';ctx.strokeStyle='#d6b36f';ctx.lineWidth=2;
+      for(let i=0;i<3;i++){
+        const a=t*5+i*Math.PI*2/3, sx=Math.cos(a)*150, sy=-154+Math.sin(a*1.4)*15;
+        ctx.beginPath();ctx.moveTo(sx,sy-8);ctx.lineTo(sx+3,sy-2);ctx.lineTo(sx+10,sy);ctx.lineTo(sx+3,sy+3);ctx.lineTo(sx,sy+10);ctx.lineTo(sx-3,sy+3);ctx.lineTo(sx-10,sy);ctx.lineTo(sx-3,sy-2);ctx.closePath();ctx.fill();ctx.stroke();
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1828,8 +1996,7 @@
     ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+7,49,9,0,0,Math.PI*2);ctx.fill();
   }
 
-  function drawHud(){
-    // Верхняя строка статуса.
+  function drawHud(){    // Верхняя строка статуса.
     roundRect(ctx,16,14,928,49,8,'rgba(27,42,35,.82)','rgba(238,220,174,.22)');
     ctx.fillStyle='#e9d8b4';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.fillText('ГЛАВА '+(levelIndex+1)+' / 3',30,34);
     ctx.fillStyle='#f5ecd8';ctx.font='bold 16px Georgia';ctx.fillText(level.name,30,53);
@@ -1852,7 +2019,7 @@
       ? (level.boss.phase===3
         ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
         : level.boss.phase===2
-          ? 'БОСС: перепрыгните через катящийся свёрнутый ковёр — его корпус опасен'
+          ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! ПЕРЕПРЫГНИТЕ КАТЯЩЕЕСЯ ОДЕЯЛО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
           : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
       : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
     if(level.boss && level.boss.active && !level.boss.defeated) ctx.font='bold 10px Arial';

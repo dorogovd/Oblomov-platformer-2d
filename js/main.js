@@ -695,7 +695,7 @@
         ? (record.difficultyName || DIFFICULTIES[record.difficulty || record.difficultyId]?.name || '—')
         : '';
       const values=record
-        ? [String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),difficultyLabel,String(Number(record.coins)||0),formatRunTime(record.timeSeconds)]
+        ? [String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),String(Number(record.coins)||0),formatRunTime(record.timeSeconds),difficultyLabel]
         : [String(index+1),'','','','',''];
       values.forEach(value=>{
         const cell=document.createElement('td');

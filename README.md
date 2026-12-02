@@ -82,6 +82,20 @@ Static game data (level layouts, difficulty settings, and music themes) is store
 
 Hold **E** (or the on-screen Blanket button) to wrap Oblomov in a blanket. While wrapped, he cannot move or jump. Releasing **E** ends the activation and starts a 10-second cooldown. The same cooldown starts if the blanket is torn after the third enemy contact or the activation is interrupted by damage. The first two enemy contacts are absorbed; the third new contact breaks the protection without damaging the player or costing a life. One continuous pass by the same enemy counts as a single contact. Further collisions during cooldown can damage the player. The ability does not protect against pits or ordinary environmental hazards.
 
+## Results leaderboard
+
+After winning, a player can enter a name and save the run. Each record stores the actual number of collected coins, active play time, difficulty, and final score.
+
+**Score formula:**
+
+- 1,000 points for completing the game;
+- 100 points for each collected coin;
+- 50 points for each enemy defeated by jumping on it;
+- 250 points for each remaining life;
+- a time bonus: \(\max(0, 3600 - 6 \times \text{elapsed seconds})\).
+
+Paused time and menu screens are excluded. Results are stored in the browser's local storage on the current device; they are not synchronized between users or devices.
+
 ## Final boss
 
 The Great Oblomovshchina has three phases:

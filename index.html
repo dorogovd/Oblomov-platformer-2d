@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#182522">
-<title>Обломов: великий подъём — 2D-платформер</title>
+<title>Обломов: Великий Подъём — 2D-платформер</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -12,56 +12,87 @@
   <header>
     <div>
       <div class="eyebrow">Литературная аркада · 2D platformer</div>
-      <h1>Обломов: великий подъём</h1>
+      <img class="site-logo" src="assets/images/game-logo.svg" alt="Обломов: Великий Подъём">
       <p class="subtitle">Три главы, один будильник и решающая битва с Обломовщиной</p>
       <p class="author-credit">Автор игры: <strong>Dmitrii Dorogov</strong></p>
     </div>
-    <div class="header-actions"><button class="secondary" id="soundToggle" type="button" aria-pressed="true">♫ Музыка и звук: вкл.</button><div class="chapter-mark">По мотивам романа И. А. Гончарова</div></div>
+    <div class="header-actions">
+      <div class="audio-controls" role="group" aria-label="Настройки музыки и звуковых эффектов">
+        <button class="audio-control" id="musicToggle" type="button" aria-label="Музыка включена" aria-pressed="true" title="Музыка"><span class="audio-glyph audio-note" aria-hidden="true">♫</span></button>
+        <button class="audio-control" id="effectsToggle" type="button" aria-label="Звуковые эффекты включены" aria-pressed="true" title="Звуковые эффекты">
+          <svg class="audio-glyph audio-speaker" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+        </button>
+      </div>
+      <div class="chapter-mark">По мотивам романа И. А. Гончарова</div>
+    </div>
   </header>
 
   <main class="game-frame">
     <div class="canvas-wrap">
       <canvas id="game" width="960" height="540" aria-label="Игровое поле платформера Обломов"></canvas>
       <div class="overlay" id="overlay">
-        <section class="modal">
-          <div class="kicker" id="modalKicker">Литературное приключение</div>
-          <h2 id="modalTitle">Пора просыпаться, Илья Ильич!</h2>
-          <p id="modalText">Путь начинается в комнате на Гороховой. Собирайте монеты, перепрыгивайте препятствия и постарайтесь добраться до финала, сохранив жизни, которые даёт выбранная сложность.</p>
-          <div class="difficulty-picker" id="difficultyPicker">
-            <label for="difficultySelect">Выберите сложность</label>
-            <select id="difficultySelect">
-              <option value="easy">Лёгкий</option>
-              <option value="medium" selected>Нормальный</option>
-              <option value="hard">Сложный</option>
-              <option value="oblomov">Обломовщина</option>
-            </select>
-            <p class="difficulty-description" id="difficultyDescription">4 жизни. Стандартная сложность препятствий и противников. Между главами запас жизней восстанавливается до 4.</p>
-          </div>
-          <button class="primary" id="mainAction">Начать путешествие</button>
-          <div class="modal-actions" id="modalExtraActions" hidden>
-            <button class="secondary" id="secondaryActionOne" type="button" hidden>Начать с начала</button>
-            <button class="secondary" id="secondaryActionTwo" type="button" hidden>Главное меню</button>
-          </div>
-          <div class="result-save-panel" id="resultSavePanel" hidden>
-            <label for="playerNameInput">Имя игрока</label>
-            <div class="result-save-row">
-              <input id="playerNameInput" type="text" maxlength="20" autocomplete="nickname" placeholder="Например, Илья Ильич">
-              <button class="primary" id="saveResultButton" type="button">Сохранить результат</button>
+        <section class="modal" id="modal">
+          <div class="book-spread">
+            <aside class="book-left-page" aria-hidden="true">
+              <img class="book-logo" src="assets/images/game-logo.svg" alt="">
+              <div class="book-edition">ЛИТЕРАТУРНОЕ ПРИКЛЮЧЕНИЕ</div>
+              <div class="book-vignette">
+                <svg viewBox="0 0 220 190" role="presentation">
+                  <circle cx="110" cy="91" r="67" fill="none" stroke="#a27a3e" stroke-width="2"/>
+                  <circle cx="110" cy="91" r="59" fill="none" stroke="#c09a5a" stroke-width="1"/>
+                  <path d="M110 32v10M110 140v10M51 91h10M159 91h10M68 49l7 7M145 126l7 7M152 49l-7 7M75 126l-7 7" stroke="#9e7947" stroke-width="2"/>
+                  <path d="M110 91V53M110 91l29 18" stroke="#5d4931" stroke-width="4" stroke-linecap="round"/>
+                  <circle cx="110" cy="91" r="5" fill="#9e7947"/>
+                  <path d="M31 91c15-35 42-56 79-74 37 18 64 39 79 74M31 91c15 35 42 56 79 74 37-18 64-39 79-74" fill="none" stroke="#b48b4e" stroke-width="1.5"/>
+                  <path d="M27 91c-12-10-12-25 1-33 10 12 10 23-1 33Zm166 0c12-10 12-25-1-33-10 12-10 23 1 33ZM27 91c-12 10-12 25 1 33 10-12 10-23-1-33Zm166 0c12 10 12 25-1 33-10-12-10-23 1-33Z" fill="none" stroke="#b48b4e" stroke-width="1.5"/>
+                  <path d="M94 15q16-10 32 0M94 167q16 10 32 0" fill="none" stroke="#b48b4e" stroke-width="1.5"/>
+                </svg>
+              </div>
+              <p class="book-caption">Три мира.<br>Одно пробуждение.</p>
+              <div class="book-imprint">ПО МОТИВАМ РОМАНА<br>И. А. ГОНЧАРОВА</div>
+              <div class="book-page-number">✦ &nbsp; 1859 &nbsp; ✦</div>
+            </aside>
+            <div class="book-right-page">
+              <div class="kicker" id="modalKicker">Литературное приключение</div>
+              <h2 id="modalTitle">Пора просыпаться, Илья Ильич!</h2>
+              <p id="modalText">Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и добраться до старинных часов: за дверью скрывается сама Великая Обломовщина, с которой предстоит сразиться, чтобы окончательно разбудить героя.</p>
+              <div class="difficulty-picker" id="difficultyPicker">
+                <label for="difficultySelect">Выберите сложность</label>
+                <select id="difficultySelect">
+                  <option value="easy">Лёгкий</option>
+                  <option value="medium" selected>Нормальный</option>
+                  <option value="hard">Сложный</option>
+                  <option value="oblomov">Обломовщина</option>
+                </select>
+                <p class="difficulty-description" id="difficultyDescription">4 жизни. Стандартная сложность препятствий и противников. Между главами запас жизней восстанавливается до 4.</p>
+              </div>
+              <button class="primary" id="mainAction">Начать путешествие</button>
+              <div class="modal-actions" id="modalExtraActions" hidden>
+                <button class="secondary" id="secondaryActionOne" type="button" hidden>Начать с начала</button>
+                <button class="secondary" id="secondaryActionTwo" type="button" hidden>Главное меню</button>
+              </div>
+              <div class="result-save-panel" id="resultSavePanel" hidden>
+                <label for="playerNameInput">Имя игрока</label>
+                <div class="result-save-row">
+                  <input id="playerNameInput" type="text" maxlength="20" autocomplete="nickname" placeholder="Например, Илья Ильич">
+                  <button class="primary" id="saveResultButton" type="button">Сохранить результат</button>
+                </div>
+                <p class="result-score-preview" id="resultScorePreview"></p>
+                <p class="result-save-status" id="resultSaveStatus" role="status" aria-live="polite"></p>
+              </div>
+              <section class="leaderboard-panel" id="leaderboardPanel" hidden>
+                <div class="leaderboard-scroll">
+                  <table class="leaderboard-table">
+                    <thead><tr><th>№</th><th>Игрок</th><th>Очки</th><th>Монеты</th><th>Время</th></tr></thead>
+                    <tbody id="leaderboardBody"></tbody>
+                  </table>
+                </div>
+                <p class="leaderboard-note">Очки = 1000 за победу + 100 за монету + 50 за побеждённого прыжком противника + 250 за каждую оставшуюся жизнь + бонус за время (до 3600 очков).</p>
+                <p class="leaderboard-note">Таблица хранится в этом браузере на этом устройстве.</p>
+              </section>
+              <p class="small-note" id="modalNote" hidden></p>
             </div>
-            <p class="result-score-preview" id="resultScorePreview"></p>
-            <p class="result-save-status" id="resultSaveStatus" role="status" aria-live="polite"></p>
           </div>
-          <section class="leaderboard-panel" id="leaderboardPanel" hidden>
-            <div class="leaderboard-scroll">
-              <table class="leaderboard-table">
-                <thead><tr><th>№</th><th>Игрок</th><th>Очки</th><th>Монеты</th><th>Время</th></tr></thead>
-                <tbody id="leaderboardBody"></tbody>
-              </table>
-            </div>
-            <p class="leaderboard-note">Очки = 1000 за победу + 100 за монету + 50 за побеждённого прыжком противника + 250 за каждую оставшуюся жизнь + бонус за время (до 3600 очков).</p>
-            <p class="leaderboard-note">Таблица хранится в этом браузере на этом устройстве.</p>
-          </section>
-          <p class="small-note" id="modalNote" hidden></p>
         </section>
       </div>
     </div>
@@ -76,7 +107,7 @@
       <span><span class="key">E</span> — накрыться одеялом</span>
       <span><span class="key">P</span> — пауза</span>
     </div>
-    <div class="credit">Монеты добавляют очки. Наступайте на противников сверху или обходите их.</div>
+    <div class="credit">Монеты добавляют очки. Наступайте на противников сверху или перепрыгивайте их.</div>
   </div>
   <div class="touch-controls" aria-label="Сенсорное управление">
     <div class="touch-group">
@@ -90,7 +121,7 @@
       <button class="touch-btn wide" data-key="KeyE" aria-label="Накрыться одеялом">ОДЕЯЛО</button>
     </div>
   </div>
-  <p class="footnote">Учебный проект: игровая графика, анимация, обработка столкновений, сбор предметов, противники, уровни и состояния игры.</p>
+  <p class="footnote">Учебный проект: управляемый персонаж, 3 уровня с разными мирами, сбор монет, приседание и бег, противники, жизни, битва с боссом, спецприёмы, таблица рекордов.</p>
 </div>
 
 <script src="js/main.js"></script>

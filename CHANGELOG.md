@@ -107,3 +107,9 @@
 - Prevent overlapping audio-unlock attempts and restore menu music after the context becomes available.
 - Explain that persistent leaderboard storage requires a normal HTTP localhost or HTTPS origin; `file://` and opaque sandbox previews may block both localStorage and IndexedDB.
 - Added actionable storage-context guidance to the result-save error message.
+
+## v33 — Восстановление звука в Safari
+
+- Возвращён прежний общий AudioContext и проверенная схема разблокировки звука при первом пользовательском действии.
+- Разблокировка запускается и на `pointerdown`, и на доверенном `click`; звуки интерфейса и игры используют тот же работающий AudioContext.
+- Добавлено принудительное обновление URL скрипта, чтобы Safari не использовал закэшированную версию аудиокода.

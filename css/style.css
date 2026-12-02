@@ -121,7 +121,7 @@
 }
 .leaderboard-table th { color:#d5b875; font-size:9px; letter-spacing:.06em; text-transform:uppercase; }
 .leaderboard-table th:nth-child(2), .leaderboard-table td:nth-child(2) { text-align:left; }
-.leaderboard-table th:nth-child(4), .leaderboard-table td:nth-child(4) { text-align:center; }
+.leaderboard-table th:nth-child(6), .leaderboard-table td:nth-child(6) { text-align:center; }
 .leaderboard-table td { color:#e6dec9; }
 .leaderboard-table tbody tr:first-child td { color:#f3d58b; }
 .leaderboard-empty { text-align:center !important; color:#aeb9a3 !important; padding:18px 8px !important; }

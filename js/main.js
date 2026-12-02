@@ -2436,6 +2436,7 @@
         ctx.fillStyle='#1f1b18';ctx.fillRect(-11+stride*5,24,7,3);ctx.fillRect(6-stride*5,24,7,3);
         ctx.restore();
       };
+      ctx.fillStyle='rgba(25,20,16,.22)';ctx.beginPath();ctx.ellipse(4,36,72,5,0,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='#4c3527';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-54,-11);ctx.lineTo(-26,-6);ctx.lineTo(-19,0);ctx.stroke();
       const coach=ctx.createLinearGradient(-55,-35,-5,22);
       coach.addColorStop(0,'#9b5140');coach.addColorStop(.48,'#71382f');coach.addColorStop(1,'#402925');
@@ -2446,7 +2447,7 @@
       ctx.fillStyle='#d4b28e';ctx.beginPath();ctx.arc(-36,-51,6,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#302a25';ctx.fillRect(-44,-59,16,3);ctx.fillRect(-40,-65,9,7);
       for(const wx of [-49,-12]){
-        ctx.save();ctx.translate(wx,23);ctx.rotate(wheelAngle);
+        ctx.save();ctx.translate(wx,20.5);ctx.rotate(wheelAngle);
         ctx.strokeStyle='#30241e';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke();
         ctx.strokeStyle='#c19a5c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.stroke();
         for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3);ctx.lineTo(Math.cos(a)*10,Math.sin(a)*10);ctx.stroke();}

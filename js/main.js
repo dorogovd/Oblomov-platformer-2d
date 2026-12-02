@@ -53,7 +53,7 @@
   let progressSaveTimer = 0;
   let player;
   let level;
-  let introState = null;
+  let wakeState = null;
   let particles = [];
   let toast = '';
   let toastTimer = 0;
@@ -288,7 +288,7 @@
     try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
   }
   function resumeGame() {
-    introState=null;
+    wakeState=null;
     const saved = readSave();
     if (!saved) { startGame(); return; }
     levelIndex = saved.levelIndex;
@@ -370,6 +370,8 @@
       candidates.sort((a,b)=>Math.abs(a.x-targetX)-Math.abs(b.x-targetX));
       let chosen = null;
       for (const candidate of candidates) {
+        // Оставляем место для кровати и пробуждения в начале первой главы.
+        if(kind==='room'&&levelIndex===0&&candidate.x<292)continue;
         const h = {...raw,x:candidate.x,w:width};
         const visual = hazardVisualBounds(h,kind);
         if (raisedPlatforms.some(platform=>rects(visual,platform))) continue;
@@ -493,17 +495,18 @@
   }
 
   function startGame() {
-    // Берём выбранный режим непосредственно перед новой игрой.
+    // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic();
     levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[];
-    level=makeLevel(levelIndex); resetPlayer(); mode='intro'; hideOverlay();
+    level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
+    player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
-    introState={time:0,duration:6.3,skipRequested:false};
+    wakeState={time:0,duration:4.7};
   }
 
   function nextLevel() {
-    introState=null;
+    wakeState=null;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
@@ -539,7 +542,7 @@
   }
 
   function showMainMenu() {
-    introState=null;
+    wakeState=null;
     // Не прерываем фоновую тему при переходе из таблицы рекордов обратно в меню.
     if (mode !== 'menu') stopMusic();
     keys.clear();
@@ -1346,19 +1349,19 @@
     }
   }
 
-  function updateOpeningIntro(dt){
-    if(!introState)return;
-    introState.time+=dt;
-    if(introState.skipRequested)introState.time=Math.max(introState.time,introState.duration-.22);
-    if(introState.time>=introState.duration){
-      introState=null;mode='playing';keys.clear();jumpQueued=false;
-      startMusic(true);saveProgress();
-      showToast('Илья Ильич проснулся. Путешествие начинается!',2.0);
-    }
-  }
-
   function update(dt) {
     if(mode!=='playing') return;
+    if(wakeState){
+      wakeState.time+=dt;
+      if(wakeState.time>=wakeState.duration){
+        wakeState=null;
+        player.x=210;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
+        player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
+        keys.clear();jumpQueued=false;
+        showToast('Илья Ильич проснулся. Путешествие начинается!',1.8);
+      }
+      return;
+    }
     elapsed+=dt;
     progressSaveTimer+=dt;
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}

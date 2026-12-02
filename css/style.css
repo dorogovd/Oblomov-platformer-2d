@@ -112,7 +112,7 @@
 .result-save-status { min-height:18px; margin:4px 0 0 !important; color:#a9c49a !important; font-size:11px !important; }
 .result-save-status.error { color:#e5a08a !important; }
 .leaderboard-scroll { width:100%; max-height:220px; overflow:auto; }
-.leaderboard-table { width:100%; min-width:390px; border-collapse:collapse; font:11px/1.35 Arial,sans-serif; }
+.leaderboard-table { width:100%; min-width:470px; border-collapse:collapse; font:11px/1.35 Arial,sans-serif; }
 .leaderboard-table th, .leaderboard-table td {
   padding:7px 6px;
   border-bottom:1px solid rgba(221,205,165,.16);
@@ -121,6 +121,7 @@
 }
 .leaderboard-table th { color:#d5b875; font-size:9px; letter-spacing:.06em; text-transform:uppercase; }
 .leaderboard-table th:nth-child(2), .leaderboard-table td:nth-child(2) { text-align:left; }
+.leaderboard-table th:nth-child(4), .leaderboard-table td:nth-child(4) { text-align:center; }
 .leaderboard-table td { color:#e6dec9; }
 .leaderboard-table tbody tr:first-child td { color:#f3d58b; }
 .leaderboard-empty { text-align:center !important; color:#aeb9a3 !important; padding:18px 8px !important; }

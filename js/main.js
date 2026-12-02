@@ -12,6 +12,7 @@
   const bossArtImage = new Image();
   bossArtImage.src = 'assets/images/boss-art.png';
   const overlay = document.getElementById('overlay');
+  const modal = document.getElementById('modal');
   const modalKicker = document.getElementById('modalKicker');
   const modalTitle = document.getElementById('modalTitle');
   const modalText = document.getElementById('modalText');
@@ -30,6 +31,8 @@
   const resultSaveStatus = document.getElementById('resultSaveStatus');
   const leaderboardPanel = document.getElementById('leaderboardPanel');
   const leaderboardBody = document.getElementById('leaderboardBody');
+  const musicToggle = document.getElementById('musicToggle');
+  const effectsToggle = document.getElementById('effectsToggle');
 
   const W = 960, H = 540;
   const FLOOR = 470;
@@ -54,7 +57,19 @@
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
   const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
-  let soundEnabled = true;
+  const AUDIO_SETTINGS_KEY = 'oblomov_platformer_audio_settings_v1';
+  function readAudioSettings() {
+    try {
+      const settings = JSON.parse(localStorage.getItem(AUDIO_SETTINGS_KEY) || '{}');
+      return {musicEnabled:settings.musicEnabled !== false,effectsEnabled:settings.effectsEnabled !== false};
+    } catch (_) { return {musicEnabled:true,effectsEnabled:true}; }
+  }
+  function saveAudioSettings() {
+    try { localStorage.setItem(AUDIO_SETTINGS_KEY,JSON.stringify({musicEnabled,effectsEnabled})); } catch (_) {}
+  }
+  const savedAudioSettings = readAudioSettings();
+  let musicEnabled = savedAudioSettings.musicEnabled;
+  let effectsEnabled = savedAudioSettings.effectsEnabled;
   let audioContext = null;
   let musicTimer = null;
   let musicBeat = 0;
@@ -68,14 +83,17 @@
   }
 
   function resumeAudioFromGesture() {
-    if (!soundEnabled) return;
+    if (!musicEnabled && !effectsEnabled) return;
     const context = getAudioContext();
     if (!context || context.state === 'running') return;
     try {
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
         resumed.then(() => {
-          if (context.state === 'running' && mode === 'playing') startMusic(true);
+          if (context.state === 'running' && musicEnabled) {
+            if (mode === 'playing') startMusic(true);
+            else if (mode === 'menu') startMenuMusic(true);
+          }
         }).catch(() => {});
       }
     } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
@@ -98,10 +116,18 @@
   // 1) Комната — задумчивый салонный вальс; 2) Обломовка — светлая пастораль;
   // 3) Невский — более быстрый городской вальс с энергичным ритмом.
   const MUSIC_THEMES = GAME_DATA.musicThemes;
+  // Отдельная оригинальная тема главного меню: неторопливый камерный вальс с мотивом старинных часов.
+  const MENU_MUSIC_THEME = {
+    bpm:68,
+    chords:[[43,50,55,59],[48,55,60,64],[41,48,53,57],[43,50,55,59],[46,53,58,62],[48,55,60,64],[43,50,55,59],[41,48,53,57]],
+    melody:[74,null,71,69,null,67,69,null,74,76,74,null,71,69,67,null,69,null,72,74,null,76,74,null],
+    bassWave:'triangle',chordWave:'sine',melodyWave:'triangle',
+    bassVolume:.022,chordVolume:.0055,melodyVolume:.014,melodyDuration:.68
+  };
 
-  function scheduleMusicBeat() {
-    if (!audioContext || !soundEnabled || audioContext.state !== 'running') return;
-    const theme = MUSIC_THEMES[levelIndex] || MUSIC_THEMES[0];
+  function scheduleMusicBeat(menuTheme=false) {
+    if (!audioContext || !musicEnabled || audioContext.state !== 'running') return;
+    const theme = menuTheme ? MENU_MUSIC_THEME : (MUSIC_THEMES[levelIndex] || MUSIC_THEMES[0]);
     const beatLength = 60 / theme.bpm;
     // Не пытаемся проигрывать все пропущенные доли после долгого фонового режима.
     if (nextMusicBeat < audioContext.currentTime - .35) nextMusicBeat = audioContext.currentTime + .06;
@@ -123,8 +149,9 @@
     }
   }
 
-  function startMusic(restartTheme=false) {
-    if (!soundEnabled || mode !== 'playing') return;
+  function startMusic(restartTheme=false, menuTheme=false) {
+    const canPlayInCurrentMode = () => musicEnabled && (menuTheme ? mode === 'menu' : mode === 'playing');
+    if (!canPlayInCurrentMode()) return;
     if (musicTimer !== null && !restartTheme) return;
     if (musicTimer !== null) stopMusic();
     const context = getAudioContext();
@@ -133,26 +160,24 @@
       return;
     }
     const begin = () => {
-      if (!soundEnabled || mode !== 'playing' || musicTimer !== null) return;
+      if (!canPlayInCurrentMode() || musicTimer !== null) return;
       musicBeat = 0;
       nextMusicBeat = context.currentTime + .08;
-      scheduleMusicBeat();
-      musicTimer = window.setInterval(scheduleMusicBeat, 90);
+      scheduleMusicBeat(menuTheme);
+      musicTimer = window.setInterval(() => scheduleMusicBeat(menuTheme), 90);
     };
-    if (context.state === 'running') {
-      begin();
-    } else {
+    if (context.state === 'running') begin();
+    else {
       try {
         const resumed = context.resume();
-        if (resumed && typeof resumed.then === 'function') {
-          resumed.then(begin).catch(() => showToast('Разрешите звук для этой страницы в браузере', 2.4));
-        } else if (context.state === 'running') {
-          begin();
-        }
-      } catch (_) {
-        showToast('Разрешите звук для этой страницы в браузере', 2.4);
-      }
+        if (resumed && typeof resumed.then === 'function') resumed.then(begin).catch(() => showToast('Разрешите звук для этой страницы в браузере', 2.4));
+        else if (context.state === 'running') begin();
+      } catch (_) { showToast('Разрешите звук для этой страницы в браузере', 2.4); }
     }
+  }
+
+  function startMenuMusic(restartTheme=true) {
+    startMusic(restartTheme,true);
   }
 
   function stopMusic() {
@@ -162,11 +187,13 @@
 
   // Звуки игровых событий синтезируются браузером: дополнительные аудиофайлы не нужны.
   function playSound(type) {
-    if (!soundEnabled) return;
+    if (!effectsEnabled) return;
     try {
       if (!getAudioContext()) return;
       const now = audioContext.currentTime;
       const presets = {
+        uiClick: [[690, 920, .065, 'sine', .022]],
+        difficulty: [[520, 660, .085, 'triangle', .025], [660, 880, .12, 'sine', .022]],
         jump: [[420, 620, .11, 'triangle', .045]],
         coin: [[760, 1120, .13, 'sine', .055]],
         hit: [[180, 75, .24, 'sawtooth', .055]],
@@ -220,6 +247,8 @@
   difficultySelect.addEventListener('change', () => {
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     updateDifficultyDescription();
+    resumeAudioFromGesture();
+    playSound('difficulty');
   });
 
   function readSave() {
@@ -427,6 +456,7 @@
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {
+    modal.classList.remove('book-menu');
     modalKicker.textContent=kicker; modalTitle.textContent=title; modalText.textContent=text;
     mainAction.textContent=button; modalNote.textContent=note||''; modalNote.hidden = !note;
     difficultyPicker.hidden = !showDifficulty;
@@ -459,12 +489,14 @@
       difficultySelect.value = difficultyId;
       updateDifficultyDescription();
       const savedLevelName = LEVELS[saved.levelIndex].name;
-      showOverlay('Главное меню','С возвращением, Илья Ильич!','Сохранённый прогресс находится на главе «'+savedLevelName+'». Можно продолжить прохождение или начать новую игру.','Продолжить игру','Выберите сложность для новой игры; продолжение использует сохранённый режим.',resumeGame,true);
-      configureModalActions([{label:'Начать новую игру',action:startGame},{label:'Таблица результатов',action:showLeaderboard}]);
+      showOverlay('Главное меню','С возвращением, Илья Ильич!','Сохранённый прогресс находится на главе «'+savedLevelName+'». Продолжите путешествие или начните новую попытку.','Продолжить игру','Выберите сложность для новой игры; продолжение использует сохранённый режим.',resumeGame,true);
+      configureModalActions([{label:'Начать новую игру',action:startGame},{label:'Таблица рекордов',action:showLeaderboard}]);
     } else {
-      showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира.','Начать путешествие','',startGame,true);
-      configureModalActions([{label:'Таблица результатов',action:showLeaderboard}]);
+      showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и добраться до старинных часов: за дверью скрывается сама Великая Обломовщина, с которой предстоит сразиться, чтобы окончательно разбудить героя.','Начать путешествие','',startGame,true);
+      configureModalActions([{label:'Таблица рекордов',action:showLeaderboard}]);
     }
+    modal.classList.add('book-menu');
+    startMenuMusic(true);
   }
 
   function readLeaderboard() {
@@ -493,32 +525,30 @@
       Number(a.timeSeconds)-Number(b.timeSeconds) ||
       Number(b.coins)-Number(a.coins)
     ).slice(0,20);
-    if(!records.length){
+    for(let index=0;index<20;index++){
+      const record=records[index];
       const row=document.createElement('tr');
-      const cell=document.createElement('td');
-      cell.colSpan=5;cell.className='leaderboard-empty';
-      cell.textContent='Пока нет сохранённых результатов. Пройдите игру и запишите свой первый результат!';
-      row.appendChild(cell);leaderboardBody.appendChild(row);
-      return;
-    }
-    records.forEach((record,index)=>{
-      const row=document.createElement('tr');
-      const values=[String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),String(Number(record.coins)||0),formatRunTime(record.timeSeconds)];
+      if(!record)row.className='leaderboard-placeholder';
+      const values=record
+        ? [String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),String(Number(record.coins)||0),formatRunTime(record.timeSeconds)]
+        : [String(index+1),'','','',''];
       values.forEach(value=>{
         const cell=document.createElement('td');
         cell.textContent=value;
         row.appendChild(cell);
       });
       leaderboardBody.appendChild(row);
-    });
+    }
   }
 
   function showLeaderboard() {
     mode='menu';
-    keys.clear();jumpQueued=false;stopMusic();
+    keys.clear();jumpQueued=false;
     renderLeaderboard();
-    showOverlay('Лучшие прохождения','Таблица результатов','Результаты отсортированы по очкам; при равенстве выше место у более быстрого прохождения.','Главное меню','Очки: победа + монеты + прыжки на противниках + оставшиеся жизни + бонус за время.',showMainMenu);
+    showOverlay('Лучшие прохождения','Таблица рекордов','Результаты отсортированы по очкам; при равенстве выше место у более быстрого прохождения.','Главное меню','Очки: победа + монеты + прыжки на противниках + оставшиеся жизни + бонус за время.',showMainMenu);
     leaderboardPanel.hidden=false;
+    modal.classList.add('book-menu');
+    startMenuMusic(true);
   }
 
   function saveRunResult() {
@@ -2402,7 +2432,7 @@
     if(!level){
       const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#d8c6a0');g.addColorStop(1,'#6d7962');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
       ctx.fillStyle='rgba(39,53,43,.22)';ctx.fillRect(0,390,W,150);
-      ctx.fillStyle='#ead8b2';ctx.font='bold 32px Georgia';ctx.textAlign='center';ctx.fillText('Обломов: великий подъём',W/2,205);
+      ctx.fillStyle='#ead8b2';ctx.font='bold 32px Georgia';ctx.textAlign='center';ctx.fillText('Обломов: Великий Подъём',W/2,205);
       return;
     }
     drawBackground();
@@ -2467,11 +2497,12 @@
   document.addEventListener('keyup',e=>keys.delete(e.code));
   document.addEventListener('pointerdown',resumeAudioFromGesture,{capture:true});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden && soundEnabled && mode==='playing'){
+    if(!document.hidden && musicEnabled && (mode==='playing'||mode==='menu')){
       const context=getAudioContext();
+      const restart=()=>{if(context.state==='running'&&musicEnabled){if(mode==='playing')startMusic(true);else if(mode==='menu')startMenuMusic(true);}};
       if(context && context.state!=='running'){
-        try{context.resume().then(()=>{if(context.state==='running'&&mode==='playing')startMusic(true);}).catch(()=>{});}catch(_){}
-      }else if(context)startMusic(true);
+        try{context.resume().then(restart).catch(()=>{});}catch(_){}
+      }else if(context)restart();
     }
   });
   window.addEventListener('blur',()=>keys.clear());
@@ -2491,27 +2522,45 @@
   }
   window.addEventListener('resize',fitCanvas);fitCanvas();
 
-  const savedAtLaunch = readSave();
-  if (savedAtLaunch) {
-    showMainMenu();
-  } else {
-    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира, а затем войти в дверь финальной арены.','Начать путешествие','',startGame,true);
+  function updateAudioControls() {
+    musicToggle.classList.toggle('is-muted',!musicEnabled);
+    effectsToggle.classList.toggle('is-muted',!effectsEnabled);
+    musicToggle.setAttribute('aria-pressed',String(musicEnabled));
+    effectsToggle.setAttribute('aria-pressed',String(effectsEnabled));
+    musicToggle.setAttribute('aria-label','Музыка '+(musicEnabled?'включена':'выключена'));
+    effectsToggle.setAttribute('aria-label','Звуковые эффекты '+(effectsEnabled?'включены':'выключены'));
+    musicToggle.title='Музыка '+(musicEnabled?'включена':'выключена');
+    effectsToggle.title='Звуковые эффекты '+(effectsEnabled?'включены':'выключены');
   }
+
   saveResultButton.addEventListener('click',saveRunResult);
-  const soundToggle = document.getElementById('soundToggle');
-  soundToggle.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    soundToggle.textContent = soundEnabled ? '♫ Музыка и звук: вкл.' : '♫ Музыка и звук: выкл.';
-    soundToggle.setAttribute('aria-pressed', String(soundEnabled));
-    if (soundEnabled) {
-      const context=getAudioContext();
-      if(context && context.state==='running') playSound('coin');
-      else if(context){
-        try{context.resume().then(()=>playSound('coin')).catch(()=>showToast('Разрешите звук для этой страницы в браузере',2.4));}
-        catch(_){showToast('Разрешите звук для этой страницы в браузере',2.4);}
-      }
+  musicToggle.addEventListener('click',()=>{
+    musicEnabled=!musicEnabled;
+    saveAudioSettings();updateAudioControls();
+    if(musicEnabled){
+      resumeAudioFromGesture();
       if(mode==='playing')startMusic(true);
-    } else stopMusic();
+      else if(mode==='menu')startMenuMusic(true);
+    }else stopMusic();
   });
+  effectsToggle.addEventListener('click',()=>{
+    effectsEnabled=!effectsEnabled;
+    saveAudioSettings();updateAudioControls();
+    if(effectsEnabled)resumeAudioFromGesture();
+  });
+  document.addEventListener('click',event=>{
+    const button=event.target && event.target.closest ? event.target.closest('button') : null;
+    if(button && !button.classList.contains('touch-btn'))playSound('uiClick');
+  });
+
+  const savedAtLaunch = readSave();
+  if (savedAtLaunch) showMainMenu();
+  else {
+    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Помогите Илье Ильичу пройти три мира, собрать монеты и добраться до старинных часов: за дверью скрывается сама Великая Обломовщина, с которой предстоит сразиться, чтобы окончательно разбудить героя.','Начать путешествие','',startGame,true);
+    configureModalActions([{label:'Таблица рекордов',action:showLeaderboard}]);
+    modal.classList.add('book-menu');
+    startMenuMusic(true);
+  }
+  updateAudioControls();
   requestAnimationFrame(frame);
 })();

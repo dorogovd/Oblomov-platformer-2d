@@ -68,3 +68,12 @@
 - Clarified in the Russian README that one continuous enemy pass counts as one blanket contact.
 - Documented that a new contact is counted only after the enemy exits the player's hitbox and enters it again.
 - Confirmed the third contact tears the blanket without damage or loss of a life.
+
+
+## v28 — Final arena entrance, pause menu, authorship, and obstacle redesign
+
+- The final boss arena now opens only when the player reaches and enters the door at the end of the third world; the same door becomes the exit after the boss is defeated.
+- Added pause-menu actions to restart the run from the beginning or return to the main menu while preserving saved progress.
+- Added the author credit “Dmitrii Dorogov” to the game header and project documentation.
+- Added separate obstacle layouts for every world and difficulty: fewer, narrower obstacles and fewer enemies on Easy; a more spaced-out route on Medium; denser, wider obstacles on Hard and Oblomovshchina.
+- Replaced identical low-bar artwork with room-specific wooden beams, garden branches, and urban construction scaffolding.

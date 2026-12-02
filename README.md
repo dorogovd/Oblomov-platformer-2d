@@ -30,7 +30,7 @@ A local HTTP server is required to load the external JSON configuration file. No
 
 ## User guide
 
-[Open or download the Russian user guide (PDF)](oblomov-user-guide-ru-final.pdf).
+[Open the separate Russian user guide (PDF)](https://github.com/dorogovd/Oblomov-platformer-2d/blob/manual/oblomov-user-guide-ru-final.pdf). The guide is stored separately from the game source and is not included in the project archive.
 
 ## Controls
 
@@ -61,7 +61,6 @@ On touch devices, use the on-screen controls.
 │       └── boss-art.png       # Final boss artwork
 ├── history/
 │   └── versions/              # Preserved historical standalone builds
-├── oblomov-user-guide-ru-final.pdf # Russian user guide (PDF)
 ├── README.md                  # English project documentation
 ├── README_RU.md               # Russian project documentation
 └── CHANGELOG.md               # Project change history

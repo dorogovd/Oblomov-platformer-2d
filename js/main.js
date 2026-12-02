@@ -1,6 +1,10 @@
 
-(() => {
+(async () => {
   'use strict';
+
+  const gameDataResponse = await fetch('data/game-data.json');
+  if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
+  const GAME_DATA = await gameDataResponse.json();
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -67,26 +71,7 @@
   // У каждого мира свой оригинальный тематический мотив. Все партии создаются Web Audio API.
   // 1) Комната — задумчивый салонный вальс; 2) Обломовка — светлая пастораль;
   // 3) Невский — более быстрый городской вальс с энергичным ритмом.
-  const MUSIC_THEMES = [
-    {
-      bpm: 72,
-      chords: [[50,53,57],[45,52,55,61],[50,53,57],[46,53,58,62],[43,50,53,58],[45,50,53,57],[45,52,55,61],[50,53,57]],
-      melody: [74,null,77,76,74,69,72,null,74,77,81,null,79,77,74,72,74,null,77,76,74,69,73,74],
-      bassWave: 'triangle', chordWave: 'sine', melodyWave: 'triangle', bassVolume: .032, chordVolume: .008, melodyVolume: .019, melodyDuration: .52
-    },
-    {
-      bpm: 92,
-      chords: [[57,60,64],[52,57,60,64],[55,59,62],[50,55,59,62],[57,60,64],[53,57,60,65],[55,59,62],[52,57,60,64]],
-      melody: [76,79,81,null,83,81,79,76,74,76,79,null,81,83,84,83,81,79,76,null,74,76,79,76],
-      bassWave: 'sine', chordWave: 'sine', melodyWave: 'sine', bassVolume: .026, chordVolume: .011, melodyVolume: .022, melodyDuration: .34
-    },
-    {
-      bpm: 112,
-      chords: [[57,60,64],[53,57,60,65],[50,55,59,62],[55,59,62,65],[57,60,64],[52,57,60,64],[53,57,60,65],[50,55,59,62]],
-      melody: [81,null,84,83,81,76,79,null,81,84,88,86,84,null,83,81,79,76,79,null,81,83,84,81],
-      bassWave: 'square', chordWave: 'triangle', melodyWave: 'triangle', bassVolume: .018, chordVolume: .009, melodyVolume: .021, melodyDuration: .24
-    }
-  ];
+  const MUSIC_THEMES = GAME_DATA.musicThemes;
 
   function scheduleMusicBeat() {
     if (!audioContext || !soundEnabled) return;
@@ -177,28 +162,7 @@
     } catch (_) { /* Звук необязателен: игра продолжает работать без него. */ }
   }
 
-  const DIFFICULTIES = {
-    easy: {
-      name: 'Лёгкий', enemyMultiplier: .65, hazardScale: .72, gapDelta: -18,
-      startingLives: 5, restoreLivesOnLevel: true, bossHp: 3, bossSpeed: .78, bossOpenTime: 4.7,
-      description: '5 жизней. Меньше противников, более узкие опасные участки и короткие пропасти. Между главами запас восстанавливается до 5.'
-    },
-    medium: {
-      name: 'Средний', enemyMultiplier: 1, hazardScale: 1, gapDelta: 0,
-      startingLives: 4, restoreLivesOnLevel: true, bossHp: 3, bossSpeed: 1, bossOpenTime: 4.0,
-      description: '4 жизни. Стандартная сложность препятствий и противников. Между главами запас восстанавливается до 4.'
-    },
-    hard: {
-      name: 'Сложный', enemyMultiplier: 1.5, hazardScale: 1.28, gapDelta: 22,
-      startingLives: 3, restoreLivesOnLevel: true, bossHp: 4, bossSpeed: 1.24, bossOpenTime: 3.2,
-      description: '3 жизни. Больше противников, широкие опасные участки и длинные пропасти. Между главами запас восстанавливается до 3.'
-    },
-    oblomov: {
-      name: 'Обломовщина', enemyMultiplier: 2, hazardScale: 1.42, gapDelta: 34,
-      startingLives: 3, restoreLivesOnLevel: false, bossHp: 5, bossSpeed: 1.48, bossOpenTime: 2.55,
-      description: '3 жизни. Максимум противников и самые сложные препятствия. Жизни между главами НЕ восстанавливаются.'
-    }
-  };
+  const DIFFICULTIES = GAME_DATA.difficulties;
 
   function updateDifficultyDescription() {
     const selected = DIFFICULTIES[difficultySelect.value] || DIFFICULTIES.medium;
@@ -247,58 +211,7 @@
     saveProgress();
   }
 
-  const LEVELS = [
-    {
-      name: 'Комната на Гороховой', subtitle: 'Проснитесь и выберитесь из комнаты', kind: 'room', width: 2760,
-      platforms: [
-        {x:0,y:FLOOR,w:500,h:70}, {x:570,y:FLOOR,w:470,h:70}, {x:1100,y:FLOOR,w:500,h:70},
-        {x:1670,y:FLOOR,w:520,h:70}, {x:2260,y:FLOOR,w:500,h:70},
-        {x:720,y:390,w:165,h:18}, {x:1285,y:410,w:185,h:18}, {x:1830,y:382,w:180,h:18}, {x:2350,y:420,w:155,h:18}
-      ],
-      coins: [[300,425],[390,425],[625,420],[680,350],[748,350],[820,350],[970,420],[1145,420],[1230,420],[1320,370],[1390,370],[1490,420],[1580,420],[1760,420],[1835,342],[1910,342],[2000,420],[2110,420],[2325,420],[2390,380],[2460,380],[2585,420]],
-      enemies: [
-        {x:620,min:590,max:870,type:'dust',speed:58},{x:1125,min:1120,max:1570,type:'dust',speed:67},
-        {x:1740,min:1725,max:2140,type:'dust',speed:72},{x:2330,min:2280,max:2660,type:'dust',speed:65}
-      ],
-      hazards: [{x:900,y:408,w:78,h:21},{x:1515,y:408,w:76,h:21},{x:2150,y:408,w:78,h:21}],
-      goal: 2640,
-      intro: 'Сначала нужно победить пыль, преодолеть домашние завалы и отыскать выход в прихожую.'
-    },
-    {
-      name: 'Сон Обломова: Обломовка', subtitle: 'Через тихие луга к старой усадьбе', kind: 'garden', width: 2820,
-      platforms: [
-        {x:0,y:FLOOR,w:480,h:70}, {x:550,y:FLOOR,w:520,h:70}, {x:1140,y:FLOOR,w:450,h:70},
-        {x:1660,y:FLOOR,w:500,h:70}, {x:2225,y:FLOOR,w:595,h:70},
-        {x:680,y:395,w:175,h:18}, {x:1225,y:370,w:175,h:18}, {x:1790,y:400,w:185,h:18}, {x:2350,y:380,w:180,h:18}
-      ],
-      coins: [[250,420],[350,420],[600,420],[690,355],[760,355],[830,355],[960,420],[1070,420],[1180,420],[1265,330],[1345,330],[1450,420],[1545,420],[1720,420],[1810,360],[1880,360],[1980,420],[2090,420],[2290,420],[2370,340],[2450,340],[2550,420],[2670,420]],
-      enemies: [
-        {x:600,min:570,max:1010,type:'goose',speed:75},{x:1170,min:1150,max:1550,type:'bee',speed:82},
-        {x:1710,min:1680,max:2110,type:'goose',speed:82},{x:2290,min:2250,max:2760,type:'bee',speed:90}
-      ],
-      hazards: [{x:880,y:408,w:74,h:21},{x:1510,y:408,w:72,h:21},{x:2110,y:408,w:76,h:21}],
-      goal: 2690,
-      intro: 'В Обломовке даже воздух зовёт прилечь. Но дорога продолжается: уворачивайтесь от гусей и шмелей.'
-    },
-    {
-      name: 'Невский проспект', subtitle: 'Последний рывок сквозь городскую суету', kind: 'city', width: 3220,
-      platforms: [
-        {x:0,y:FLOOR,w:520,h:70}, {x:590,y:FLOOR,w:455,h:70}, {x:1110,y:FLOOR,w:500,h:70},
-        {x:1680,y:FLOOR,w:510,h:70}, {x:2260,y:FLOOR,w:960,h:70},
-        {x:735,y:390,w:170,h:18}, {x:1265,y:405,w:175,h:18}, {x:1855,y:370,w:180,h:18}, {x:2390,y:400,w:190,h:18}
-      ],
-      coins: [[290,420],[390,420],[640,420],[750,350],[820,350],[940,420],[1070,420],[1160,420],[1290,365],[1370,365],[1470,420],[1570,420],[1740,420],[1870,330],[1950,330],[2050,420],[2160,420],[2310,420],[2410,360],[2490,360],[2610,420],[2730,420],[2820,420]],
-      enemies: [
-        {x:630,min:605,max:1005,type:'clerk',speed:94},{x:1150,min:1125,max:1570,type:'cab',speed:105},
-        {x:1740,min:1710,max:2150,type:'clerk',speed:100}
-      ],
-      // Последний участок перед ареной оставлен свободным: старый экипаж и балка
-      // перекрывали вход и могли наносить урон в момент смены сцены.
-      hazards: [{x:930,y:408,w:78,h:21},{x:1540,y:408,w:78,h:21}],
-      goal: 3150,
-      intro: 'Финальное испытание — Невский проспект. За городской суетой вас ждёт сама Великая Обломовщина.'
-    }
-  ];
+  const LEVELS = GAME_DATA.levels;
 
   function createFinalBoss() {
     const settings = DIFFICULTIES[difficultyId] || DIFFICULTIES.medium;

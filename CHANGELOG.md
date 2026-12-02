@@ -29,3 +29,10 @@
 - Replaced the remaining inline header style with a CSS class.
 - Added English project documentation in `README.md`; preserved the Russian documentation as `README_RU.md`.
 - Kept the 20 historical standalone builds unchanged.
+
+
+## v22 — External game data
+
+- Moved level layouts, difficulty settings, and music themes into `data/game-data.json`.
+- Updated the game startup sequence to load the JSON configuration before initializing gameplay.
+- Updated the English and Russian launch instructions to use a local HTTP server.

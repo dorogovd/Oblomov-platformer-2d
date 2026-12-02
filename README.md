@@ -22,10 +22,11 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 ## Getting started
 
 1. Download or clone this repository.
-2. Open `index.html` in a modern browser (Chrome, Firefox, Edge, or Safari).
-3. Select a difficulty and start the journey.
+2. Start a local web server in the project directory (for example, run `python -m http.server 8000`).
+3. Open `http://localhost:8000` in a modern browser.
+4. Select a difficulty and start the journey.
 
-You can also serve the project through a local HTTP server (for example, run `python -m http.server 8000` and open `http://localhost:8000`). No installation, build step, third-party libraries, or external services are required.
+A local HTTP server is required to load the external JSON configuration file. No installation, build step, third-party libraries, or external services are required.
 
 ## Controls
 
@@ -48,7 +49,9 @@ On touch devices, use the on-screen controls.
 ├── css/
 │   └── style.css              # All presentation styles
 ├── js/
-│   └── main.js                # Game logic and gameplay configuration
+│   └── main.js                # Game logic
+├── data/
+│   └── game-data.json         # Levels, difficulty settings, and music themes
 ├── assets/
 │   └── images/
 │       └── boss-art.png       # Final boss artwork
@@ -59,7 +62,7 @@ On touch devices, use the on-screen controls.
 └── CHANGELOG.md               # Project change history
 ```
 
-The game configuration remains in JavaScript because it is tightly coupled to the gameplay logic. Browser save data is serialized as JSON in `localStorage`. A separate JSON configuration file is intentionally not introduced: loading it would add an extra asynchronous runtime dependency without improving the current small, fixed game configuration.
+Static game data (level layouts, difficulty settings, and music themes) is stored in `data/game-data.json`, separately from the gameplay logic. Browser save data is also serialized as JSON in `localStorage`.
 
 ## Difficulty modes
 

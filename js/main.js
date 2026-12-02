@@ -516,6 +516,7 @@
 
   const LEADERBOARD_DB_NAME = 'oblomov_platformer_storage_v1';
   const LEADERBOARD_DB_STORE = 'records';
+  const SESSION_LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_session_v1';
   let leaderboardDbPromise = null;
   let leaderboardMemoryCache = null;
 
@@ -610,18 +611,27 @@
   async function loadLeaderboardRecords() {
     let localRecords = [];
     try {
-      const storage = window.localStorage;
-      const saved = storage.getItem(LEADERBOARD_KEY);
+      const saved = window.localStorage.getItem(LEADERBOARD_KEY);
       localRecords = normalizeLeaderboardRecords(saved ? JSON.parse(saved) : []);
     } catch (_) {
-      // При запрещённом или переполненном localStorage используем IndexedDB ниже.
+      // В некоторых браузерных контекстах localStorage недоступен.
+    }
+
+    let sessionRecords = [];
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_LEADERBOARD_KEY);
+      sessionRecords = normalizeLeaderboardRecords(saved ? JSON.parse(saved) : []);
+    } catch (_) {
+      // sessionStorage может быть запрещён вместе с localStorage.
     }
 
     let indexedRecords = [];
     try { indexedRecords = await readIndexedLeaderboardRecords(); }
-    catch (_) { /* Резервное хранилище может быть недоступно, например, в приватном режиме. */ }
+    catch (_) { /* IndexedDB может быть недоступна в opaque-origin/sandbox. */ }
 
-    leaderboardMemoryCache = mergeLeaderboardRecords(localRecords,indexedRecords,leaderboardMemoryCache||[]);
+    leaderboardMemoryCache = mergeLeaderboardRecords(
+      localRecords,sessionRecords,indexedRecords,leaderboardMemoryCache||[]
+    );
     return leaderboardMemoryCache.slice();
   }
 
@@ -636,15 +646,27 @@
       localStorageError = error;
     }
 
+    let sessionStorageError = null;
+    try {
+      window.sessionStorage.setItem(SESSION_LEADERBOARD_KEY,JSON.stringify(sortedRecords));
+      leaderboardMemoryCache = sortedRecords;
+      return {storage:'sessionStorage'};
+    } catch (error) {
+      sessionStorageError = error;
+    }
+
     try {
       await writeIndexedLeaderboardRecords(sortedRecords);
       leaderboardMemoryCache = sortedRecords;
       return {storage:'IndexedDB'};
     } catch (indexedError) {
+      // Даже когда браузер запрещает любое хранилище, запись остаётся
+      // доступна в таблице рекордов до перезагрузки/закрытия этой страницы.
       leaderboardMemoryCache = sortedRecords;
       return {
         storage:'memory',
         error:'localStorage: '+(localStorageError && (localStorageError.name+': '+localStorageError.message) || 'ошибка записи')+
+          '; sessionStorage: '+(sessionStorageError && (sessionStorageError.name+': '+sessionStorageError.message) || 'ошибка записи')+
           '; IndexedDB: '+(indexedError && (indexedError.name+': '+indexedError.message) || 'ошибка записи')
       };
     }
@@ -725,18 +747,13 @@
           : 'Результат сохранён в резервном хранилище.';
         saveResultButton.textContent='Сохранено';
       }else{
-        const opaqueOrigin = !window.location || window.location.origin === 'null' || window.location.protocol === 'file:';
-        const storageHelp = opaqueOrigin
-          ? 'Откройте игру через локальный сервер: python3 -m http.server 8000, затем http://localhost:8000. Не запускайте index.html двойным щелчком или во встроенном предпросмотре.'
-          : 'Проверьте, не запрещено ли Safari хранение данных для этого сайта; попробуйте открыть игру через http://localhost:8000 или HTTPS.';
-        resultSaveStatus.textContent='Рекорд доступен в таблице до закрытия страницы, но браузер не разрешил постоянное сохранение. '+storageHelp+' Подробности: '+saveResult.error;
-        resultSaveStatus.classList.add('error');
-        saveResultButton.disabled=false;
-        saveResultButton.textContent='Повторить сохранение';
+        resultSaveStatus.textContent='Результат сохранён в памяти этой страницы и доступен в таблице рекордов до её перезагрузки или закрытия. Для сохранения между запусками откройте игру через http://localhost:8000 или HTTPS. Браузер заблокировал постоянное и сессионное хранилища.';
+        resultSaveButton.textContent='Сохранено в сессии';
       }
-      if(saveResult.storage!=='memory'){
-        resultSaveStatus.classList.remove('error');
-      }
+      // Все четыре режима здесь означают, что рекорд уже доступен таблице:
+      // localStorage, sessionStorage, IndexedDB или память текущей страницы.
+      resultSaveStatus.classList.remove('error');
+      saveResultButton.disabled=true;
     } catch (error) {
       resultSaveStatus.textContent='Не удалось сохранить рекорд. Ошибка: '+(error && error.message ? error.message : String(error));
       resultSaveStatus.classList.add('error');

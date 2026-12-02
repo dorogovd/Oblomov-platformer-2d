@@ -85,16 +85,26 @@
   function resumeAudioFromGesture() {
     if (!musicEnabled && !effectsEnabled) return;
     const context = getAudioContext();
-    if (!context || context.state === 'running') return;
+    if (!context) return;
+
+    // Первый жест пользователя должен запускать фоновую тему сам по себе:
+    // не требуем для этого повторного переключения кнопки музыки.
+    const startMusicAfterUnlock = () => {
+      if (context.state !== 'running' || !musicEnabled || musicTimer !== null) return;
+      if (mode === 'playing') startMusic(false);
+      else if (mode === 'menu') startMenuMusic(false);
+    };
+
+    if (context.state === 'running') {
+      startMusicAfterUnlock();
+      return;
+    }
     try {
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
-        resumed.then(() => {
-          if (context.state === 'running' && musicEnabled) {
-            if (mode === 'playing') startMusic(true);
-            else if (mode === 'menu') startMenuMusic(true);
-          }
-        }).catch(() => {});
+        resumed.then(startMusicAfterUnlock).catch(() => {});
+      } else {
+        startMusicAfterUnlock();
       }
     } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
   }
@@ -160,7 +170,8 @@
       return;
     }
     const begin = () => {
-      if (!canPlayInCurrentMode() || musicTimer !== null) return;
+      // Не оставляем таймер работающим, если resume() был вызван до разрешённого жеста.
+      if (context.state !== 'running' || !canPlayInCurrentMode() || musicTimer !== null) return;
       musicBeat = 0;
       nextMusicBeat = context.currentTime + .08;
       scheduleMusicBeat(menuTheme);

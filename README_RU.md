@@ -1,4 +1,4 @@
-# Обломов: великий подъём
+# Обломов: Великий Подъём
 
 **Browser-based 2D platformer inspired by Ivan Goncharov's novel _Oblomov_.**
 

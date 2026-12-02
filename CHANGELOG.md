@@ -20,3 +20,12 @@
 Откройте нужный файл, например `history/versions/v14/index.html`. Чтобы сделать его текущей сборкой, скачайте файл и замените им корневой `index.html`, затем создайте коммит.
 
 Текущая сборка также находится в корне репозитория.
+
+
+## v21 — Modular project structure
+
+- Separated the page markup, stylesheet, and gameplay script into dedicated files.
+- Extracted the final boss artwork from the JavaScript Base64 data URI into `assets/images/boss-art.png`.
+- Replaced the remaining inline header style with a CSS class.
+- Added English project documentation in `README.md`; preserved the Russian documentation as `README_RU.md`.
+- Kept the 20 historical standalone builds unchanged.

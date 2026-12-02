@@ -1,94 +1,107 @@
-# Обломов: великий подъём
+# Oblomov: The Great Awakening
 
-**Browser-based 2D platformer inspired by Ivan Goncharov's novel _Oblomov_.**
+A browser-based 2D platformer inspired by Ivan Goncharov's novel *Oblomov*.
 
-Трёхглавое приключение Ильи Ильича по Петербургу и Обломовке: монеты, противники, четыре режима сложности и многофазный финальный босс — Великая Обломовщина.
+Explore three themed worlds, collect coins, avoid enemies and hazards, choose one of four difficulty levels, use the blanket ability, and face the multi-phase final boss: Great Oblomovshchina.
 
-[English summary](#english) · [История версий](#история-версий) · [Запуск](#запуск)
+## Features
 
-## Об игре
+- Three playable chapters:
+  1. **Room on Gorokhovaya Street** — wake up and escape the apartment.
+  2. **Oblomovka** — cross the quiet countryside.
+  3. **Nevsky Prospekt** — reach the final arena.
+- Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
+- Platforming, coins, enemies, hazards, checkpoints, and lives.
+- A defensive **Blanket** ability.
+- A three-phase final boss encounter.
+- Original music and sound effects generated with the Web Audio API.
+- Progress saving with browser `localStorage`.
+- Touch controls for mobile devices.
+- No third-party JavaScript libraries or build step.
 
-«Обломов: великий подъём» — автономный браузерный 2D-платформер. Игра запускается непосредственно в браузере и не требует установки зависимостей или сервера.
+## Getting started
 
-### Игровые миры
+1. Download or clone this repository.
+2. Start a local web server in the project directory (for example, run `python -m http.server 8000`).
+3. Open `http://localhost:8000` in a modern browser.
+4. Select a difficulty and start the journey.
 
-1. **Комната на Гороховой** — начало путешествия, пыльные клубки и первые препятствия.
-2. **Обломовка** — загородный мир с собственной атмосферой и музыкой.
-3. **Невский проспект** — городской маршрут и финальная арена с боссом.
+A local server is required because the project loads its external JSON-free static assets (CSS, JavaScript, and artwork) as separate files. No third-party libraries or external services are required.
 
-### Основные механики
+## Controls
 
-- Бег, прыжки, приседание и безопасные точки возрождения.
-- Сбор монет и подсчёт очков.
-- Противники и препятствия.
-- Три стадии финального босса «Великая Обломовщина».
-- Уникальная музыка для каждого мира и звуковые эффекты.
-- Автоматическое сохранение достигнутой главы в браузере (`localStorage`).
-- Сенсорное управление для небольших экранов.
-
-### Режимы сложности
-
-| Режим | Стартовые жизни | Восстановление между главами |
-|---|---:|---|
-| Лёгкий | 5 | До 5 |
-| Средний | 4 | До 4 |
-| Сложный | 3 | До 3 |
-| Обломовщина | 3 | Не восстанавливаются |
-
-### Способность «Одеяло»
-
-Удерживайте **E** (или сенсорную кнопку «Одеяло»), чтобы укрыться. В этом состоянии Обломов неподвижен и не может прыгать или перемещаться. Первые два контакта с противниками поглощаются; третье касание срывает укрытие и запускает 10-секундную перезарядку. Способность не защищает от ям и обычных препятствий.
-
-### Финальный босс
-
-- **Фаза I — «Останься дома!»**: уклонение от подушек, летящих на разных высотах.
-- **Фаза II — «Завтра всё успеешь!»**: два прицельных тарана свёрнутого одеяла; направление атаки отмечается на арене, а сигнал «ПРЫЖОК!» подсказывает момент уклонения.
-- **Фаза III — «Ещё пять минут!»**: часы открываются и становятся уязвимыми; используйте подушку-ступень, чтобы допрыгнуть до циферблата.
-
-## Запуск
-
-1. Скачайте репозиторий или откройте его на GitHub.
-2. Откройте `index.html` в современном браузере (Chrome, Firefox, Edge или Safari).
-3. Нажмите «Начать путешествие».
-
-Игра автономная: внешние библиотеки и сборка не требуются.
-
-### Управление
-
-| Действие | Клавиша |
+| Action | Keyboard |
 |---|---|
-| Движение | ← / → |
-| Прыжок | Space |
-| Бег | Shift |
-| Присесть | ↓ |
-| Укрыться одеялом | Удерживать E |
-| Пауза | P / кнопка паузы |
+| Move | Left / Right arrows |
+| Jump | Space |
+| Run | Shift |
+| Crouch | Down arrow |
+| Use the blanket | Hold E |
+| Pause / resume | P or Esc |
 
-На сенсорных устройствах используйте экранные кнопки.
+On touch devices, use the on-screen controls.
 
-## История версий
+## Project structure
 
-В каталоге [`history/versions/`](history/versions/) хранятся 20 сохранённых сборок. Каждая папка содержит самостоятельный `index.html`, который можно открыть отдельно или использовать для восстановления соответствующей версии.
+```text
+.
+├── index.html                 # Game interface and semantic markup
+├── css/
+│   └── style.css              # All presentation styles
+├── js/
+│   └── main.js                # Game logic and gameplay configuration
+├── assets/
+│   └── images/
+│       └── boss-art.png       # Final boss artwork
+├── history/
+│   └── versions/              # Preserved historical standalone builds
+├── README.md                  # English project documentation
+├── README_RU.md               # Russian project documentation
+└── CHANGELOG.md               # Project change history
+```
 
-Чтобы вернуться к сборке, скачайте нужный файл, например [v14](history/versions/v14/index.html), и замените им корневой `index.html`. Текущая версия проекта находится в корне репозитория.
+The game configuration remains in JavaScript because it is tightly coupled to the gameplay logic. Browser save data is serialized as JSON in `localStorage`. A separate JSON configuration file is intentionally not introduced: loading it would add an extra asynchronous runtime dependency without improving the current small, fixed game configuration.
 
-Подробные изменения перечислены в [CHANGELOG.md](CHANGELOG.md).
+## Difficulty modes
 
-## Технологии
+| Mode | Starting lives | Lives restored between chapters |
+|---|---:|---|
+| Easy | 5 | Up to 5 |
+| Medium | 4 | Up to 4 |
+| Hard | 3 | Up to 3 |
+| Oblomovshchina | 3 | No |
+
+## The Blanket ability
+
+Hold **E** (or the on-screen Blanket button) to wrap Oblomov in a blanket. While wrapped, he cannot move or jump. The first two enemy contacts are absorbed; the third breaks the protection and starts a 10-second cooldown. The ability does not protect against pits or ordinary environmental hazards.
+
+## Final boss
+
+The Great Oblomovshchina has three phases:
+
+1. **"Stay at Home!"** — dodge pillows thrown at different heights.
+2. **"There Is Always Tomorrow!"** — evade two aimed blanket-roll charges. Watch the arena warning and jump cue.
+3. **"Five More Minutes!"** — reach the exposed clock face using the pillow platform.
+
+## Historical versions
+
+Twenty preserved standalone builds are available in [`history/versions/`](history/versions/). Each version can be opened independently. The root `index.html` is the current, modular project build.
+
+See [CHANGELOG.md](CHANGELOG.md) for development notes. The repository's Git commit history also records each published project update.
+
+## Technology
 
 - HTML5
-- CSS
+- CSS3
 - JavaScript
 - Canvas 2D
 - Web Audio API
-- Local Storage
+- Browser Local Storage
 
-## Авторский и литературный контекст
+## Literary context
 
-Игра создана по мотивам романа **Ивана Александровича Гончарова «Обломов»**. Персонажи и игровые события являются художественной игровой интерпретацией произведения.
+This game is a creative interpretation inspired by *Oblomov* by **Ivan Alexandrovich Goncharov**. It is an independent fan project and is not an official adaptation.
 
-## English
+## Language
 
-A self-contained browser-based 2D platformer inspired by Ivan Goncharov's novel _Oblomov_. Explore three themed worlds, collect coins, evade enemies, choose from four difficulty modes, use the blanket ability, and face the multi-phase final boss, Great Oblomovshchina.
-
-Open `index.html` in a modern browser. No installation or build step is required.
+The game interface is currently in Russian. Russian project documentation is available in [README_RU.md](README_RU.md).

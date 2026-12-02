@@ -1,6 +1,6 @@
 # Oblomov: The Great Awakening
 
-A browser-based 2D platformer inspired by Ivan Goncharov's novel *Oblomov*.
+A browser-based 2D platformer by **Dmitrii Dorogov**, inspired by Ivan Goncharov's novel *Oblomov*.
 
 Explore three themed worlds, collect coins, avoid enemies and hazards, choose one of four difficulty levels, use the blanket ability, and face the multi-phase final boss: Great Oblomovshchina.
 
@@ -9,9 +9,10 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 - Three playable chapters:
   1. **Room on Gorokhovaya Street** — wake up and escape the apartment.
   2. **Oblomovka** — cross the quiet countryside.
-  3. **Nevsky Prospekt** — reach the final arena.
+  3. **Nevsky Prospekt** — reach the door to enter the final arena, then return to it after defeating the boss.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
-- Platforming, coins, enemies, hazards, checkpoints, and lives.
+- Platforming, coins, enemies, world-specific crouch obstacles, checkpoints, and lives.
+- Different obstacle layouts for each world and difficulty level.
 - A defensive **Blanket** ability.
 - A three-phase final boss encounter.
 - Original music and sound effects generated with the Web Audio API.

@@ -440,9 +440,9 @@
     const p = player;
     if (!p) return false;
     const previousContact = p.blanketContacts.get(source);
-    if (previousContact && elapsed - previousContact.at <= .25) {
-      // Не даём одному и тому же монстру повторно расходовать защиту
-      // или наносить урон, пока он непрерывно проходит через персонажа.
+    if (previousContact) {
+      // Пока источник продолжает контакт, обновляем отметку и не считаем
+      // несколько кадров пересечения отдельными ударами.
       p.blanketContacts.set(source, {at:elapsed, box:{...collisionBox}});
       return true;
     }
@@ -495,6 +495,7 @@
     boss.rollCycles = (boss.rollCycles || 0) + 1;
     boss.rollImpactTimer = .55;
     boss.projectiles.length = 0;
+    if (player && player.blanketContacts) player.blanketContacts.delete(boss);
     if (blockedByBlanket) playSound('blanketBossBlock');
     else playSound(hitPlayer ? 'bossRollHit' : 'bossRollStun');
     if (!hitPlayer) playSound('bossRollImpact');
@@ -780,6 +781,8 @@
           if (p.invuln <= 0) {
             if (!handleBlanketContact(pillow, pillow)) { damagePlayer('bossPillowHit'); return; }
           } else playSound('bossPillowHit');
+          // Снаряд удалён после попадания: этот источник больше не должен считаться активным.
+          p.blanketContacts.delete(pillow);
         }
       }
     } else {      boss.projectiles.length = 0;
@@ -789,9 +792,14 @@
     // активен только во время рывка. В третьей тело открыто для прыжка на часы.
     if (boss.phase === 1) {
       const bodyRect = {x:boss.x+20, y:boss.y+54, w:boss.w-40, h:boss.h-54};
-      if (p.bossRecoilT <= 0 && p.vy >= 0 && p.invuln <= 0 && rects(p, bodyRect)) {
-        if (!handleBlanketContact(boss, bodyRect)) damagePlayer('bossBodyImpact');
+      if (p.bossRecoilT <= 0 && p.vy >= 0 && rects(p, bodyRect)) {
+        const absorbedOrAlreadyTouching = handleBlanketContact(boss, bodyRect);
+        if (!absorbedOrAlreadyTouching && p.invuln <= 0) damagePlayer('bossBodyImpact');
+      } else if (!rects(p, bodyRect)) {
+        p.blanketContacts.delete(boss);
       }
+    } else if (boss.phase !== 2 || boss.rollState !== 'charge') {
+      p.blanketContacts.delete(boss);
     }
   }
 
@@ -901,8 +909,12 @@
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
         if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
-        else if(p.invuln<=0) {
-          if (!handleBlanketContact(enemy, hitbox)) { damagePlayer(); if(mode!=='playing') return; }
+        else {
+          const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
+          if (!absorbedOrAlreadyTouching && p.invuln<=0) {
+            damagePlayer();
+            if(mode!=='playing') return;
+          }
         }
       } else {
         // Монстр покинул хитбокс игрока: его следующее сближение будет новым касанием.
@@ -921,9 +933,15 @@
       if (mode !== 'playing') return;
     }
 
-    // Для обычных противников записи удаляются непосредственно в цикле столкновений,
-    // когда актуальный хитбокс монстра покидает игрока. Для одноразовых снарядов
-    // записи не могут вызвать повторный контакт: каждый снаряд удаляется при попадании.
+    // Для обычных противников записи удаляются при выходе из хитбокса.
+    // Для босса и других кратковременных источников оставляем короткий debounce:
+    // непрерывное наложение обновляет timestamp, после разрыва запись истекает.
+    if (p.blanketContacts && p.blanketContacts.size) {
+      for (const [source, contact] of p.blanketContacts) {
+        const lastAt = contact && Number.isFinite(contact.at) ? contact.at : elapsed;
+        if (!contact || elapsed - lastAt > .25) p.blanketContacts.delete(source);
+      }
+    }
 
     // Запоминаем последнюю точку на земле, которая не находится рядом с ямой, балкой, врагом или боссом.
     if(p.grounded && isSafeRespawnX(p.x)) p.safeX=p.x;

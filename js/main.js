@@ -2720,9 +2720,8 @@
     musicEnabled=!musicEnabled;
     saveAudioSettings();updateAudioControls();
     if(musicEnabled){
+      // Единственный путь запуска: после успешного resume() helper сам выберет тему меню или игры.
       resumeAudioFromGesture();
-      if(mode==='playing')startMusic(true);
-      else if(mode==='menu')startMenuMusic(true);
     }else stopMusic();
   });
   effectsToggle.addEventListener('click',()=>{

@@ -2493,7 +2493,7 @@
     const blanket=easeWake((t-1.85)/2.55);
     const finalPose=easeWake((t-5.86)/.62);
     const cx=148+stand*147;
-    const cy=411-stand*1.4+Math.sin(t*3.1)*(1-sit)*1.05;
+    const cy=411+stand*12+Math.sin(t*3.1)*(1-sit)*1.05;
     const rotation=-Math.PI/2*(1-sit)*(1-stand);
     const bounce=Math.sin(Math.max(0,t-4.8)*8)*2.2*(stand*(1-stand));
     const guideAlpha=oblomovAtlasReady?finalPose:0;

@@ -15,7 +15,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 - Different obstacle layouts for each world and difficulty level.
 - A defensive **Blanket** ability.
 - A three-phase final boss encounter.
-- Original music and sound effects generated with the Web Audio API.
+- Separate original menu and world music themes plus sound effects generated with the Web Audio API; music and effects have independent on/off controls.
 - Progress saving with browser `localStorage`.
 - Touch controls for mobile devices.
 - No third-party JavaScript libraries or build step.
@@ -84,7 +84,7 @@ Hold **E** (or the on-screen Blanket button) to wrap Oblomov in a blanket. While
 
 ## Results leaderboard
 
-After winning, a player can enter a name and save the run. Each record stores the actual number of collected coins, active play time, difficulty, and final score.
+The open-book main menu includes a local leaderboard from the first launch. After winning, a player can enter a name and save the run. Each record stores the actual number of collected coins, active play time, difficulty, and final score.
 
 **Score formula:**
 

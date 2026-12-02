@@ -170,6 +170,8 @@
   pointer-events:none;
 }
 .book-left-page,.book-right-page { position:relative; min-width:0; }
+.book-left-page { display:none; }
+.book-right-page { display:contents; }
 .modal.book-menu .book-left-page {
   display:flex; flex-direction:column; align-items:center; justify-content:space-between;
   padding:29px 25px 22px; text-align:center; color:#59452e;

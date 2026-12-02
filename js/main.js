@@ -45,6 +45,7 @@
   let camera = 0;
   let lastTime = 0;
   let elapsed = 0;
+  let progressSaveTimer = 0;
   let player;
   let level;
   let particles = [];
@@ -251,6 +252,7 @@
     levelCoins = Math.max(0, Number(saved.levelCoins) || 0);
     enemyStomps = Math.max(0, Number(saved.enemyStomps) || 0);
     elapsed = Math.max(0, Number(saved.elapsed) || 0);
+    progressSaveTimer = 0;
     // После загрузки сохранённой главы игрок получает полный запас для выбранной сложности.
     lives = DIFFICULTIES[difficultyId].startingLives;
     camera = 0; particles = [];
@@ -408,7 +410,7 @@
     // Берём выбранный режим непосредственно перед новой игрой.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress();
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; camera=0; particles=[];
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[];
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     saveProgress();
     startMusic(true);
@@ -1054,6 +1056,8 @@
   function update(dt) {
     if(mode!=='playing') return;
     elapsed+=dt;
+    progressSaveTimer+=dt;
+    if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
     updateBlanketAbility(dt, p);
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
@@ -2437,6 +2441,7 @@
 
   function togglePause(){
     if(mode==='playing'){
+      saveProgress();
       mode='paused';
       keys.clear();
       jumpQueued=false;

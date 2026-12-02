@@ -403,7 +403,7 @@
       p.blanketCooldown = Math.max(0, p.blanketCooldown - dt);
       if (previousCooldown > 0 && p.blanketCooldown === 0) {
         // Не активируем одеяло самопроизвольно, если E удерживается во время перезарядки.
-        if (held) p.blanketMustRelease = true;
+        p.blanketMustRelease = held;
         playSound('blanketReady');
         showToast(p.blanketMustRelease ? 'Одеяло готово — отпустите E и нажмите снова' : 'Одеяло снова готово!', 1.4);
       }

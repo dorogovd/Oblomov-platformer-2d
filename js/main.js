@@ -74,39 +74,72 @@
   let musicTimer = null;
   let musicBeat = 0;
   let nextMusicBeat = 0;
+  let audioGestureUnlocked = false;
 
   function getAudioContext() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    if (!audioContext || audioContext.state === 'closed') audioContext = new AudioCtx();
+    if (!audioContext || audioContext.state === 'closed') {
+      audioContext = new AudioCtx();
+    }
     return audioContext;
   }
 
   function resumeAudioFromGesture() {
     if (!musicEnabled && !effectsEnabled) return;
-    const context = getAudioContext();
-    if (!context) return;
 
-    // Первый жест пользователя должен запускать фоновую тему сам по себе:
-    // не требуем для этого повторного переключения кнопки музыки.
+    let context = null;
+    try {
+      const previousContext = audioContext;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      // Safari надёжнее разблокирует Web Audio, когда сам AudioContext
+      // создан непосредственно внутри первого пользовательского жеста.
+      if (previousContext && !audioGestureUnlocked && musicTimer === null &&
+          previousContext.state !== 'running' && AudioCtx) {
+        context = new AudioCtx();
+        audioContext = context;
+        try {
+          const closing = previousContext.close();
+          if (closing && typeof closing.catch === 'function') closing.catch(() => {});
+        } catch (_) {}
+      } else {
+        context = getAudioContext();
+      }
+    } catch (error) {
+      showToast('Браузер не разрешил запуск звука. Нажмите на страницу ещё раз.',2.6);
+      return;
+    }
+    if (!context) {
+      showToast('Этот браузер не поддерживает Web Audio API.',2.6);
+      return;
+    }
+
+    // Первый жест пользователя сам запускает тему, если она ещё не стартовала.
     const startMusicAfterUnlock = () => {
-      if (context.state !== 'running' || !musicEnabled || musicTimer !== null) return;
+      if (context !== audioContext || context.state !== 'running') return;
+      audioGestureUnlocked = true;
+      if (!musicEnabled || musicTimer !== null) return;
       if (mode === 'playing') startMusic(false);
       else if (mode === 'menu') startMenuMusic(false);
     };
 
     if (context.state === 'running') {
+      audioGestureUnlocked = true;
       startMusicAfterUnlock();
       return;
     }
     try {
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
-        resumed.then(startMusicAfterUnlock).catch(() => {});
+        resumed.then(startMusicAfterUnlock).catch(() => {
+          showToast('Разрешите автовоспроизведение звука для этой страницы в настройках Safari.',2.8);
+        });
       } else {
         startMusicAfterUnlock();
       }
-    } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
+    } catch (_) {
+      showToast('Разрешите воспроизведение звука для этой страницы в браузере.',2.8);
+    }
   }
 
   function playTone(frequency, start, duration, wave='sine', volume=.025) {
@@ -164,6 +197,8 @@
     if (!canPlayInCurrentMode()) return;
     if (musicTimer !== null && !restartTheme) return;
     if (musicTimer !== null) stopMusic();
+    // До первого жеста не создаём аудиоконтекст: Safari может блокировать его.
+    if (!audioGestureUnlocked && !audioContext) return;
     const context = getAudioContext();
     if (!context) {
       showToast('Браузер не поддерживает Web Audio API', 2.2);
@@ -200,7 +235,7 @@
   function playSound(type) {
     if (!effectsEnabled) return;
     try {
-      if (!getAudioContext()) return;
+      if (!audioContext || audioContext.state !== 'running') return;
       const now = audioContext.currentTime;
       const presets = {
         uiClick: [[690, 920, .065, 'sine', .022]],
@@ -723,7 +758,11 @@
           : 'Результат сохранён в резервном хранилище.';
         saveResultButton.textContent='Сохранено';
       }else{
-        resultSaveStatus.textContent='Рекорд доступен в таблице до закрытия страницы, но браузер не разрешил постоянное сохранение. '+saveResult.error;
+        const opaqueOrigin = !window.location || window.location.origin === 'null' || window.location.protocol === 'file:';
+        const storageHelp = opaqueOrigin
+          ? 'Откройте игру через локальный сервер: python3 -m http.server 8000, затем http://localhost:8000. Не запускайте index.html двойным щелчком или во встроенном предпросмотре.'
+          : 'Проверьте, не запрещено ли Safari хранение данных для этого сайта; попробуйте открыть игру через http://localhost:8000 или HTTPS.';
+        resultSaveStatus.textContent='Рекорд доступен в таблице до закрытия страницы, но браузер не разрешил постоянное сохранение. '+storageHelp+' Подробности: '+saveResult.error;
         resultSaveStatus.classList.add('error');
         saveResultButton.disabled=false;
         saveResultButton.textContent='Повторить сохранение';

@@ -496,7 +496,7 @@
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
-    wakeState={time:0,duration:4.7};
+    wakeState={time:0,duration:1.75,sleepDuration:1.55};
   }
 
   function nextLevel() {
@@ -1109,6 +1109,10 @@
 
   function beginBossArena(boss, p) {
     if (boss.active) return;
+    // Перед финальным боем запас жизней пополняется на всех режимах,
+    // кроме Обломовщины, где действует правило без восстановления.
+    const arenaDifficulty=DIFFICULTIES[difficultyId]||DIFFICULTIES.medium;
+    if(arenaDifficulty.restoreLivesOnLevel) lives=arenaDifficulty.startingLives;
     boss.active = true;
     boss.fightStarted = false;
     boss.arenaTransition = 0;
@@ -2442,15 +2446,15 @@
       ctx.fillStyle='#d4b28e';ctx.beginPath();ctx.arc(-36,-51,6,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#302a25';ctx.fillRect(-44,-59,16,3);ctx.fillRect(-40,-65,9,7);
       for(const wx of [-49,-12]){
-        ctx.save();ctx.translate(wx,13);ctx.rotate(wheelAngle);
+        ctx.save();ctx.translate(wx,23);ctx.rotate(wheelAngle);
         ctx.strokeStyle='#30241e';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke();
         ctx.strokeStyle='#c19a5c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.stroke();
         for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3);ctx.lineTo(Math.cos(a)*10,Math.sin(a)*10);ctx.stroke();}
         ctx.fillStyle='#e0c17f';ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fill();ctx.restore();
       }
-      horse(12,1,.72,0);horse(34,2,.72,1.4);
-      ctx.strokeStyle='#d1a767';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,-9);ctx.quadraticCurveTo(2,-18,21,-15);ctx.moveTo(-8,0);ctx.quadraticCurveTo(7,-6,39,-10);ctx.stroke();
-      ctx.strokeStyle='#765236';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-34,-43);ctx.quadraticCurveTo(-8,-35,17,-15);ctx.moveTo(-34,-43);ctx.quadraticCurveTo(6,-32,39,-13);ctx.stroke();
+      horse(12,18,.72,0);horse(34,18,.72,1.4);
+      ctx.strokeStyle='#d1a767';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,-1);ctx.quadraticCurveTo(2,-8,21,2);ctx.moveTo(-8,8);ctx.quadraticCurveTo(7,-2,39,7);ctx.stroke();
+      ctx.strokeStyle='#765236';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-34,-43);ctx.quadraticCurveTo(-8,-28,17,3);ctx.moveTo(-34,-43);ctx.quadraticCurveTo(6,-18,39,8);ctx.stroke();
 
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
@@ -2473,14 +2477,23 @@
   function drawSleepingOblomov(){
     if(!wakeState)return;
     const t=wakeState.time;
-    const breathe=Math.sin(t*3.4)*1.5;
-    const wake=easeWake((t-1.45)/.72);
-    const sit=easeWake((t-2.05)/1.15);
-    const stand=easeWake((t-3.12)/1.48);
-    const blanket=easeWake((t-2.35)/.85);
-    const cx=127+stand*168;
-    const cy=386+stand*55+breathe*(1-wake);
-    const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
+    // После короткого храпа герой сразу оказывается стоящим справа от кровати.
+    // Для кадра вставания используется тот же самый классический рисунок, что и в игре.
+    if(t >= (wakeState.sleepDuration || 1.55)){
+      const p=player,previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,face:p.face};
+      p.x=276;p.y=FLOOR-STAND_H;p.h=STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.face=1;
+      drawPlayer(true);
+      Object.assign(p,previous);
+      return;
+    }
+    const breathe=Math.sin(t*3.4)*.55;
+    const wake=0;
+    const sit=0;
+    const stand=0;
+    const blanket=0;
+    const cx=127;
+    const cy=433+breathe;
+    const angle=0;
     ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
     // Subtle shadow on the mattress.
     ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
@@ -2543,8 +2556,8 @@
     ctx.restore();
   }
 
-      function drawPlayer(){
-    if(wakeState){drawSleepingOblomov();return;}
+      function drawPlayer(skipWake=false){
+    if(wakeState&&!skipWake){drawSleepingOblomov();return;}
     const p=player;const x=p.x-camera;const y=p.y;
     const collect=p.collectAnim>0 ? Math.sin((1-p.collectAnim/.58)*Math.PI) : 0;
     const hurt=p.hurtAnim>0 ? Math.sin((1-p.hurtAnim/.62)*Math.PI) : 0;
@@ -3292,11 +3305,10 @@
       ctx.fillStyle='#70543a';roundRect(ctx,x-36,386,72,84,5,ctx.fillStyle,'#e1d09e');
       ctx.fillStyle='#c1a56f';ctx.fillRect(x-24,398,48,72);ctx.fillStyle='#55674d';ctx.fillRect(x-12,410,24,60);
       ctx.fillStyle='#e7d89f';ctx.beginPath();ctx.arc(x+12,434,3,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#e5d7a6';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.fillText('УСАДЬБА',x,374);
+      
     } else {
       const boss=level.boss;
       const open = !boss || !boss.active || boss.defeated;
-      const label = boss && boss.defeated ? 'ВЫХОД' : boss && boss.active ? 'ЗАПЕРТО' : 'БОСС-АРЕНА';
       ctx.fillStyle=open?'#526e58':'#455a50';roundRect(ctx,x-36,326,72,144,4,ctx.fillStyle,'#e1c68c');
       ctx.fillStyle='#c1a678';ctx.fillRect(x-24,338,48,132);
       ctx.fillStyle=open?'#789b76':'#344b43';ctx.fillRect(x-12,350,24,120);
@@ -3306,7 +3318,6 @@
         ctx.fillStyle=glow;ctx.fillRect(x-43,360,86,92);
       }
       ctx.fillStyle='#f1d17c';ctx.beginPath();ctx.arc(x+13,410,3,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#f0e3c2';ctx.font='bold 10px Georgia';ctx.textAlign='center';ctx.fillText(label,x,320);
       if(!open){ctx.strokeStyle='#e6c46f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,389,8,Math.PI,0);ctx.lineTo(x+8,403);ctx.lineTo(x-8,403);ctx.closePath();ctx.stroke();}
     }
     ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+12,48,12,0,0,Math.PI*2);ctx.fill();
@@ -3442,8 +3453,8 @@
   function drawBedroomBed(){
     if(level.kind!=='room'||levelIndex!==0)return;
     const x=36-camera;
-    if(x>W+240||x+216<-40)return;
-    ctx.save();ctx.translate(x,FLOOR);ctx.scale(216/207,144/141);ctx.translate(0,-FLOOR);
+    if(x>W+240||x+180<-40)return;
+    ctx.save();ctx.translate(x,FLOOR);ctx.scale(180/207,60/141);ctx.translate(0,-FLOOR);
     ctx.fillStyle='rgba(34,25,18,.30)';ctx.beginPath();ctx.ellipse(111,461,112,11,0,0,Math.PI*2);ctx.fill();
     const wood=ctx.createLinearGradient(0,332,0,470);
     wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');

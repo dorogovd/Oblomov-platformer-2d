@@ -53,6 +53,7 @@
   let progressSaveTimer = 0;
   let player;
   let level;
+  let introState = null;
   let particles = [];
   let toast = '';
   let toastTimer = 0;
@@ -287,6 +288,7 @@
     try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
   }
   function resumeGame() {
+    introState=null;
     const saved = readSave();
     if (!saved) { startGame(); return; }
     levelIndex = saved.levelIndex;
@@ -431,11 +433,25 @@
     const enemies = Array.from({length:enemyCount},(_,i)=>{
       const base=src.enemies[i%src.enemies.length];
       const layer=Math.floor(i/src.enemies.length);
-      const range=Math.max(1,base.max-base.min-36);
-      const x=layer===0?base.x:base.min+18+((layer%2===1)?range*.68:range*.34);
-      return {...base,x:Math.max(base.min,Math.min(base.max-18,x)),
-        y:base.type==='bee'?390:FLOOR-33,w:base.type==='cab'?51:39,
-        h:base.type==='bee'?26:34,dir:(i%2)?-1:1,alive:true,phase:i*1.7};
+      const type=base.type;
+      const dimensions={
+        dust:{w:48,h:38},mouse:{w:40,h:24},spider:{w:32,h:30},
+        goose:{w:39,h:34},bee:{w:39,h:26},
+        crowd:{w:92,h:62},carriage:{w:132,h:66},clerk:{w:39,h:34},cab:{w:51,h:34}
+      }[type]||{w:39,h:34};
+      const w=base.w||dimensions.w,h=base.h||dimensions.h;
+      const range=Math.max(1,base.max-base.min-w-8);
+      let x=layer===0?base.x:base.min+8+((layer%2===1)?range*.68:range*.34);
+      if(type==='spider'&&layer>0)x=base.min+Math.min(range,layer*48);
+      x=Math.max(base.min,Math.min(base.max-w,x));
+      const y=type==='bee'?390:
+        type==='dust'?(base.y??252):
+        type==='spider'?(base.ceilingY??74)+36:
+        type==='mouse'?FLOOR-h:FLOOR-h;
+      return {...base,x,y,w,h,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
+        homeX:x,patrolMin:base.min,patrolMax:Math.max(base.min,base.max-w),
+        baseY:y,ceilingY:base.ceilingY??72,hangLength:base.hangLength??160,
+        flyAmplitude:base.flyAmplitude??34};
     });
 
     const hazardLayout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards;
@@ -454,15 +470,15 @@
   function startGame() {
     // Берём выбранный режим непосредственно перед новой игрой.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
-    clearProgress();
+    clearProgress(); stopMusic();
     levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[];
-    level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
-    saveProgress();
-    startMusic(true);
-    showToast('Путешествие начинается!',1.8);
+    level=makeLevel(levelIndex); resetPlayer(); mode='intro'; hideOverlay();
+    keys.clear();jumpQueued=false;
+    introState={time:0,duration:6.3,skipRequested:false};
   }
 
   function nextLevel() {
+    introState=null;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
@@ -498,6 +514,7 @@
   }
 
   function showMainMenu() {
+    introState=null;
     // Не прерываем фоновую тему при переходе из таблицы рекордов обратно в меню.
     if (mode !== 'menu') stopMusic();
     keys.clear();
@@ -1304,6 +1321,17 @@
     }
   }
 
+  function updateOpeningIntro(dt){
+    if(!introState)return;
+    introState.time+=dt;
+    if(introState.skipRequested)introState.time=Math.max(introState.time,introState.duration-.22);
+    if(introState.time>=introState.duration){
+      introState=null;mode='playing';keys.clear();jumpQueued=false;
+      startMusic(true);saveProgress();
+      showToast('Илья Ильич проснулся. Путешествие начинается!',2.0);
+    }
+  }
+
   function update(dt) {
     if(mode!=='playing') return;
     elapsed+=dt;
@@ -1404,10 +1432,20 @@
     // Обычные противники встречаются до арены; бой с боссом проходит один на один.
     if (!(level.boss && level.boss.active)) for(const enemy of level.enemies){
       if(!enemy.alive)continue;
-      enemy.x+=enemy.dir*enemy.speed*dt;
-      if(enemy.x<enemy.min){enemy.x=enemy.min;enemy.dir=1;}
-      if(enemy.x>enemy.max){enemy.x=enemy.max;enemy.dir=-1;}
-      if(enemy.type==='bee')enemy.y=385+Math.sin(elapsed*3+enemy.phase)*21;
+      if(enemy.type==='spider'){
+        // Пауки спускаются на паутине сверху и слегка раскачиваются.
+        enemy.x=enemy.homeX+Math.sin(elapsed*1.55+enemy.phase)*7;
+        enemy.y=enemy.ceilingY+34+(0.5+0.5*Math.sin(elapsed*1.35+enemy.phase))*enemy.hangLength;
+      }else{
+        enemy.x+=enemy.dir*enemy.speed*dt;
+        const rightBound=enemy.patrolMax??enemy.max;
+        if(enemy.x<enemy.patrolMin){enemy.x=enemy.patrolMin;enemy.dir=1;}
+        if(enemy.x>rightBound){enemy.x=rightBound;enemy.dir=-1;}
+        if(enemy.type==='bee')enemy.y=385+Math.sin(elapsed*3+enemy.phase)*21;
+        if(enemy.type==='dust')enemy.y=enemy.baseY+Math.sin(elapsed*2.2+enemy.phase)*enemy.flyAmplitude;
+        if(enemy.type==='mouse')enemy.y=FLOOR-enemy.h+Math.abs(Math.sin(elapsed*11+enemy.phase))*1.8;
+      }
+      enemy.anim=(enemy.anim||0)+dt*(enemy.type==='carriage'?10:enemy.type==='mouse'?15:8);
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){

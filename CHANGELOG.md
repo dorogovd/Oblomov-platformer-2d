@@ -100,3 +100,10 @@
 - Добавлена резервная запись результатов через IndexedDB, если браузер запрещает запись в localStorage или превышена его квота.
 - Таблица объединяет записи из обоих локальных хранилищ и загружает сохранённые результаты после перезапуска игры.
 - Ошибка сохранения теперь показывает реальные причины; при недоступности обоих постоянных хранилищ результат остаётся в памяти только до закрытия страницы.
+
+## v32 — Safari audio startup and browser storage context
+
+- Defer Web Audio initialization until a user gesture and recreate a pre-gesture suspended AudioContext inside the first gesture for better Safari compatibility.
+- Prevent overlapping audio-unlock attempts and restore menu music after the context becomes available.
+- Explain that persistent leaderboard storage requires a normal HTTP localhost or HTTPS origin; `file://` and opaque sandbox previews may block both localStorage and IndexedDB.
+- Added actionable storage-context guidance to the result-save error message.

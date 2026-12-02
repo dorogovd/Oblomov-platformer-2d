@@ -1355,9 +1355,10 @@
       wakeState.time+=dt;
       if(wakeState.time>=wakeState.duration){
         wakeState=null;
-        player.x=210;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
+        player.x=280;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
+        startMusic(true);saveProgress();
         showToast('Илья Ильич проснулся. Путешествие начинается!',1.8);
       }
       return;
@@ -1556,10 +1557,36 @@
       for(let x=-100;x<level.width+300;x+=290){
         ctx.strokeStyle='rgba(102,77,51,.13)';ctx.lineWidth=2;
         for(let xx=x;xx<x+240;xx+=24){ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,390);ctx.stroke();}
-        roundRect(ctx,x+66,75,118,184,5,'#78654d','#5f4c38');
-        roundRect(ctx,x+73,82,104,170,3,'#b7d0c7','#f0dfb7');
-        ctx.fillStyle='rgba(255,235,184,.35)';ctx.fillRect(x+122,82,4,170);ctx.fillRect(x+73,164,104,4);
-        ctx.fillStyle='#8c7657';ctx.fillRect(x+56,258,138,9);
+        for(let yy=38;yy<385;yy+=74){
+          ctx.strokeStyle='rgba(129,91,55,.16)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(x+18,yy);ctx.quadraticCurveTo(x+30,yy-14,x+42,yy);ctx.quadraticCurveTo(x+30,yy+14,x+18,yy);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(x+238,yy);ctx.quadraticCurveTo(x+250,yy-14,x+262,yy);ctx.quadraticCurveTo(x+250,yy+14,x+238,yy);ctx.stroke();
+        }
+        roundRect(ctx,x+60,68,130,198,5,'#614a34','#d2ad71');
+        roundRect(ctx,x+68,76,114,182,3,'#b7d0c7','#f0dfb7');
+        const windowSky=ctx.createLinearGradient(0,82,0,254);
+        windowSky.addColorStop(0,'#c7d7cd');windowSky.addColorStop(.58,'#e1d5b6');windowSky.addColorStop(1,'#879b85');
+        ctx.fillStyle=windowSky;ctx.fillRect(x+75,83,100,168);
+        ctx.fillStyle='rgba(75,95,78,.30)';
+        ctx.beginPath();ctx.moveTo(x+76,222);ctx.lineTo(x+92,204);ctx.lineTo(x+105,216);ctx.lineTo(x+126,190);ctx.lineTo(x+144,213);ctx.lineTo(x+158,199);ctx.lineTo(x+175,224);ctx.lineTo(x+175,251);ctx.lineTo(x+76,251);ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(244,230,191,.55)';
+        for(let wx=x+84;wx<x+170;wx+=22){ctx.fillRect(wx,225,7,13);ctx.fillRect(wx+3,243,5,7);}
+        // Переплёты, стеклянные блики и золотые защёлки.
+        ctx.fillStyle='#806445';ctx.fillRect(x+122,83,4,168);ctx.fillRect(x+75,164,100,4);
+        ctx.strokeStyle='rgba(255,249,221,.65)';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+83,88);ctx.lineTo(x+83,150);ctx.moveTo(x+91,88);ctx.lineTo(x+110,88);ctx.stroke();
+        ctx.fillStyle='#6a4b33';ctx.fillRect(x+65,74,6,188);ctx.fillRect(x+177,74,6,188);
+        // Портьеры и складки расположены по краям оконного проёма, а не поверх соседних картин.
+        const curtainGrad=ctx.createLinearGradient(x+44,0,x+78,0);
+        curtainGrad.addColorStop(0,'#40272a');curtainGrad.addColorStop(.55,'#7c413d');curtainGrad.addColorStop(1,'#4d2e2c');
+        ctx.fillStyle=curtainGrad;
+        ctx.beginPath();ctx.moveTo(x+47,65);ctx.quadraticCurveTo(x+66,145,x+54,251);ctx.lineTo(x+77,251);ctx.quadraticCurveTo(x+87,145,x+66,65);ctx.closePath();ctx.fill();
+        ctx.beginPath();ctx.moveTo(x+203,65);ctx.quadraticCurveTo(x+184,145,x+196,251);ctx.lineTo(x+173,251);ctx.quadraticCurveTo(x+163,145,x+184,65);ctx.closePath();ctx.fill();
+        ctx.strokeStyle='rgba(223,185,121,.68)';ctx.lineWidth=1.2;
+        for(let fold=0;fold<3;fold++){ctx.beginPath();ctx.moveTo(x+55+fold*5,82);ctx.quadraticCurveTo(x+69+fold*2,155,x+61+fold*4,239);ctx.moveTo(x+195-fold*5,82);ctx.quadraticCurveTo(x+181-fold*2,155,x+189-fold*4,239);ctx.stroke();}
+        ctx.fillStyle='#8c7657';ctx.fillRect(x+50,258,151,9);
+        ctx.fillStyle='#d5b77d';ctx.fillRect(x+53,258,145,3);
+        ctx.fillStyle='#c19b60';ctx.beginPath();ctx.arc(x+55,271,2,0,Math.PI*2);ctx.arc(x+196,271,2,0,Math.PI*2);ctx.fill();
       }
       // Картины и шкафы в дальнем плане.
       for(let x=160;x<level.width;x+=640){
@@ -3341,8 +3368,8 @@
     const sit=easeWake((t-2.05)/1.15);
     const stand=easeWake((t-3.12)/1.48);
     const blanket=easeWake((t-2.35)/.85);
-    const cx=126+stand*103;
-    const cy=388+stand*53-sit*5+breathe*(1-wake);
+    const cx=126+stand*173;
+    const cy=388+stand*53+breathe*(1-wake);
     const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
     ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);ctx.scale(.68,.68);
     // Subtle shadow on the mattress.

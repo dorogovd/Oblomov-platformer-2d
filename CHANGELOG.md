@@ -36,3 +36,12 @@
 - Moved level layouts, difficulty settings, and music themes into `data/game-data.json`.
 - Updated the game startup sequence to load the JSON configuration before initializing gameplay.
 - Updated the English and Russian launch instructions to use a local HTTP server.
+
+
+## v23 — Blanket cooldown and user guide
+
+- The Blanket ability now starts its 10-second cooldown whenever an active use ends, including when the player releases E.
+- A torn blanket and an interruption caused by damage use the same cooldown handling.
+- Holding E through the cooldown no longer triggers an automatic reactivation when the timer expires; the key must be released and pressed again.
+- Added a Russian user guide covering launch, controls, gameplay, difficulty modes, the Blanket ability, saving, and the final boss.
+- Updated the English and Russian README descriptions to match the current launch and ability behavior.

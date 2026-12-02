@@ -41,6 +41,8 @@ A local HTTP server is required to load the external JSON configuration file. No
 
 On touch devices, use the on-screen controls.
 
+For detailed instructions in Russian, see the [User Guide](РУКОВОДСТВО_ПОЛЬЗОВАТЕЛЯ.md).
+
 ## Project structure
 
 ```text
@@ -75,7 +77,7 @@ Static game data (level layouts, difficulty settings, and music themes) is store
 
 ## The Blanket ability
 
-Hold **E** (or the on-screen Blanket button) to wrap Oblomov in a blanket. While wrapped, he cannot move or jump. The first two enemy contacts are absorbed; the third breaks the protection and starts a 10-second cooldown. The ability does not protect against pits or ordinary environmental hazards.
+Hold **E** (or the on-screen Blanket button) to wrap Oblomov in a blanket. While wrapped, he cannot move or jump. Releasing **E** ends the activation and starts a 10-second cooldown. The same cooldown starts if the blanket is torn after the third enemy contact or the activation is interrupted by damage. The first two enemy contacts are absorbed; the third breaks the protection and costs one life. The ability does not protect against pits or ordinary environmental hazards.
 
 ## Final boss
 

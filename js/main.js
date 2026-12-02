@@ -361,10 +361,23 @@
     return 40;
   }
 
+  // Любое завершение активного укрытия запускает перезарядку.
+  // Если клавиша всё ещё удерживается (например, после удара), для нового
+  // включения сначала потребуется отпустить её и нажать снова.
+  function finishBlanketActivation(p, sound = 'blanketUnwrap', requireRelease = false) {
+    if (!p || !p.blanketActive) return false;
+    p.blanketActive = false;
+    p.blanketAnchorX = null;
+    if (p.blanketCooldown <= 0) p.blanketCooldown = 10;
+    p.blanketMustRelease = requireRelease || keys.has('KeyE');
+    if (sound) playSound(sound);
+    return true;
+  }
+
   function damagePlayer(soundType='hit') {
     if (player.invuln>0 || mode!=='playing') return;
     lives--;
-    if (player.blanketActive) { player.blanketActive = false; playSound('blanketUnwrap'); }
+    if (player.blanketActive) finishBlanketActivation(player);
     player.blanketAnchorX = null;
     player.hurtAnim = .62;
     playSound(soundType);
@@ -389,6 +402,8 @@
     if (p.blanketCooldown > 0) {
       p.blanketCooldown = Math.max(0, p.blanketCooldown - dt);
       if (previousCooldown > 0 && p.blanketCooldown === 0) {
+        // Не активируем одеяло самопроизвольно, если E удерживается во время перезарядки.
+        if (held) p.blanketMustRelease = true;
         playSound('blanketReady');
         showToast(p.blanketMustRelease ? 'Одеяло готово — отпустите E и нажмите снова' : 'Одеяло снова готово!', 1.4);
       }
@@ -397,10 +412,11 @@
     p.blanketFlash = Math.max(0, (p.blanketFlash || 0) - dt);
 
     if (!held) {
-      if (p.blanketActive) playSound('blanketUnwrap');
+      const wasActive = finishBlanketActivation(p);
+      if (wasActive) showToast('Одеяло сложено. Перезарядка — 10 секунд.', 1.8);
       p.blanketActive = false;
       p.blanketAnchorX = null;
-      // После срыва укрытия требуется отпустить клавишу; затем можно нажать снова.
+      // Клавиша уже отпущена: после окончания перезарядки можно активировать снова.
       p.blanketMustRelease = false;
     } else if (p.blanketCooldown <= 0 && !p.blanketMustRelease) {
       if (!p.blanketActive) {
@@ -440,15 +456,12 @@
       showToast('Одеяло выдержало касание '+p.blanketHits+' / 2', 1.05);
       return true;
     }
-    // Третье новое касание срывает укрытие и запускает десятисекундную перезарядку.
-    p.blanketActive = false;
-    p.blanketAnchorX = null;
+    // Третье новое касание срывает укрытие, отнимает жизнь и запускает перезарядку.
+    // Это тот же механизм завершения активации, что и при ручном отпускании E.
+    finishBlanketActivation(p, 'blanketBreak', true);
     p.blanketHits = 0;
-    p.blanketCooldown = 10;
-    p.blanketMustRelease = true;
     p.blanketBreakAnim = .72;
     p.blanketContacts.clear();
-    playSound('blanketBreak');
     addParticles(p.x+p.w/2,p.y+18,'#d9c18a',18);
     showToast('Одеяло сорвано! Перезарядка — 10 секунд. Потеряна жизнь.', 2.0);
     return false;

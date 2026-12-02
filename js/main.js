@@ -3314,7 +3314,7 @@
     const wood=ctx.createLinearGradient(0,332,0,470);
     wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');
     // Four carved legs.
-    for(const lx of [8,42,183,216]){
+    for(const lx of [8,42,156,184]){
       roundRect(ctx,lx,409,12,59,3,wood,'#bd955a');
       ctx.fillStyle='#a98049';ctx.beginPath();ctx.ellipse(lx+6,466,10,4,0,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='rgba(221,184,119,.62)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(lx+3,418);ctx.lineTo(lx+3,458);ctx.stroke();
@@ -3328,18 +3328,18 @@
     ctx.strokeStyle='#d1ad70';ctx.lineWidth=1.3;
     ctx.beginPath();ctx.moveTo(8,356);ctx.quadraticCurveTo(14,366,20,356);ctx.moveTo(8,388);ctx.quadraticCurveTo(14,398,20,388);ctx.stroke();
     // Footboard and inset ornaments.
-    roundRect(ctx,207,365,30,75,4,wood,'#d1aa6b');
-    roundRect(ctx,213,373,18,56,3,'#593a28','#b38b52');
-    for(let i=0;i<3;i++){const ry=380+i*19;ctx.fillStyle='#c29a5a';ctx.beginPath();ctx.arc(222,ry,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#e0c58f';ctx.lineWidth=1;ctx.beginPath();ctx.arc(222,ry,2,0,Math.PI*2);ctx.stroke();}
-    ctx.fillStyle='#d8b775';ctx.beginPath();ctx.arc(222,358,5,0,Math.PI*2);ctx.fill();
+    roundRect(ctx,178,365,29,75,4,wood,'#d1aa6b');
+    roundRect(ctx,184,373,17,56,3,'#593a28','#b38b52');
+    for(let i=0;i<3;i++){const ry=380+i*19;ctx.fillStyle='#c29a5a';ctx.beginPath();ctx.arc(192,ry,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#e0c58f';ctx.lineWidth=1;ctx.beginPath();ctx.arc(192,ry,2,0,Math.PI*2);ctx.stroke();}
+    ctx.fillStyle='#d8b775';ctx.beginPath();ctx.arc(192,358,5,0,Math.PI*2);ctx.fill();
     // Side rail with gold piping and repeated floral carving.
-    roundRect(ctx,23,408,193,28,5,wood,'#c39b60');
-    ctx.strokeStyle='rgba(234,197,128,.78)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(30,414);ctx.quadraticCurveTo(119,430,208,414);ctx.stroke();
-    for(let i=0;i<9;i++){const px=39+i*20;ctx.fillStyle='#d2ae6b';ctx.beginPath();ctx.ellipse(px,423,3.2,5,0,0,Math.PI*2);ctx.fill();}
+    roundRect(ctx,23,408,169,28,5,wood,'#c39b60');
+    ctx.strokeStyle='rgba(234,197,128,.78)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(30,414);ctx.quadraticCurveTo(107,430,185,414);ctx.stroke();
+    for(let i=0;i<9;i++){const px=37+i*17;ctx.fillStyle='#d2ae6b';ctx.beginPath();ctx.ellipse(px,423,3.2,5,0,0,Math.PI*2);ctx.fill();}
     // Thick mattress, pressed cotton sheet and detailed pillow.
     const mattress=ctx.createLinearGradient(0,377,0,419);
     mattress.addColorStop(0,'#f1e4c9');mattress.addColorStop(.48,'#c6b28e');mattress.addColorStop(1,'#85765f');
-    roundRect(ctx,25,378,190,43,12,mattress,'#dfc99a');
+    roundRect(ctx,25,378,160,43,12,mattress,'#dfc99a');
     ctx.strokeStyle='rgba(117,87,57,.44)';ctx.lineWidth=1.1;
     for(let i=0;i<7;i++){const px=38+i*27;ctx.beginPath();ctx.moveTo(px,387);ctx.quadraticCurveTo(px-4,399,px,412);ctx.stroke();}
     const pillow=ctx.createLinearGradient(34,358,97,399);
@@ -3348,15 +3348,15 @@
     ctx.strokeStyle='rgba(151,120,76,.4)';ctx.lineWidth=1;ctx.strokeRect(41,365,66,25);
     for(const px of [48,102]){ctx.fillStyle='#d3b275';ctx.beginPath();ctx.arc(px,378,1.6,0,Math.PI*2);ctx.fill();}
     // Burgundy quilt with repeating embroidered rosettes.
-    const quilt=ctx.createLinearGradient(102,383,206,425);
+    const quilt=ctx.createLinearGradient(102,383,185,425);
     quilt.addColorStop(0,'#8a4a42');quilt.addColorStop(.5,'#5b3035');quilt.addColorStop(1,'#33242a');
     ctx.fillStyle=quilt;ctx.strokeStyle='#d2ad6f';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(107,380);ctx.quadraticCurveTo(153,369,207,389);ctx.lineTo(207,423);ctx.quadraticCurveTo(155,411,109,421);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(107,380);ctx.quadraticCurveTo(145,369,185,389);ctx.lineTo(185,423);ctx.quadraticCurveTo(145,411,109,421);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.strokeStyle='rgba(232,194,135,.6)';ctx.lineWidth=1;
-    for(let i=0;i<4;i++){const px=121+i*21;ctx.beginPath();ctx.moveTo(px,385);ctx.quadraticCurveTo(px+8,401,px,416);ctx.stroke();}
-    for(let i=0;i<5;i++){const px=119+i*18;ctx.fillStyle='#d6b477';ctx.beginPath();ctx.arc(px,399,2.2,0,Math.PI*2);ctx.fill();}
-    ctx.strokeStyle='#d9ba7b';ctx.lineWidth=2;for(const px of [113,205]){ctx.beginPath();ctx.moveTo(px,416);ctx.lineTo(px+5,428);ctx.stroke();}
-    ctx.fillStyle='#e0c17f';ctx.beginPath();ctx.arc(8,440,2.5,0,Math.PI*2);ctx.arc(229,440,2.5,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<4;i++){const px=118+i*17;ctx.beginPath();ctx.moveTo(px,385);ctx.quadraticCurveTo(px+8,401,px,416);ctx.stroke();}
+    for(let i=0;i<5;i++){const px=116+i*15;ctx.fillStyle='#d6b477';ctx.beginPath();ctx.arc(px,399,2.2,0,Math.PI*2);ctx.fill();}
+    ctx.strokeStyle='#d9ba7b';ctx.lineWidth=2;for(const px of [113,183]){ctx.beginPath();ctx.moveTo(px,416);ctx.lineTo(px+5,428);ctx.stroke();}
+    ctx.fillStyle='#e0c17f';ctx.beginPath();ctx.arc(8,440,2.5,0,Math.PI*2);ctx.arc(198,440,2.5,0,Math.PI*2);ctx.fill();
     ctx.restore();
   }
 
@@ -3371,7 +3371,7 @@
     const cx=126+stand*173;
     const cy=388+stand*53+breathe*(1-wake);
     const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
-    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);ctx.scale(.68,.68);
+    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
     // Subtle shadow on the mattress.
     ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
     // Slippers and soft dressing-gown legs.

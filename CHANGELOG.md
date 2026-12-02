@@ -94,3 +94,9 @@
 
 - Fixed menu and in-game music restarting from the beginning when returning to the game tab.
 - Restores a suspended Web Audio context while preserving the active music timer and beat position; only starts a theme if playback had not begun yet.
+
+## v31 — Надёжное сохранение таблицы рекордов
+
+- Добавлена резервная запись результатов через IndexedDB, если браузер запрещает запись в localStorage или превышена его квота.
+- Таблица объединяет записи из обоих локальных хранилищ и загружает сохранённые результаты после перезапуска игры.
+- Ошибка сохранения теперь показывает реальные причины; при недоступности обоих постоянных хранилищ результат остаётся в памяти только до закрытия страницы.

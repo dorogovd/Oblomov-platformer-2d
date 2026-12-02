@@ -753,7 +753,7 @@
         saveResultButton.textContent='Сохранено';
       }else{
         resultSaveStatus.textContent='Результат сохранён в памяти этой страницы и доступен в таблице рекордов до её перезагрузки или закрытия. Для сохранения между запусками откройте игру через http://localhost:8000 или HTTPS. Браузер заблокировал постоянное и сессионное хранилища.';
-        resultSaveButton.textContent='Сохранено в сессии';
+        saveResultButton.textContent='Сохранено в сессии';
       }
       // Все четыре режима здесь означают, что рекорд уже доступен таблице:
       // localStorage, sessionStorage, IndexedDB или память текущей страницы.

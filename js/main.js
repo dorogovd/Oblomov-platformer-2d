@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=same-world-wakeup-detail-pass-20261202-4');
+  const gameDataResponse = await fetch('data/game-data.json?v=unified-layout-grid-20261202-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -38,7 +38,15 @@
 
   const W = 960, H = 540;
   const FLOOR = 470;
+  const WORLD_GRID = Number(GAME_DATA.layoutGrid?.unit) || 12;
+  const GRID_FLOOR = Number(GAME_DATA.layoutGrid?.floorY) || FLOOR;
   const STAND_H = 58, CROUCH_H = 37;
+  function snapGridX(v){return Math.round(v/WORLD_GRID)*WORLD_GRID;}
+  function snapGridY(v){return GRID_FLOOR+Math.round((v-GRID_FLOOR)/WORLD_GRID)*WORLD_GRID;}
+  function snapGridSize(v){return Math.max(WORLD_GRID,Math.round(v/WORLD_GRID)*WORLD_GRID);}
+  function ceilGridX(v){return Math.ceil((v-1e-7)/WORLD_GRID)*WORLD_GRID;}
+  function floorGridX(v){return Math.floor((v+1e-7)/WORLD_GRID)*WORLD_GRID;}
+  function gridRect(r){return {...r,x:snapGridX(r.x),y:r.y===FLOOR?FLOOR:snapGridY(r.y),w:snapGridSize(r.w),h:snapGridSize(r.h)};}
   const keys = new Set();
   let mode = 'menu';
   let levelIndex = 0;
@@ -331,96 +339,82 @@
     };
   }
 
-  function hazardVisualBounds(h, kind) {
-    // Bounds include all animated flames, biting insects, loose masonry, and the lower frame.
-    if (kind === 'room') return {x:h.x-10,y:h.y-68,w:h.w+20,h:h.h+74};
-    if (kind === 'garden') return {x:h.x-20,y:h.y-72,w:h.w+40,h:h.h+96};
-    return {x:h.x-18,y:h.y-68,w:h.w+36,h:h.h+84};
+  function hazardVisualBounds(h,kind){
+    if(kind==='room')return {x:h.x-12,y:h.y-72,w:h.w+24,h:h.h+84};
+    if(kind==='garden')return {x:h.x-24,y:h.y-72,w:h.w+48,h:h.h+96};
+    return {x:h.x-24,y:h.y-72,w:h.w+48,h:h.h+84};
   }
-
-  function expandRect(rect, padding=0) {
-    return {x:rect.x-padding,y:rect.y-padding,w:rect.w+padding*2,h:rect.h+padding*2};
+  function expandRect(r,p=0){return {x:r.x-p,y:r.y-p,w:r.w+2*p,h:r.h+2*p};}
+  function enemyVisualBounds(e){
+    if(e.type==='spider')return {x:e.x-12,y:e.ceilingY-12,w:e.w+24,h:e.h+e.hangLength+60};
+    if(e.type==='dust')return {x:e.x-12,y:e.baseY-e.flyAmplitude-12,w:e.w+24,h:e.h+e.flyAmplitude*2+24};
+    return {x:e.x-12,y:e.y-12,w:e.w+24,h:e.h+24};
   }
-
-  function enemyVisualBounds(enemy){
-    if(enemy.type==='spider'){
-      return {x:enemy.x-7,y:enemy.ceilingY-8,w:enemy.w+14,h:enemy.h+enemy.hangLength+48};
-    }
-    if(enemy.type==='dust'){
-      return {x:enemy.x-5,y:enemy.baseY-enemy.flyAmplitude-6,w:enemy.w+10,h:enemy.h+enemy.flyAmplitude*2+12};
-    }
-    return {x:enemy.x-4,y:enemy.y-4,w:enemy.w+8,h:enemy.h+8};
+  function enemyPlacementBounds(e){
+    const b=enemyVisualBounds(e);
+    if(e.type==='spider'||e.type==='dust')return b;
+    const left=Math.min(e.x,e.patrolMin??e.x),right=Math.max(e.x,e.patrolMax??e.x);
+    return {...b,x:left-12,w:right-left+e.w+24};
   }
-
-  function placeHazardsSafely(layout, kind, platforms, enemies, goal, settings) {
-    const floors = platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
-    const raisedPlatforms = platforms.filter(p=>p.y!==FLOOR);
-    const placed = [];
-    for (const raw of layout) {
-      const width = Math.max(26,Math.round(raw.w*settings.hazardScale));
-      const targetX = raw.x+(raw.w-width)/2;
-      const home = floors.find(p=>targetX+width/2>=p.x && targetX+width/2<=p.x+p.w);
-      const preferredFloors = home ? [home,...floors.filter(p=>p!==home)] : floors;
-      const candidates = [];
-      for (const floor of preferredFloors) {
-        const minX = Math.ceil(floor.x+18);
-        const maxX = Math.floor(floor.x+floor.w-width-18);
-        for(let x=minX;x<=maxX;x+=8)candidates.push({x,floor});
+  function environmentSlotClear(r,occupied){
+    const clearance=expandRect(r,WORLD_GRID);
+    if(occupied.some(o=>rects(clearance,o)))return false;
+    if(level.platforms.some(p=>p.y!==FLOOR&&rects(clearance,p)))return false;
+    if(level.hazards.some(h=>rects(clearance,hazardVisualBounds(h,level.kind))))return false;
+    if(level.enemies.some(e=>rects(clearance,enemyPlacementBounds(e))))return false;
+    if(level.coins.some(c=>rects(clearance,{x:c.x-12,y:c.y-12,w:24,h:24})))return false;
+    if(rects(clearance,{x:level.goal-72,y:314,w:144,h:156}))return false;
+    if(level.kind==='room'&&levelIndex===0&&rects(clearance,{x:36,y:326,w:216,h:144}))return false;
+    if(rects(clearance,{x:48,y:350,w:72,h:120}))return false;
+    occupied.push(r);return true;
+  }
+  function placeHazardsSafely(layout,kind,platforms,goal,settings){
+    const floors=platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
+    const raised=platforms.filter(p=>p.y!==FLOOR),placed=[];
+    for(const raw of layout){
+      const width=Math.max(24,snapGridSize(raw.w*settings.hazardScale)),height=snapGridSize(raw.h);
+      const y=snapGridY(raw.y),target=snapGridX(raw.x+(raw.w-width)/2);
+      const home=floors.find(p=>target+width/2>=p.x&&target+width/2<=p.x+p.w);
+      const ordered=home?[home,...floors.filter(p=>p!==home)]:floors,candidates=[];
+      for(const f of ordered)for(let x=ceilGridX(f.x+24);x<=floorGridX(f.x+f.w-width-24);x+=WORLD_GRID)candidates.push({x,f});
+      candidates.sort((a,b)=>Math.abs(a.x-target)-Math.abs(b.x-target));
+      let chosen=null;
+      for(const c of candidates){
+        if(c.x<180||(kind==='room'&&levelIndex===0&&c.x<300))continue;
+        const h={...raw,x:c.x,y,w:width,h:height},v=hazardVisualBounds(h,kind);
+        if(raised.some(p=>rects(v,p)))continue;
+        if(placed.some(p=>rects(expandRect(v,12),hazardVisualBounds(p,kind))))continue;
+        if(goal&&rects(expandRect(v,12),{x:goal-72,y:314,w:144,h:156}))continue;
+        chosen=h;break;
       }
-      candidates.sort((a,b)=>Math.abs(a.x-targetX)-Math.abs(b.x-targetX));
-      let chosen = null;
-      for (const candidate of candidates) {
-        // Оставляем место для кровати и пробуждения в начале первой главы.
-        if(kind==='room'&&levelIndex===0&&candidate.x<292)continue;
-        const h = {...raw,x:candidate.x,w:width};
-        const visual = hazardVisualBounds(h,kind);
-        if (raisedPlatforms.some(platform=>rects(visual,platform))) continue;
-        if (placed.some(other=>rects(expandRect(visual,18),hazardVisualBounds(other,kind)))) continue;
-        if (enemies.some(enemy=>rects(expandRect(visual,4),enemyVisualBounds(enemy)))) continue;
-        if (goal && rects(expandRect(visual,10),{x:goal-46,y:335,w:92,h:135})) continue;
-        chosen=h;
-        break;
-      }
-      if (chosen) placed.push(chosen);
+      if(chosen)placed.push(chosen);
     }
     return placed;
   }
-
-  function placeCoinsSafely(sourceCoins, platforms, hazards, enemies, kind, goal) {
-    const placed = [];
-    const obstacleBounds = hazards.map(h=>hazardVisualBounds(h,kind));
-    for (let i=0;i<sourceCoins.length;i++) {
-      const [originalX,y] = sourceCoins[i];
-      const r=10;
-      const coinBoxAt=x=>({x:x-r-3,y:y-r-3,w:(r+3)*2,h:(r+3)*2});
-      const supportPlatforms=platforms.filter(p=>p.y>=y+r && p.y-(y+r)<=82);
-      const candidateXs=[];
-      for(const platform of supportPlatforms){
-        const minX=Math.ceil(platform.x+r+4);
-        const maxX=Math.floor(platform.x+platform.w-r-4);
-        for(let x=minX;x<=maxX;x+=8)candidateXs.push(x);
+  function placeCoinsSafely(source,platforms,hazards,enemies,kind,goal){
+    const placed=[],obstacles=hazards.map(h=>hazardVisualBounds(h,kind));
+    for(let i=0;i<source.length;i++){
+      const [originalX,rawY]=source[i],y=snapGridY(rawY),r=12;
+      const boxAt=x=>({x:x-r,y:y-r,w:r*2,h:r*2}),xs=[];
+      for(const p of platforms.filter(p=>p.y>=y+r&&p.y-(y+r)<=84)){
+        for(let x=ceilGridX(p.x+12);x<=floorGridX(p.x+p.w-12);x+=WORLD_GRID)xs.push(x);
       }
-      const unique=[...new Set(candidateXs)];
-      unique.sort((a,b)=>Math.abs(a-originalX)-Math.abs(b-originalX));
+      const candidates=[...new Set(xs)].sort((a,b)=>Math.abs(a-snapGridX(originalX))-Math.abs(b-snapGridX(originalX)));
       let chosen=null;
-      for(const x of unique){
-        const box=coinBoxAt(x);
-        if(platforms.some(platform=>rects(box,platform)))continue;
-        if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
-        if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
-        if(enemies.some(enemy=>rects(box,enemyVisualBounds(enemy))))continue;
-        if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
-        chosen=x;
-        break;
+      for(const x of candidates){
+        const b=boxAt(x);
+        if(platforms.some(p=>rects(b,p))||obstacles.some(o=>rects(b,o)))continue;
+        if(placed.some(c=>rects(b,boxAt(c.x)))||enemies.some(e=>rects(b,enemyPlacementBounds(e))))continue;
+        if(goal&&rects(b,{x:goal-72,y:314,w:144,h:156}))continue;
+        chosen=x;break;
       }
       if(chosen===null){
-        for(let x=r+8;x<Math.max(r+8,Math.max(...platforms.map(p=>p.x+p.w))-r);x+=8){
-          const box=coinBoxAt(x);
-          if(platforms.some(platform=>rects(box,platform)))continue;
-          if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
-          if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
-          if(enemies.some(enemy=>rects(box,enemyVisualBounds(enemy))))continue;
-          if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
+        const max=Math.max(...platforms.map(p=>p.x+p.w))-r;
+        for(let x=12;x<=max;x+=WORLD_GRID){
+          const b=boxAt(x);
+          if(platforms.some(p=>rects(b,p))||obstacles.some(o=>rects(b,o)))continue;
+          if(placed.some(c=>rects(b,boxAt(c.x)))||enemies.some(e=>rects(b,enemyPlacementBounds(e))))continue;
+          if(goal&&rects(b,{x:goal-72,y:314,w:144,h:156}))continue;
           chosen=x;break;
         }
       }
@@ -429,67 +423,52 @@
     return placed;
   }
 
-  function makeLevel(index) {
-    const src = LEVELS[index];
-    const settings = DIFFICULTIES[difficultyId] || DIFFICULTIES.medium;
-    const platforms = src.platforms.map(p => ({...p}));
-    const floorPlatforms = platforms.filter(p => p.y === FLOOR).sort((a,b) => a.x-b.x);
-    for (let i=0; i<floorPlatforms.length-1; i++) {
-      const left = floorPlatforms[i], right = floorPlatforms[i+1];
-      const adjustment = settings.gapDelta / 2;
-      left.w = Math.max(80,left.w-adjustment);
-      right.x += adjustment;
+    function makeLevel(index){
+    const src=LEVELS[index],settings=DIFFICULTIES[difficultyId]||DIFFICULTIES.medium;
+    const platforms=src.platforms.map(gridRect),floors=src.platforms.filter(p=>p.y===FLOOR).map(p=>platforms[src.platforms.indexOf(p)]).sort((a,b)=>a.x-b.x);
+    for(let i=0;i<floors.length-1;i++){
+      const left=floors[i],right=floors[i+1],adjust=settings.gapDelta/2;
+      left.w=Math.max(96,snapGridSize(left.w-adjust));right.x=snapGridX(right.x+adjust);
     }
-
-    const enemyCount = src.kind==='city' ? Math.min(src.enemies.length,Math.max(2,Math.round(src.enemies.length*Math.min(settings.enemyMultiplier,1)))) : Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
+    const layout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards,goal=snapGridX(src.goal);
+    // Reserve obstacle lanes first. Enemy patrol corridors are routed around them below.
+    const hazards=placeHazardsSafely(layout,src.kind,platforms,goal,settings);
+    const count=src.kind==='city'
+      ?Math.min(src.enemies.length,Math.max(2,Math.round(src.enemies.length*Math.min(settings.enemyMultiplier,1))))
+      :Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
     const enemies=[];
-    for(let i=0;i<enemyCount;i++){
-      const base=src.enemies[i%src.enemies.length];
-      const layer=Math.floor(i/src.enemies.length);
-      const type=base.type;
-      const dimensions={
-        dust:{w:58,h:44},mouse:{w:40,h:24},spider:{w:32,h:30},
-        goose:{w:39,h:34},bee:{w:39,h:26},
-        crowd:{w:100,h:62},carriage:{w:132,h:66},clerk:{w:39,h:34},cab:{w:51,h:34}
-      }[type]||{w:39,h:34};
-      const w=base.w||dimensions.w,h=base.h||dimensions.h;
-      const y=type==='bee'?390:
-        type==='dust'?(base.y??252):
-        type==='spider'?(base.ceilingY??74)+36:FLOOR-h;
-      const targetX=layer===0?base.x:base.x+layer*138;
-      const candidates=[];
-      for(const floor of floorPlatforms){
-        const minX=Math.ceil(floor.x+22),maxX=Math.floor(floor.x+floor.w-w-22);
-        for(let x=minX;x<=maxX;x+=12){
-          if(x<180||Math.abs((x+w/2)-src.goal)<132)continue;
-          const horizontalConflict=enemies.some(other=>x<other.x+other.w+28&&x+w+28>other.x);
-          if(horizontalConflict)continue;
-          candidates.push({x,floor});
-        }
+    for(let i=0;i<count;i++){
+      const base=src.enemies[i%src.enemies.length],layer=Math.floor(i/src.enemies.length),type=base.type;
+      const dims={dust:[60,48],mouse:[36,24],spider:[36,36],goose:[36,36],bee:[36,24],crowd:[96,60],carriage:[132,72],clerk:[36,36],cab:[48,36]}[type]||[36,36];
+      const w=snapGridSize(base.w||dims[0]),h=snapGridSize(base.h||dims[1]);
+      const y=snapGridY(type==='bee'?386:type==='dust'?(base.y??252):type==='spider'?(base.ceilingY??74)+36:FLOOR-h);
+      const target=snapGridX(layer===0?base.x:base.x+layer*144);
+      const rawRadius=type==='spider'?0:Math.max(24,Math.min(48,(Number(base.max??base.min??base.x)-Number(base.min??base.x)-w)/2));
+      const radius=type==='spider'?0:snapGridSize(rawRadius),candidates=[];
+      for(const f of floors)for(let x=ceilGridX(f.x+24);x<=floorGridX(f.x+f.w-w-24);x+=WORLD_GRID){
+        if(x<180||Math.abs(x+w/2-goal)<144)continue;
+        const patrolMin=Math.max(f.x+24,snapGridX(x-radius));
+        const patrolMax=Math.min(f.x+f.w-w-24,snapGridX(x+radius));
+        const candidate={...base,x,y,w,h,type,patrolMin,patrolMax,baseY:y,ceilingY:snapGridY(base.ceilingY??74),hangLength:snapGridSize(base.hangLength??156),flyAmplitude:snapGridSize(base.flyAmplitude??36)};
+        const bounds=enemyPlacementBounds(candidate);
+        if(platforms.some(p=>p.y!==FLOOR&&rects(expandRect(enemyVisualBounds(candidate),12),p)))continue;
+        if(index===0&&rects(expandRect(bounds,12),{x:48,y:350,w:72,h:120}))continue;
+        if(src.kind==='room'&&index===0&&rects(expandRect(bounds,12),{x:36,y:326,w:216,h:144}))continue;
+        if(hazards.some(hz=>rects(expandRect(bounds,12),hazardVisualBounds(hz,src.kind))))continue;
+        if(enemies.some(e=>rects(expandRect(bounds,12),enemyPlacementBounds(e))))continue;
+        candidates.push({x,f,patrolMin,patrolMax});
       }
-      candidates.sort((a,b)=>Math.abs(a.x-targetX)-Math.abs(b.x-targetX));
-      let chosen=candidates[0];
-      if(!chosen)continue;
-      let x=chosen.x;
-      // Keep each enemy's patrol short enough that different groups never merge.
-      const radius=type==='spider'?0:Math.min(46,Math.max(20,(base.max-base.min-w)/2));
-      const patrolMin=Math.max(chosen.floor.x+22,x-radius);
-      const patrolMax=Math.min(chosen.floor.x+chosen.floor.w-w-22,x+radius);
-      const speedScale=src.kind==='city'?Math.max(.85,1+(settings.enemyMultiplier-.85)*.35):1;
-      enemies.push({...base,x,y,w,h,speed:(base.speed||0)*speedScale,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
-        homeX:x,patrolMin,patrolMax,baseY:y,ceilingY:base.ceilingY??72,
-        hangLength:base.hangLength??160,flyAmplitude:base.flyAmplitude??34});
+      candidates.sort((a,b)=>Math.abs(a.x-target)-Math.abs(b.x-target));
+      const c=candidates[0];if(!c)continue;
+      const scale=src.kind==='city'?Math.max(.85,1+(settings.enemyMultiplier-.85)*.35):1;
+      enemies.push({...base,x:c.x,y,w,h,speed:(base.speed||0)*scale,dir:i%2?-1:1,alive:true,phase:i*1.7,homeX:c.x,patrolMin:c.patrolMin,patrolMax:c.patrolMax,baseY:y,ceilingY:snapGridY(base.ceilingY??74),hangLength:snapGridSize(base.hangLength??156),flyAmplitude:snapGridSize(base.flyAmplitude??36)});
     }
-
-    const hazardLayout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards;
-    const hazards=placeHazardsSafely(hazardLayout,src.kind,platforms,enemies,src.goal,settings);
-    const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,src.goal);
-    const boss=index===LEVELS.length-1?createFinalBoss():null;
-    if(boss)boss.triggerX=src.goal;
-    return {...src,platforms,coins,enemies,hazards,boss};
+    const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,goal);
+    const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
+    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss};
   }
 
-  function resetPlayer() {
+    function resetPlayer() {
     player = {x:55,y:FLOOR-STAND_H,w:38,h:STAND_H,vx:0,vy:0,grounded:true,face:1,crouching:false,invuln:0,bossRecoilT:0,runDust:0,anim:0,collectAnim:0,hurtAnim:0,safeX:55,
       blanketActive:false,blanketHits:0,blanketCooldown:0,blanketMustRelease:false,blanketBreakAnim:0,blanketContacts:new Map(),blanketAnchorX:null};
   }
@@ -1355,7 +1334,7 @@
       wakeState.time+=dt;
       if(wakeState.time>=wakeState.duration){
         wakeState=null;
-        player.x=280;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
+        player.x=276;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
@@ -1554,7 +1533,7 @@
     if(k==='room'){
       // Обои и окна на дальней стене.
       ctx.save();ctx.translate(-camera*.32,0);
-      for(let x=-100;x<level.width+300;x+=290){
+      for(let x=-96;x<level.width+288;x+=288){
         ctx.strokeStyle='rgba(102,77,51,.13)';ctx.lineWidth=2;
         for(let xx=x;xx<x+240;xx+=24){ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,390);ctx.stroke();}
         for(let yy=38;yy<385;yy+=74){
@@ -1589,7 +1568,7 @@
         ctx.fillStyle='#c19b60';ctx.beginPath();ctx.arc(x+55,271,2,0,Math.PI*2);ctx.arc(x+196,271,2,0,Math.PI*2);ctx.fill();
       }
       // Картины и шкафы в дальнем плане.
-      for(let x=160;x<level.width;x+=640){
+      for(let x=168;x<level.width;x+=672){
         roundRect(ctx,x,300,92,115,4,'#74583c','#4f402e');
         ctx.fillStyle='#bba078';ctx.fillRect(x+9,310,74,4);ctx.fillRect(x+9,350,74,4);
         ctx.fillStyle='#e2d0aa';ctx.fillRect(x+18,319,11,26);ctx.fillRect(x+40,319,12,26);ctx.fillRect(x+62,319,11,26);
@@ -1614,17 +1593,17 @@
       // Петербургская перспектива: фасады и фонари.
       ctx.save();ctx.translate(-camera*.27,0);
       for(let i=0;i<12;i++){
-        const x=i*270-20, height=210+(i%4)*38;
+        const x=i*264-24, height=216+(i%4)*36;
         ctx.fillStyle=['#a77f68','#b99b78','#8d9a91','#b08e72'][i%4];ctx.fillRect(x,350-height,215,height);
         ctx.fillStyle='rgba(53,54,46,.2)';ctx.fillRect(x+8,350-height,10,height);
-        for(let wx=x+28;wx<x+195;wx+=43){
-          for(let wy=350-height+30;wy<335;wy+=54){
+        for(let wx=x+24;wx<x+192;wx+=48){
+          for(let wy=350-height+24;wy<326;wy+=48){
             ctx.fillStyle='#e8d5a5';ctx.fillRect(wx,wy,20,30);ctx.strokeStyle='rgba(68,62,47,.35)';ctx.strokeRect(wx,wy,20,30);
           }
         }
         ctx.fillStyle='#655446';ctx.fillRect(x-5,350-height,225,8);
       }
-      for(let x=150;x<level.width;x+=480){
+      for(let x=144;x<level.width;x+=480){
         ctx.strokeStyle='#46534d';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,470);ctx.lineTo(x,255);ctx.stroke();
         ctx.fillStyle='#d9b866';ctx.beginPath();ctx.arc(x,252,11,0,Math.PI*2);ctx.fill();
       }
@@ -1645,13 +1624,14 @@
     const offset=camera*parallax;
     const exitX=level.goal-camera;
     const clear=(sx,half=42)=>Math.abs(sx-exitX)>half+112;
+    const occupied=[];
     ctx.save();
 
     if(level.kind==='room'){
       // Картины — в простенках между окнами. Параллакс совпадает с окнами.
-      for(let wx=170;wx<level.width;wx+=290){
+      for(let wx=168;wx<level.width;wx+=288){
         const sx=wx-offset;
-        if(!clear(sx,48))continue;
+        if(!clear(sx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(40,28,21,.18)';ctx.beginPath();ctx.ellipse(0,254,45,7,0,0,Math.PI*2);ctx.fill();
         const frame=ctx.createLinearGradient(-38,120,38,250);
@@ -1669,8 +1649,8 @@
         ctx.restore();
       }
       // Бра с пламенем, отражением и фигурными кронштейнами.
-      for(let wx=105;wx<level.width;wx+=290){
-        const sx=wx-offset;if(!clear(sx,30))continue;
+      for(let wx=108;wx<level.width;wx+=288){
+        const sx=wx-offset;if(!clear(sx,30)||!environmentSlotClear({x:wx-12,y:170,w:24,h:48},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.strokeStyle='#67472e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,173);ctx.lineTo(0,197);ctx.quadraticCurveTo(-8,202,-14,195);ctx.stroke();
         ctx.fillStyle='#ba9258';ctx.beginPath();ctx.moveTo(-17,199);ctx.quadraticCurveTo(0,186,17,199);ctx.lineTo(10,208);ctx.lineTo(-10,208);ctx.closePath();ctx.fill();
@@ -1679,8 +1659,8 @@
         ctx.restore();
       }
       // Книжные шкафы с разноцветными томами, позолоченными корешками и фарфором.
-      for(const wx of [475,1045,1615,2185]){
-        const sx=wx-offset;if(!clear(sx,88))continue;
+      for(const wx of [480,1032,1584,2160]){
+        const sx=wx-offset;if(!clear(sx,88)||!environmentSlotClear({x:wx-72,y:302,w:144,h:84},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(40,28,21,.22)';ctx.beginPath();ctx.ellipse(0,391,65,7,0,0,Math.PI*2);ctx.fill();
         const wood=ctx.createLinearGradient(0,306,0,389);
@@ -1702,8 +1682,8 @@
 
     }else if(level.kind==='garden'){
       // Кованая ограда с пиками, завитками, розетками и девятью цветочными стеблями.
-      for(const wx of [250,610,1010,1450,1900,2320,2740]){
-        const sx=wx-offset;if(!clear(sx,78))continue;
+      for(const wx of [252,612,1008,1452,1908,2328,2736]){
+        const sx=wx-offset;if(!clear(sx,78)||!environmentSlotClear({x:wx-84,y:386,w:168,h:60},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.strokeStyle='#3f5942';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-68,408);ctx.lineTo(68,408);ctx.moveTo(-68,433);ctx.lineTo(68,433);ctx.stroke();
         ctx.strokeStyle='#b89a67';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-68,405);ctx.lineTo(68,405);ctx.stroke();
@@ -1724,8 +1704,8 @@
         ctx.restore();
       }
       // Каменные чаши и садовые статуэтки.
-      for(const wx of [820,1740,2550]){
-        const sx=wx-offset;if(!clear(sx,48))continue;
+      for(const wx of [816,1740,2556]){
+        const sx=wx-offset;if(!clear(sx,48)||!environmentSlotClear({x:wx-48,y:350,w:96,h:96},occupied))continue;
         ctx.fillStyle='rgba(39,44,31,.18)';ctx.beginPath();ctx.ellipse(sx,438,37,6,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#65513b';ctx.fillRect(sx-4,350,8,86);
         ctx.fillStyle='#b89a68';ctx.beginPath();ctx.ellipse(sx,348,34,8,0,0,Math.PI*2);ctx.fill();
@@ -1734,8 +1714,8 @@
         for(let i=0;i<7;i++){const a=i*Math.PI*2/7;ctx.fillStyle='#d8c18a';ctx.beginPath();ctx.arc(sx+Math.cos(a)*25,348+Math.sin(a)*5,1.7,0,Math.PI*2);ctx.fill();}
       }
       // Кусты с ягодами и бабочки на ветру.
-      for(const wx of [430,1240,2100,2600]){
-        const sx=wx-offset;if(!clear(sx,54))continue;
+      for(const wx of [432,1248,2100,2592]){
+        const sx=wx-offset;if(!clear(sx,54)||!environmentSlotClear({x:wx-48,y:386,w:96,h:60},occupied))continue;
         ctx.fillStyle='#526e4a';
         for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(sx-26+i*13,397-(i%2)*8,15,11,.2*i,0,Math.PI*2);ctx.fill();}
         ctx.fillStyle='#9f5947';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(sx-20+i*10,393-(i%2)*7,2.2,0,Math.PI*2);ctx.fill();}
@@ -1749,8 +1729,8 @@
 
     }else{
       // Чугунные фонари со стеклянными плафонами и орнаментом.
-      for(const wx of [340,880,1420,1980,2520,2960]){
-        const sx=wx-offset;if(!clear(sx,64))continue;
+      for(const wx of [336,888,1416,1980,2520,2952]){
+        const sx=wx-offset;if(!clear(sx,64)||!environmentSlotClear({x:wx-24,y:254,w:72,h:204},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(34,31,26,.17)';ctx.beginPath();ctx.ellipse(0,448,22,5,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#4a4b41';ctx.fillRect(-4,266,8,183);
@@ -1763,8 +1743,8 @@
         ctx.restore();
       }
       // Маркизы, вывески и остеклённые витрины торговых домов.
-      for(const wx of [530,1080,1640,2180,2760]){
-        const sx=wx-offset;if(!clear(sx,82))continue;
+      for(const wx of [528,1080,1632,2184,2760]){
+        const sx=wx-offset;if(!clear(sx,82)||!environmentSlotClear({x:wx-84,y:242,w:168,h:132},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='#74533b';roundRect(ctx,-70,283,140,12,2,ctx.fillStyle,'#cfb37a');
         const awning=['#8c4f43','#64745c','#8a684a'][Math.floor(wx/530)%3];
@@ -1782,8 +1762,8 @@
         ctx.restore();
       }
       // Каменные балконы с ажурными решётками и розетками.
-      for(const wx of [710,1540,2380]){
-        const sx=wx-offset;if(!clear(sx,56))continue;
+      for(const wx of [720,1536,2376]){
+        const sx=wx-offset;if(!clear(sx,56)||!environmentSlotClear({x:wx-60,y:194,w:120,h:48},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='#51483b';ctx.fillRect(-48,203,96,7);ctx.fillStyle='#72604c';ctx.fillRect(-53,194,106,7);
         ctx.strokeStyle='#66503b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-38,203);ctx.lineTo(-38,235);ctx.moveTo(38,203);ctx.lineTo(38,235);ctx.stroke();
@@ -1795,7 +1775,7 @@
     }
 
     // Передняя полоса: половицы, садовая дорожка или гранитная мостовая.
-    for(let wx=Math.floor(camera/105)*105;wx<camera+W+120;wx+=105){
+    for(let wx=Math.floor(camera/96)*96;wx<camera+W+120;wx+=96){
       const sx=wx-camera;if(!clear(sx,48))continue;
       if(level.kind==='room'){
         ctx.strokeStyle='rgba(39,27,19,.25)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(sx,477);ctx.lineTo(sx-12,539);ctx.stroke();
@@ -1904,18 +1884,18 @@
       if(p.y===FLOOR){
         let fill=level.kind==='room'?'#6d5038':level.kind==='garden'?'#725d3d':'#66615a';
         ctx.fillStyle=fill;ctx.fillRect(x,p.y,p.w,p.h);
-        ctx.fillStyle=level.kind==='room'?'#9a7951':level.kind==='garden'?'#77965d':'#8e8879';ctx.fillRect(x,p.y,p.w,9);
+        ctx.fillStyle=level.kind==='room'?'#9a7951':level.kind==='garden'?'#77965d':'#8e8879';ctx.fillRect(x,p.y,p.w,12);
         if(level.kind==='room'){
           ctx.strokeStyle='rgba(42,29,20,.42)';ctx.lineWidth=2;
-          for(let xx=x+20;xx<x+p.w;xx+=62){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx,p.y+p.h);ctx.stroke();}
+          for(let xx=x+24;xx<x+p.w;xx+=60){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx,p.y+p.h);ctx.stroke();}
           ctx.strokeStyle='rgba(225,186,126,.25)';ctx.lineWidth=1;
           for(let yy=p.y+24;yy<p.y+p.h;yy+=24){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+p.w,yy);ctx.stroke();}
         } else if(level.kind==='garden'){
-          ctx.fillStyle='#9eaa67';for(let xx=x+8;xx<x+p.w;xx+=26){ctx.beginPath();ctx.moveTo(xx,p.y+4);ctx.lineTo(xx+5,p.y-4);ctx.lineTo(xx+8,p.y+5);ctx.fill();}
+          ctx.fillStyle='#9eaa67';for(let xx=x+12;xx<x+p.w;xx+=24){ctx.beginPath();ctx.moveTo(xx,p.y+4);ctx.lineTo(xx+5,p.y-4);ctx.lineTo(xx+8,p.y+5);ctx.fill();}
           ctx.fillStyle='#594d36';ctx.fillRect(x,p.y+13,p.w,p.h-13);
         } else {
           ctx.strokeStyle='rgba(36,38,35,.38)';ctx.lineWidth=2;
-          for(let xx=x+5;xx<x+p.w;xx+=34){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx+12,p.y+70);ctx.stroke();}
+          for(let xx=x+12;xx<x+p.w;xx+=36){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx+12,p.y+70);ctx.stroke();}
           ctx.fillStyle='#514e49';ctx.fillRect(x,p.y+11,p.w,p.h-11);
         }
       } else if(level.kind==='room'){
@@ -1938,7 +1918,7 @@
         ctx.quadraticCurveTo(x+p.w*.72,p.y-2,x+p.w-2,p.y+6);ctx.lineTo(x+p.w-5,p.y+p.h-3);
         ctx.quadraticCurveTo(x+p.w*.55,p.y+p.h+2,x+4,p.y+p.h-2);ctx.closePath();ctx.fill();ctx.stroke();
         ctx.strokeStyle='#b1b16e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8,p.y+6);ctx.quadraticCurveTo(x+p.w*.5,p.y,x+p.w-8,p.y+6);ctx.stroke();
-        for(let leafX=x+18;leafX<x+p.w-10;leafX+=42){
+        for(let leafX=x+24;leafX<x+p.w-12;leafX+=48){
           ctx.fillStyle='#82975c';ctx.beginPath();ctx.ellipse(leafX,p.y+3,7,3,-.25,0,Math.PI*2);ctx.fill();
         }
       } else {
@@ -1948,7 +1928,7 @@
         roundRect(ctx,x,p.y,p.w,p.h,2,plank,'#3c3025');
         ctx.fillStyle='#d2ad78';ctx.fillRect(x+2,p.y+2,p.w-4,3);
         ctx.strokeStyle='rgba(40,29,21,.55)';ctx.lineWidth=1;
-        for(let seam=x+28;seam<x+p.w;seam+=46){ctx.beginPath();ctx.moveTo(seam,p.y+6);ctx.lineTo(seam,p.y+p.h-2);ctx.stroke();}
+        for(let seam=x+24;seam<x+p.w;seam+=48){ctx.beginPath();ctx.moveTo(seam,p.y+6);ctx.lineTo(seam,p.y+p.h-2);ctx.stroke();}
         ctx.fillStyle='#d0ae7c';
         for(const studX of [x+9,x+p.w-9]){ctx.beginPath();ctx.arc(studX,p.y+11,1.8,0,Math.PI*2);ctx.fill();}
       }
@@ -1957,7 +1937,7 @@
 
   function drawCoin(coin){
     if(coin.collected)return;
-    const y=coin.y+Math.sin(elapsed*3+coin.phase)*4;
+    const y=coin.y+Math.sin(elapsed*3+coin.phase)*3;
     const x=coin.x-camera;
     ctx.save();ctx.translate(x,y);ctx.scale(.78+Math.abs(Math.sin(elapsed*4+coin.phase))*.22,1);
     ctx.fillStyle='rgba(65,49,24,.25)';ctx.beginPath();ctx.ellipse(2,13,9,3,0,0,Math.PI*2);ctx.fill();
@@ -1989,11 +1969,11 @@
       ctx.save();
       ctx.globalAlpha=.5+.3*pulse;
       ctx.fillStyle='rgba(111,157,103,.20)';
-      roundRect(ctx,x+5,routeY-5,h.w-10,10,5,ctx.fillStyle,null);
+      roundRect(ctx,x+12,routeY-6,h.w-24,12,6,ctx.fillStyle,null);
       ctx.strokeStyle='rgba(180,211,143,.86)';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.lineJoin='round';
       ctx.beginPath();ctx.moveTo(x+12,routeY);ctx.lineTo(x+h.w-12,routeY);ctx.stroke();
-      const arrowOffset=(elapsed*25+h.x*.07)%17;
-      for(let ax=x+18+arrowOffset;ax<x+h.w-8;ax+=23){
+      const arrowOffset=(elapsed*24+h.x*.07)%24;
+      for(let ax=x+24+arrowOffset;ax<x+h.w-12;ax+=24){
         ctx.beginPath();ctx.moveTo(ax-4,routeY-3);ctx.lineTo(ax,routeY);ctx.lineTo(ax-4,routeY+3);ctx.stroke();
       }
       ctx.restore();
@@ -3151,21 +3131,21 @@
   function drawGoal(){
     const x=level.goal-camera;if(x<-100||x>W+120)return;
     if(level.kind==='room'){
-      ctx.fillStyle='#4b392a';roundRect(ctx,x-31,365,62,105,4,ctx.fillStyle,'#d5b77b');
-      ctx.fillStyle='#b08b58';ctx.fillRect(x-24,372,48,91);ctx.fillStyle='#5a4430';ctx.fillRect(x-18,380,36,82);
-      ctx.fillStyle='#edc56b';ctx.beginPath();ctx.arc(x+10,420,3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#4b392a';roundRect(ctx,x-36,362,72,108,4,ctx.fillStyle,'#d5b77b');
+      ctx.fillStyle='#b08b58';ctx.fillRect(x-24,374,48,96);ctx.fillStyle='#5a4430';ctx.fillRect(x-12,386,24,84);
+      ctx.fillStyle='#edc56b';ctx.beginPath();ctx.arc(x+12,422,3,0,Math.PI*2);ctx.fill();
     } else if(level.kind==='garden'){
-      ctx.fillStyle='#70543a';roundRect(ctx,x-30,390,60,80,5,ctx.fillStyle,'#e1d09e');
-      ctx.fillStyle='#c1a56f';ctx.fillRect(x-22,398,44,72);ctx.fillStyle='#55674d';ctx.fillRect(x-16,405,32,65);
-      ctx.fillStyle='#e7d89f';ctx.beginPath();ctx.arc(x+10,438,3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#70543a';roundRect(ctx,x-36,386,72,84,5,ctx.fillStyle,'#e1d09e');
+      ctx.fillStyle='#c1a56f';ctx.fillRect(x-24,398,48,72);ctx.fillStyle='#55674d';ctx.fillRect(x-12,410,24,60);
+      ctx.fillStyle='#e7d89f';ctx.beginPath();ctx.arc(x+12,434,3,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#e5d7a6';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.fillText('УСАДЬБА',x,374);
     } else {
       const boss=level.boss;
       const open = !boss || !boss.active || boss.defeated;
       const label = boss && boss.defeated ? 'ВЫХОД' : boss && boss.active ? 'ЗАПЕРТО' : 'БОСС-АРЕНА';
-      ctx.fillStyle=open?'#526e58':'#455a50';roundRect(ctx,x-36,335,72,135,4,ctx.fillStyle,'#e1c68c');
-      ctx.fillStyle='#c1a678';ctx.fillRect(x-27,345,54,125);
-      ctx.fillStyle=open?'#789b76':'#344b43';ctx.fillRect(x-20,355,40,115);
+      ctx.fillStyle=open?'#526e58':'#455a50';roundRect(ctx,x-36,326,72,144,4,ctx.fillStyle,'#e1c68c');
+      ctx.fillStyle='#c1a678';ctx.fillRect(x-24,338,48,132);
+      ctx.fillStyle=open?'#789b76':'#344b43';ctx.fillRect(x-12,350,24,120);
       if(open){
         const glow=ctx.createRadialGradient(x,405,3,x,405,42);
         glow.addColorStop(0,'rgba(239,205,121,.34)');glow.addColorStop(1,'rgba(239,205,121,0)');
@@ -3175,7 +3155,7 @@
       ctx.fillStyle='#f0e3c2';ctx.font='bold 10px Georgia';ctx.textAlign='center';ctx.fillText(label,x,320);
       if(!open){ctx.strokeStyle='#e6c46f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,389,8,Math.PI,0);ctx.lineTo(x+8,403);ctx.lineTo(x-8,403);ctx.closePath();ctx.stroke();}
     }
-    ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+7,49,9,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+12,48,12,0,0,Math.PI*2);ctx.fill();
   }
 
   function drawHud(){
@@ -3307,9 +3287,9 @@
 
   function drawBedroomBed(){
     if(level.kind!=='room'||levelIndex!==0)return;
-    const x=34-camera;
-    if(x>W+240||x+250<-40)return;
-    ctx.save();ctx.translate(x,0);
+    const x=36-camera;
+    if(x>W+240||x+216<-40)return;
+    ctx.save();ctx.translate(x,FLOOR);ctx.scale(216/207,144/141);ctx.translate(0,-FLOOR);
     ctx.fillStyle='rgba(34,25,18,.30)';ctx.beginPath();ctx.ellipse(111,461,112,11,0,0,Math.PI*2);ctx.fill();
     const wood=ctx.createLinearGradient(0,332,0,470);
     wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');
@@ -3368,8 +3348,8 @@
     const sit=easeWake((t-2.05)/1.15);
     const stand=easeWake((t-3.12)/1.48);
     const blanket=easeWake((t-2.35)/.85);
-    const cx=126+stand*173;
-    const cy=388+stand*53+breathe*(1-wake);
+    const cx=127+stand*168;
+    const cy=386+stand*55+breathe*(1-wake);
     const angle=Math.min(Math.PI/2,sit*.66+stand*.91);
     ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
     // Subtle shadow on the mattress.

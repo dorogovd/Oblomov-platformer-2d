@@ -286,7 +286,7 @@
   function hazardVisualBounds(h, kind) {
     if (kind === 'room') return {x:h.x-5,y:h.y-32,w:h.w+10,h:h.h+49};
     if (kind === 'garden') return {x:h.x-11,y:h.y-38,w:h.w+22,h:h.h+46};
-    return {x:h.x-7,y:h.y-28,w:h.w+14,h:h.h+39};
+    return {x:h.x-7,y:h.y-28,w:h.w+14,h:h.h+42};
   }
 
   function expandRect(rect, padding=0) {
@@ -1439,7 +1439,7 @@
           ctx.strokeStyle='#d5b675';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tasselX,h.y-7);ctx.lineTo(tasselX,h.y+7);ctx.stroke();
           ctx.fillStyle='#d5b675';ctx.beginPath();ctx.arc(tasselX,h.y+9,3,0,Math.PI*2);ctx.fill();
         }
-        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-36);
+        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-15);
       }else if(level.kind==='garden'){
         // В Обломовке низко нависает старая тяжёлая ветвь.
         ctx.fillStyle='rgba(24,38,23,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.54,5,0,0,Math.PI*2);ctx.fill();
@@ -1475,7 +1475,7 @@
         }
         ctx.strokeStyle='#6b482d';ctx.lineWidth=4;
         ctx.beginPath();ctx.moveTo(x+15,h.y-4);ctx.lineTo(x+h.w-15,h.y+h.h+9);ctx.stroke();
-        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ДЕРЕВЯННЫЕ ЛЕСА',x+h.w/2,h.y-29);
+        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-11);
       }
       ctx.restore();
     }

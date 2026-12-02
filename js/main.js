@@ -430,29 +430,43 @@
     }
 
     const enemyCount = Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
-    const enemies = Array.from({length:enemyCount},(_,i)=>{
+    const enemies=[];
+    for(let i=0;i<enemyCount;i++){
       const base=src.enemies[i%src.enemies.length];
       const layer=Math.floor(i/src.enemies.length);
       const type=base.type;
       const dimensions={
-        dust:{w:48,h:38},mouse:{w:40,h:24},spider:{w:32,h:30},
+        dust:{w:58,h:44},mouse:{w:40,h:24},spider:{w:32,h:30},
         goose:{w:39,h:34},bee:{w:39,h:26},
-        crowd:{w:92,h:62},carriage:{w:132,h:66},clerk:{w:39,h:34},cab:{w:51,h:34}
+        crowd:{w:100,h:62},carriage:{w:132,h:66},clerk:{w:39,h:34},cab:{w:51,h:34}
       }[type]||{w:39,h:34};
       const w=base.w||dimensions.w,h=base.h||dimensions.h;
-      const range=Math.max(1,base.max-base.min-w-8);
-      let x=layer===0?base.x:base.min+8+((layer%2===1)?range*.68:range*.34);
-      if(type==='spider'&&layer>0)x=base.min+Math.min(range,layer*48);
-      x=Math.max(base.min,Math.min(base.max-w,x));
       const y=type==='bee'?390:
         type==='dust'?(base.y??252):
-        type==='spider'?(base.ceilingY??74)+36:
-        type==='mouse'?FLOOR-h:FLOOR-h;
-      return {...base,x,y,w,h,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
-        homeX:x,patrolMin:base.min,patrolMax:Math.max(base.min,base.max-w),
-        baseY:y,ceilingY:base.ceilingY??72,hangLength:base.hangLength??160,
-        flyAmplitude:base.flyAmplitude??34};
-    });
+        type==='spider'?(base.ceilingY??74)+36:FLOOR-h;
+      const targetX=layer===0?base.x:base.x+layer*138;
+      const candidates=[];
+      for(const floor of floorPlatforms){
+        const minX=Math.ceil(floor.x+22),maxX=Math.floor(floor.x+floor.w-w-22);
+        for(let x=minX;x<=maxX;x+=12){
+          if(x<180||Math.abs((x+w/2)-src.goal)<132)continue;
+          const horizontalConflict=enemies.some(other=>x<other.x+other.w+28&&x+w+28>other.x);
+          if(horizontalConflict)continue;
+          candidates.push({x,floor});
+        }
+      }
+      candidates.sort((a,b)=>Math.abs(a.x-targetX)-Math.abs(b.x-targetX));
+      let chosen=candidates[0];
+      if(!chosen)continue;
+      let x=chosen.x;
+      // Keep each enemy's patrol short enough that different groups never merge.
+      const radius=type==='spider'?0:Math.min(46,Math.max(20,(base.max-base.min-w)/2));
+      const patrolMin=Math.max(chosen.floor.x+22,x-radius);
+      const patrolMax=Math.min(chosen.floor.x+chosen.floor.w-w-22,x+radius);
+      enemies.push({...base,x,y,w,h,dir:(i%2)?-1:1,alive:true,phase:i*1.7,
+        homeX:x,patrolMin,patrolMax,baseY:y,ceilingY:base.ceilingY??72,
+        hangLength:base.hangLength??160,flyAmplitude:base.flyAmplitude??34});
+    }
 
     const hazardLayout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards;
     const hazards=placeHazardsSafely(hazardLayout,src.kind,platforms,enemies,src.kind==='city'?src.goal:null,settings);

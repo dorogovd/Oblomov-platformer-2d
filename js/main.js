@@ -65,6 +65,9 @@
   let particles = [];
   let toast = '';
   let toastTimer = 0;
+  let storyDialogue = '';
+  let storyDialogueTimer = 0;
+  let storyDialogueDuration = 0;
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
   const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
@@ -385,21 +388,37 @@
   function placeHazardsSafely(layout,kind,platforms,goal,settings){
     const floors=platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
     const raised=platforms.filter(p=>p.y!==FLOOR),placed=[];
+    const edgeRunway=Math.max(72,WORLD_GRID*6);
     for(const raw of layout){
       const width=Math.max(24,snapGridSize(raw.w*settings.hazardScale)),height=snapGridSize(raw.h);
-      const y=snapGridY(raw.y),target=snapGridX(raw.x+(raw.w-width)/2);
+      // A low beam must physically clear the top of the crouching player.
+      const maxSafeY=FLOOR-CROUCH_H-height-6;
+      const y=Math.min(snapGridY(raw.y),snapGridY(maxSafeY));
+      const target=snapGridX(raw.x+(raw.w-width)/2);
       const home=floors.find(p=>target+width/2>=p.x&&target+width/2<=p.x+p.w);
       const ordered=home?[home,...floors.filter(p=>p!==home)]:floors,candidates=[];
-      for(const f of ordered)for(let x=ceilGridX(f.x+24);x<=floorGridX(f.x+f.w-width-24);x+=WORLD_GRID)candidates.push({x,f});
+      // Keep at least 72 px of runway from both pit edges so the player can land,
+      // approach the obstacle, crouch under it, and move clear before the next gap.
+      for(const f of ordered){
+        const first=ceilGridX(f.x+edgeRunway);
+        const last=floorGridX(f.x+f.w-width-edgeRunway);
+        for(let x=first;x<=last;x+=WORLD_GRID)candidates.push({x,f});
+      }
       candidates.sort((a,b)=>Math.abs(a.x-target)-Math.abs(b.x-target));
       let chosen=null;
-      for(const c of candidates){
-        if(c.x<180||(kind==='room'&&levelIndex===0&&c.x<300))continue;
-        const h={...raw,x:c.x,y,w:width,h:height},v=hazardVisualBounds(h,kind);
-        if(raised.some(p=>rects(v,p)))continue;
-        if(placed.some(p=>rects(expandRect(v,12),hazardVisualBounds(p,kind))))continue;
-        if(goal&&rects(expandRect(v,12),{x:goal-72,y:314,w:144,h:156}))continue;
-        chosen=h;break;
+      // Prefer a visually clear position. If the scene is too crowded, a small
+      // overlap with the decorative envelope of a raised platform is allowed,
+      // but never an overlap of the actual collision rectangles.
+      for(let visualPass=0;visualPass<2&&!chosen;visualPass++){
+        for(const c of candidates){
+          if(c.x<180||(kind==='room'&&levelIndex===0&&c.x<300))continue;
+          const h={...raw,x:c.x,y,w:width,h:height},v=hazardVisualBounds(h,kind);
+          if(raised.some(p=>rects(h,p)))continue;
+          if(visualPass===0&&raised.some(p=>rects(v,p)))continue;
+          if(placed.some(p=>rects(expandRect(v,12),hazardVisualBounds(p,kind))))continue;
+          if(goal&&rects(expandRect(v,12),{x:goal-72,y:314,w:144,h:156}))continue;
+          chosen=h;break;
+        }
       }
       if(chosen)placed.push(chosen);
     }
@@ -492,7 +511,7 @@
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic();
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[];
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
@@ -506,7 +525,9 @@
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
     level=makeLevel(levelIndex); levelCoins=0; camera=0; resetPlayer(); mode='playing'; hideOverlay();
     saveProgress(); playSound('level'); startMusic(true);
-    showToast('Новая глава: '+level.name,2.1);
+    showStoryDialogue(levelIndex===1
+      ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
+      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?');
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {
@@ -847,6 +868,11 @@
     }
   }
 
+  function showStoryDialogue(message,duration=5.8){
+    storyDialogue=message;
+    storyDialogueTimer=duration;
+    storyDialogueDuration=duration;
+  }
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
   function wrapCanvasText(context,text,maxWidth){
     const words=String(text??'').trim().split(/\s+/).filter(Boolean);
@@ -1136,7 +1162,7 @@
     // не терял жизнь от объекта, прилетевшего одновременно со сменой сцены.
     p.invuln = Math.max(p.invuln || 0, 4.6);
     camera = boss.arenaCameraX;
-    showToast('Городская суета стихает… открывается театральная арена', 2.4);
+    showStoryDialogue('Великая Обломовщина… Так вот во что превратилась моя лень. Пора положить ей конец!',6.8);
     saveProgress();
   }
 
@@ -1349,6 +1375,7 @@
 
   function update(dt) {
     if(mode!=='playing') return;
+    if(storyDialogueTimer>0)storyDialogueTimer=Math.max(0,storyDialogueTimer-dt);
     if(wakeState){
       wakeState.time+=dt;
       if(wakeState.time>=wakeState.duration){
@@ -1357,7 +1384,7 @@
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
-        showToast('Илья Ильич проснулся. Путешествие начинается!',1.8);
+        showStoryDialogue('Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.');
       }
       return;
     }
@@ -2478,86 +2505,61 @@
   function drawSleepingOblomov(){
     if(!wakeState)return;
     const t=wakeState.time;
-    // После короткого храпа герой сразу оказывается стоящим справа от кровати.
-    // Для кадра вставания используется тот же самый классический рисунок, что и в игре.
+    const p=player;
+    const previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,
+      face:p.face,invuln:p.invuln,blanketActive:p.blanketActive,anim:p.anim,collectAnim:p.collectAnim,hurtAnim:p.hurtAnim};
+
+    // After the short snore, show the exact same standing game sprite.
     if(t >= (wakeState.sleepDuration || 1.55)){
-      const p=player,previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,face:p.face};
-      p.x=276;p.y=FLOOR-STAND_H;p.h=STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.face=1;
+      p.x=276;p.y=FLOOR-STAND_H;p.h=STAND_H;p.vx=0;p.vy=0;
+      p.grounded=true;p.crouching=false;p.face=1;p.invuln=0;p.blanketActive=false;
       drawPlayer(true);
       Object.assign(p,previous);
       return;
     }
-    const breathe=Math.sin(t*3.4)*.55;
-    const wake=0;
-    const sit=0;
-    const stand=0;
-    const blanket=0;
-    const cx=127;
-    const cy=433+breathe;
-    const angle=0;
-    ctx.save();ctx.translate(cx-camera,cy);ctx.rotate(angle);const poseScale=.68-stand*.30;ctx.scale(poseScale,poseScale);
-    // Subtle shadow on the mattress.
-    ctx.fillStyle='rgba(41,31,24,.20)';ctx.beginPath();ctx.ellipse(0,24,70,10,0,0,Math.PI*2);ctx.fill();
-    // Slippers and soft dressing-gown legs.
-    ctx.strokeStyle='#bda780';ctx.lineWidth=15;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(34,4);ctx.quadraticCurveTo(58,12,68,21+stand*15);ctx.moveTo(42,9);ctx.quadraticCurveTo(68,18,78,27+stand*12);ctx.stroke();
-    ctx.strokeStyle='#5b4030';ctx.lineWidth=8;
-    ctx.beginPath();ctx.moveTo(67,21+stand*15);ctx.lineTo(78,24+stand*15);ctx.moveTo(77,27+stand*12);ctx.lineTo(88,30+stand*12);ctx.stroke();
-    // Rich green dressing gown with folded lapels and hand embroidery.
-    const robe=ctx.createLinearGradient(-40,-20,45,28);
-    robe.addColorStop(0,'#748b70');robe.addColorStop(.35,'#48634e');robe.addColorStop(.72,'#354c3e');robe.addColorStop(1,'#26392f');
-    ctx.fillStyle=robe;ctx.strokeStyle='#c7a46a';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,0,54,20,-.04,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(230,206,153,.65)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(-38,-10);ctx.quadraticCurveTo(-8,5,35,13);ctx.moveTo(-31,12);ctx.quadraticCurveTo(0,-3,31,-13);ctx.stroke();
-    ctx.fillStyle='#e8d9bb';ctx.beginPath();ctx.moveTo(-27,-15);ctx.lineTo(-9,-7);ctx.lineTo(-20,8);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(-27,15);ctx.lineTo(-9,7);ctx.lineTo(-19,-8);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#d4b477';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-13,-7);ctx.lineTo(23,13);ctx.moveTo(-17,6);ctx.lineTo(18,-12);ctx.stroke();
-    for(let i=0;i<4;i++){ctx.fillStyle='#d6b878';ctx.beginPath();ctx.arc(8+i*7,-3+i*5,1.6,0,Math.PI*2);ctx.fill();}
-    // Arms move from the blanket to support the sitting motion.
-    ctx.strokeStyle='#314b3b';ctx.lineWidth=11;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(-34,-3);ctx.quadraticCurveTo(-47,-16-wake*7,-48+sit*10,-8-sit*17);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(28,1);ctx.quadraticCurveTo(43,7,48+sit*5,16-sit*10);ctx.stroke();
-    ctx.fillStyle='#d6b391';ctx.beginPath();ctx.arc(-48+sit*10,-8-sit*17,5.5,0,Math.PI*2);ctx.arc(48+sit*5,16-sit*10,5.5,0,Math.PI*2);ctx.fill();
-    // Quilted blanket slides down the bed as he sits up.
-    ctx.save();ctx.translate(37+blanket*38,4+blanket*11);ctx.rotate(blanket*.18);
-    const cover=ctx.createLinearGradient(-18,-18,68,25);
-    cover.addColorStop(0,'#9a5147');cover.addColorStop(.48,'#633139');cover.addColorStop(1,'#38262c');
-    ctx.fillStyle=cover;ctx.strokeStyle='#d2ae70';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(-27,-14);ctx.quadraticCurveTo(4,-27,34,-13);ctx.quadraticCurveTo(65,-5,75,17);ctx.quadraticCurveTo(35,31,-10,19);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.strokeStyle='rgba(233,194,130,.65)';ctx.lineWidth=1;
-    for(let i=0;i<4;i++){const q=-14+i*18;ctx.beginPath();ctx.moveTo(q,-13);ctx.quadraticCurveTo(q+12,2,q+6,18);ctx.stroke();}
-    for(let i=0;i<5;i++){const q=-8+i*16;ctx.fillStyle='#d7b578';ctx.beginPath();ctx.arc(q,4+Math.sin(t*3+i)*1.2,2,0,Math.PI*2);ctx.fill();}
+
+    // Lie down the real gameplay character: no second face, robe or hair design.
+    const cx=124,cy=440;
+    p.x=cx-p.w/2;p.y=cy-p.h/2;p.h=STAND_H;
+    p.vx=0;p.vy=0;p.grounded=false;p.crouching=false;p.face=1;
+    p.invuln=0;p.blanketActive=false;p.anim=0;p.collectAnim=0;p.hurtAnim=0;
+    const breathe=Math.sin(t*3.35)*.0055;
+    ctx.save();
+    ctx.translate(cx-camera,cy);
+    ctx.scale(1,1+breathe);
+    ctx.rotate(-Math.PI/2);
+    ctx.translate(-(cx-camera),-cy);
+    drawPlayer(true,true);
     ctx.restore();
-    // Face, tousled hair and a small moustache.
-    ctx.save();ctx.translate(-55,-3-sit*7);
-    ctx.fillStyle='#d8b391';ctx.beginPath();ctx.ellipse(0,0,17,19,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#bd8969';ctx.beginPath();ctx.ellipse(10,8,5,5,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#49372b';ctx.beginPath();ctx.arc(0,-6,18,Math.PI,Math.PI*2);ctx.lineTo(17,-1);ctx.quadraticCurveTo(8,-7,4,-1);ctx.quadraticCurveTo(-7,-8,-16,7);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#2e2924';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-13,-9);ctx.quadraticCurveTo(-7,-17,-1,-10);ctx.moveTo(-2,-10);ctx.quadraticCurveTo(7,-17,13,-8);ctx.stroke();
-    ctx.fillStyle='#52392d';ctx.beginPath();ctx.ellipse(-14,7,3.5,6,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#d0a17d';ctx.beginPath();ctx.moveTo(13,2);ctx.quadraticCurveTo(21,5,15,9);ctx.lineTo(10,7);ctx.fill();
-    if(wake>.58){
-      ctx.fillStyle='#f3e7d0';ctx.beginPath();ctx.ellipse(-4,2,3,3.7,0,0,Math.PI*2);ctx.ellipse(5,2,3,3.7,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#292720';ctx.beginPath();ctx.arc(-3,2,1.5,0,Math.PI*2);ctx.arc(6,2,1.5,0,Math.PI*2);ctx.fill();
-    }else{
-      ctx.strokeStyle='#74513f';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-7,2);ctx.quadraticCurveTo(-4,4,-1,2);ctx.moveTo(2,2);ctx.quadraticCurveTo(5,4,8,2);ctx.stroke();
-    }
-    ctx.fillStyle='#51352c';ctx.beginPath();ctx.moveTo(-6,11);ctx.quadraticCurveTo(0,6,7,11);ctx.quadraticCurveTo(2,19,-5,14);ctx.fill();
+
+    // A small part of the quilt covers the lower half, leaving the same robe,
+    // cheek, hair and silhouette readable as in the standing sprite.
+    ctx.save();
+    ctx.translate(cx+12-camera,442);
+    ctx.rotate(-.035);
+    const quilt=ctx.createLinearGradient(-8,-9,72,17);
+    quilt.addColorStop(0,'#975449');quilt.addColorStop(.5,'#61343a');quilt.addColorStop(1,'#38272d');
+    ctx.fillStyle=quilt;ctx.strokeStyle='#d2ae70';ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(-8,-8);ctx.quadraticCurveTo(22,-18,52,-7);
+    ctx.quadraticCurveTo(72,0,72,14);ctx.quadraticCurveTo(36,24,-6,14);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(233,194,130,.62)';ctx.lineWidth=1;
+    for(let i=0;i<4;i++){const q=i*17;ctx.beginPath();ctx.moveTo(q,-7);ctx.quadraticCurveTo(q+8,4,q+5,16);ctx.stroke();}
+    for(let i=0;i<4;i++){ctx.fillStyle='#d7b578';ctx.beginPath();ctx.arc(i*17,4+Math.sin(t*3+i)*1.1,1.8,0,Math.PI*2);ctx.fill();}
     ctx.restore();
-    // Soft snoring letters disappear as the eyes open.
-    if(t<1.8){
-      ctx.save();ctx.globalAlpha=(1-t/1.8)*.9;
-      ctx.fillStyle='#f2e4c6';ctx.font='italic 16px Georgia';ctx.textAlign='center';
-      ctx.fillText('хр-р…',-67,-31-Math.sin(t*4)*4);
-      ctx.strokeStyle='rgba(241,221,185,.7)';ctx.lineWidth=1.2;
-      ctx.beginPath();ctx.arc(-39,-42,3+Math.sin(t*3)*1,0,Math.PI*2);ctx.stroke();
-      ctx.restore();
-    }
+
+    ctx.save();
+    ctx.globalAlpha=.88;
+    ctx.fillStyle='#f2e4c6';ctx.font='italic 15px Georgia';ctx.textAlign='center';
+    ctx.fillText('хр-р…',cx-34-camera,409-Math.sin(t*3.5)*2);
+    ctx.strokeStyle='rgba(241,221,185,.72)';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.arc(cx-10-camera,401,2.4+Math.sin(t*3)*.6,0,Math.PI*2);ctx.stroke();
     ctx.restore();
+
+    Object.assign(p,previous);
   }
 
-      function drawPlayer(skipWake=false){
+      function drawPlayer(skipWake=false,sleepPose=false){
     if(wakeState&&!skipWake){drawSleepingOblomov();return;}
     const p=player;const x=p.x-camera;const y=p.y;
     const collect=p.collectAnim>0 ? Math.sin((1-p.collectAnim/.58)*Math.PI) : 0;
@@ -2574,7 +2576,7 @@
     ctx.translate(0,bob);
 
     // Мягкая тень и округлый, чуть неуклюжий силуэт Ильи Ильича.
-    ctx.fillStyle='rgba(37,34,26,.24)';ctx.beginPath();ctx.ellipse(0,p.h+4,p.crouching?24:21,5,0,0,Math.PI*2);ctx.fill();
+    if(!sleepPose){ctx.fillStyle='rgba(37,34,26,.24)';ctx.beginPath();ctx.ellipse(0,p.h+4,p.crouching?24:21,5,0,0,Math.PI*2);ctx.fill();}
     if (p.blanketActive) {
       // Обломов целиком заворачивается в стёганое одеяло; видны только любопытные глаза.
       const sway=Math.sin(elapsed*5.2)*1.8;
@@ -2681,6 +2683,15 @@
       if(hurt>.12){
         ctx.strokeStyle='rgba(195,83,61,'+hurt+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(11,-4);ctx.lineTo(17,-12);ctx.lineTo(14,-17);ctx.stroke();
       }
+    }
+    if(sleepPose){
+      // Closed eyelids are drawn over the same face used by the normal gameplay sprite.
+      ctx.fillStyle='#d9ad83';ctx.beginPath();
+      ctx.ellipse(1,9,3.2,3.7,-.05,0,Math.PI*2);
+      ctx.ellipse(8,9,3.2,3.7,.05,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#584132';ctx.lineWidth=1.7;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-2,9);ctx.quadraticCurveTo(1,11,4,9);
+      ctx.moveTo(5,9);ctx.quadraticCurveTo(8,11,11,9);ctx.stroke();
     }
     ctx.restore();
   }
@@ -3530,6 +3541,21 @@
     for(const part of particles){ctx.globalAlpha=Math.max(0,part.life/part.max);ctx.fillStyle=part.color;ctx.beginPath();ctx.arc(part.x-camera,part.y,part.size,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
     drawHud();
     drawBossHud();
+    if(storyDialogueTimer>0&&storyDialogue){
+      ctx.save();
+      const fade=Math.min(1,storyDialogueTimer/.45,(storyDialogueDuration-storyDialogueTimer)/.22);
+      ctx.globalAlpha=Math.max(0,fade);
+      ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+      const lines=wrapCanvasText(ctx,storyDialogue,790);
+      const lineH=19,panelH=32+lines.length*lineH;
+      const panelY=76;
+      roundRect(ctx,72,panelY,816,panelH,8,'rgba(28,42,35,.95)','rgba(230,198,135,.78)');
+      ctx.fillStyle='#d4b77a';ctx.font='bold 10px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+      ctx.fillText('ОБЛОМОВ',91,panelY+14);
+      ctx.fillStyle='#f4e7ca';ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+      lines.forEach((line,i)=>ctx.fillText(line,480,panelY+27+lineH*(i+.5),780));
+      ctx.restore();
+    }
     if(mode==='paused'){
       ctx.fillStyle='rgba(17,25,21,.58)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#f4e7c9';ctx.font='bold 34px Georgia';ctx.textAlign='center';ctx.fillText('ПАУЗА',W/2,H/2);
     }

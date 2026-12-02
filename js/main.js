@@ -793,7 +793,7 @@
 
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
   function wrapCanvasText(context,text,maxWidth){
-    const words=String(text??'').trim().split(/\\s+/).filter(Boolean);
+    const words=String(text??'').trim().split(/\s+/).filter(Boolean);
     const lines=[];
     let line='';
     for(const word of words){

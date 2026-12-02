@@ -56,7 +56,7 @@
 
 ## Руководство пользователя
 
-[Открыть или скачать руководство пользователя (PDF)](oblomov-user-guide-ru-final.pdf).
+[Открыть отдельное руководство пользователя (PDF)](https://github.com/dorogovd/Oblomov-platformer-2d/blob/manual/oblomov-user-guide-ru-final.pdf). Файл хранится отдельно от исходников игры и не входит в архив проекта.
 
 ### Управление
 

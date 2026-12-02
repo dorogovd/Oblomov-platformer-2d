@@ -7,11 +7,13 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 ## Features
 
 - Three playable chapters:
-  1. **Room on Gorokhovaya Street** — wake up and escape the apartment.
-  2. **Oblomovka** — cross the quiet countryside.
-  3. **Nevsky Prospekt** — reach the door to enter the final arena, then return to it after defeating the boss.
+  1. **Room on Gorokhovaya Street** — watch Ilya Ilyich wake up; floating dust clouds, running mice, and descending spiders fill the apartment.
+  2. **Oblomovka** — cross the quiet countryside with geese, bees, and richly detailed garden scenery.
+  3. **Nevsky Prospekt** — dodge groups of pedestrians and a horse-drawn carriage before reaching the final arena.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
 - Platforming, coins, enemies, world-specific crouch obstacles, checkpoints, and lives.
+- An animated opening sequence shows Oblomov waking and getting up from his divan; press Enter, Space, Esc, or click the game canvas to skip it.
+- Detailed animated scenery in all three worlds, with clear space reserved around every exit door.
 - Different obstacle layouts for each world and difficulty level.
 - A defensive **Blanket** ability.
 - A three-phase final boss encounter.
@@ -25,7 +27,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 1. Download or clone this repository.
 2. Start a local web server in the project directory (for example, run `python -m http.server 8000`).
 3. Open `http://localhost:8000` in a modern browser.
-4. Select a difficulty and start the journey.
+4. Select a difficulty and start the journey. A short illustrated wake-up scene plays before control is handed to the player.
 
 A local HTTP server is required to load the external JSON configuration file. No installation, build step, third-party libraries, or external services are required.
 

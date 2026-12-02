@@ -428,7 +428,7 @@
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {
     modalKicker.textContent=kicker; modalTitle.textContent=title; modalText.textContent=text;
-    mainAction.textContent=button; modalNote.textContent=note||'';
+    mainAction.textContent=button; modalNote.textContent=note||''; modalNote.hidden = !note;
     difficultyPicker.hidden = !showDifficulty;
     resultSavePanel.hidden = true;
     leaderboardPanel.hidden = true;
@@ -462,7 +462,7 @@
       showOverlay('Главное меню','С возвращением, Илья Ильич!','Сохранённый прогресс находится на главе «'+savedLevelName+'». Можно продолжить прохождение или начать новую игру.','Продолжить игру','Выберите сложность для новой игры; продолжение использует сохранённый режим.',resumeGame,true);
       configureModalActions([{label:'Начать новую игру',action:startGame},{label:'Таблица результатов',action:showLeaderboard}]);
     } else {
-      showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
+      showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира.','Начать путешествие','',startGame,true);
       configureModalActions([{label:'Таблица результатов',action:showLeaderboard}]);
     }
   }
@@ -2495,7 +2495,7 @@
   if (savedAtLaunch) {
     showMainMenu();
   } else {
-    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира, а затем войти в дверь финальной арены.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
+    showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира, а затем войти в дверь финальной арены.','Начать путешествие','',startGame,true);
   }
   saveResultButton.addEventListener('click',saveRunResult);
   const soundToggle = document.getElementById('soundToggle');

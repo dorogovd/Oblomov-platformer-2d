@@ -3455,7 +3455,7 @@
     if(level.kind!=='room'||levelIndex!==0)return;
     const x=36-camera;
     if(x>W+240||x+180<-40)return;
-    ctx.save();ctx.translate(x,FLOOR);ctx.scale(180/207,60/141);ctx.translate(0,-FLOOR);
+    ctx.save();ctx.translate(x,FLOOR);ctx.scale(180/207,56/141);ctx.translate(0,-FLOOR);
     ctx.fillStyle='rgba(34,25,18,.30)';ctx.beginPath();ctx.ellipse(111,461,112,11,0,0,Math.PI*2);ctx.fill();
     const wood=ctx.createLinearGradient(0,332,0,470);
     wood.addColorStop(0,'#a57845');wood.addColorStop(.24,'#704a2d');wood.addColorStop(.62,'#422c20');wood.addColorStop(1,'#261d18');

@@ -25,6 +25,8 @@
   const secondaryActionOne = document.getElementById('secondaryActionOne');
   const secondaryActionTwo = document.getElementById('secondaryActionTwo');
   const resultSavePanel = document.getElementById('resultSavePanel');
+  const victoryArtwork = document.getElementById('victoryArtwork');
+  const victoryCaption = document.getElementById('victoryCaption');
   const playerNameInput = document.getElementById('playerNameInput');
   const saveResultButton = document.getElementById('saveResultButton');
   const resultScorePreview = document.getElementById('resultScorePreview');
@@ -328,10 +330,10 @@
   }
 
   function hazardVisualBounds(h, kind) {
-    // Bounds include the full animated silhouette, warning glow and moving tips.
-    if (kind === 'room') return {x:h.x-8,y:h.y-36,w:h.w+16,h:h.h+58};
-    if (kind === 'garden') return {x:h.x-16,y:h.y-44,w:h.w+32,h:h.h+58};
-    return {x:h.x-12,y:h.y-31,w:h.w+24,h:h.h+50};
+    // Bounds include all animated flames, biting insects, and loose masonry above the obstacle.
+    if (kind === 'room') return {x:h.x-10,y:h.y-68,w:h.w+20,h:h.h+42};
+    if (kind === 'garden') return {x:h.x-20,y:h.y-72,w:h.w+40,h:h.h+42};
+    return {x:h.x-18,y:h.y-68,w:h.w+36,h:h.h+42};
   }
 
   function expandRect(rect, padding=0) {
@@ -476,6 +478,9 @@
     difficultyPicker.hidden = !showDifficulty;
     resultSavePanel.hidden = true;
     leaderboardPanel.hidden = true;
+    victoryArtwork.hidden = true;
+    victoryCaption.hidden = true;
+    modal.classList.remove('victory-screen');
     configureModalActions([]);
     mainAction.onclick=action; overlay.classList.remove('hidden');
   }
@@ -784,6 +789,9 @@
         'Вы победили Великую Обломовщину! Собрано монет: '+totalCoins+'. Побеждено противников прыжком: '+enemyStomps+'. Время: '+formatRunTime(elapsed)+'. Предварительный результат: '+score+' очков.',
         'Сыграть ещё раз','Формула: 1000 за победу + 100 за монету + 50 за противника + 250 за жизнь + бонус за время.',startGame);
       configureModalActions([{label:'Главное меню',action:showMainMenu}]);
+      modal.classList.add('victory-screen');
+      victoryArtwork.hidden=false;
+      victoryCaption.hidden=false;
       playerNameInput.value='';
       saveResultButton.disabled=false;
       saveResultButton.textContent='Сохранить результат';
@@ -1705,6 +1713,20 @@
       ctx.fillStyle=dangerGlow;
       ctx.fillRect(x-18,h.y-48,h.w+36,h.h+76);
 
+      // Sage-green arrows below the beam mark the safe crouching passage.
+      const routeY=Math.min(FLOOR-12,h.y+h.h+14);
+      ctx.save();
+      ctx.globalAlpha=.5+.3*pulse;
+      ctx.fillStyle='rgba(111,157,103,.20)';
+      roundRect(ctx,x+5,routeY-5,h.w-10,10,5,ctx.fillStyle,null);
+      ctx.strokeStyle='rgba(180,211,143,.86)';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(x+12,routeY);ctx.lineTo(x+h.w-12,routeY);ctx.stroke();
+      const arrowOffset=(elapsed*25+h.x*.07)%17;
+      for(let ax=x+18+arrowOffset;ax<x+h.w-8;ax+=23){
+        ctx.beginPath();ctx.moveTo(ax-4,routeY-3);ctx.lineTo(ax,routeY);ctx.lineTo(ax-4,routeY+3);ctx.stroke();
+      }
+      ctx.restore();
+
       if(level.kind==='room'){
         // A heavy brocade canopy shudders as if it could snap down at any moment.
         const shake=Math.sin(elapsed*9+h.x*.022)*1.8;
@@ -1754,7 +1776,7 @@
         for(let i=0;i<=panelCount;i++){
           const tipX=x+8+i*step;
           const tipSwing=Math.sin(elapsed*9+i*1.3+h.x*.015)*2;
-          const tipY=h.y+h.h+11+Math.sin(elapsed*8+i+h.x*.02)*1.8;
+          const tipY=h.y+h.h-4+Math.sin(elapsed*8+i+h.x*.02)*1.1;
           ctx.strokeStyle='#e1bb75';ctx.lineWidth=2;
           ctx.beginPath();ctx.moveTo(tipX+tipSwing,h.y-2);ctx.lineTo(tipX+tipSwing,tipY-5);ctx.stroke();
           ctx.fillStyle='#d5ad68';ctx.beginPath();ctx.moveTo(tipX-4+tipSwing,tipY-6);ctx.lineTo(tipX+tipSwing,tipY+1);ctx.lineTo(tipX+4+tipSwing,tipY-6);ctx.closePath();ctx.fill();
@@ -1769,6 +1791,26 @@
           ctx.fillStyle='#8c452e';ctx.beginPath();ctx.arc(bracketX+shake*.45,h.y-8,3.4,0,Math.PI*2);ctx.fill();
         }
         ctx.restore();
+
+        // Hot flames flare upward from the canopy; the lower crawl passage remains clear.
+        const flameCount=Math.max(3,Math.floor(h.w/18));
+        for(let i=0;i<flameCount;i++){
+          const fx=x+7+i*(h.w-14)/(flameCount-1);
+          const flicker=Math.sin(elapsed*15+i*2.1+h.x*.04);
+          const flameH=18+(i%3)*5+flicker*4;
+          ctx.save();ctx.translate(fx,h.y-29);
+          ctx.fillStyle='rgba(225,67,33,'+(.76+.18*pulse)+')';
+          ctx.beginPath();ctx.moveTo(-6,2);ctx.bezierCurveTo(-10,-flameH*.4,-1,-flameH*.8,1,-flameH);ctx.bezierCurveTo(8,-flameH*.55,9,-flameH*.2,6,2);ctx.closePath();ctx.fill();
+          ctx.fillStyle='rgba(255,199,91,'+(.75+.2*flash)+')';
+          ctx.beginPath();ctx.moveTo(-2,1);ctx.quadraticCurveTo(-4,-flameH*.38,2,-flameH*.72);ctx.quadraticCurveTo(7,-flameH*.28,3,1);ctx.closePath();ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle='rgba(255,104,48,'+(.28+.55*flash)+')';
+        for(let i=0;i<5;i++){
+          const emberX=x+h.w*(.12+i*.18)+Math.sin(elapsed*12+i*2+h.x*.03)*3;
+          const emberY=h.y-37-(i%3)*8-Math.abs(Math.sin(elapsed*5+i))*7;
+          ctx.beginPath();ctx.arc(emberX,emberY,1.1+flash*.8,0,Math.PI*2);ctx.fill();
+        }
 
         // Brief red glints on the lower hem warn that touching it is dangerous.
         ctx.fillStyle='rgba(255,81,53,'+(.25+.55*flash)+')';
@@ -1820,11 +1862,37 @@
           ctx.restore();
         }
 
+        // Biting insects hide in the leaves; ruby eyes and snapping mandibles signal danger from above.
+        for(let i=0;i<3;i++){
+          const bx=x+h.w*(.2+i*.3);
+          const bob=Math.sin(elapsed*5.5+i*1.9+h.x*.02)*2.8;
+          const by=h.y-48+Math.abs(Math.sin(elapsed*3+i*1.4))*2.2+bob*.35;
+          const bite=.5+.5*Math.sin(elapsed*10+i*2.3+h.x*.015);
+          ctx.save();ctx.translate(bx,by);ctx.rotate(Math.sin(elapsed*4+i)*.08);
+          ctx.fillStyle='rgba(20,19,14,.28)';ctx.beginPath();ctx.ellipse(0,10,11,3,0,0,Math.PI*2);ctx.fill();
+          const shell=ctx.createLinearGradient(-7,-8,8,8);
+          shell.addColorStop(0,'#927444');shell.addColorStop(.42,'#3e4c2b');shell.addColorStop(1,'#17271e');
+          ctx.fillStyle=shell;ctx.strokeStyle='#c19a5e';ctx.lineWidth=1.3;
+          ctx.beginPath();ctx.ellipse(0,0,9,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+          ctx.fillStyle='rgba(220,53,39,'+(.65+.3*pulse)+')';
+          ctx.beginPath();ctx.arc(-4,-2,2.1,0,Math.PI*2);ctx.arc(4,-2,2.1,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#ffbe75';ctx.beginPath();ctx.arc(-4,-2,.75,0,Math.PI*2);ctx.arc(4,-2,.75,0,Math.PI*2);ctx.fill();
+          const mandibleOpen=2+bite*4;
+          ctx.strokeStyle='#df9d5a';ctx.lineWidth=2.2;ctx.lineCap='round';
+          ctx.beginPath();
+          ctx.moveTo(-3,6);ctx.quadraticCurveTo(-6-mandibleOpen,11+bite*2,-2,14+bite*2);
+          ctx.moveTo(3,6);ctx.quadraticCurveTo(6+mandibleOpen,11+bite*2,2,14+bite*2);
+          ctx.stroke();
+          ctx.strokeStyle='#e1b06b';ctx.lineWidth=1.3;
+          ctx.beginPath();ctx.moveTo(-4,-5);ctx.quadraticCurveTo(-9,-12-bob,-12,-12-bob);ctx.moveTo(4,-5);ctx.quadraticCurveTo(9,-12-bob,12,-12-bob);ctx.stroke();
+          ctx.restore();
+        }
+
         // Two tendrils swing down with pointed thorns at their ends.
         for(let i=0;i<2;i++){
           const vineX=x+(i===0?13:h.w-13);
           const vineSwing=Math.sin(elapsed*6.8+i*2.7+h.x*.019)*4;
-          const endY=h.y+h.h+8+Math.sin(elapsed*8+i*2)*2;
+          const endY=h.y+h.h-2+Math.sin(elapsed*8+i*2)*1.2;
           ctx.strokeStyle='#506b37';ctx.lineWidth=3;
           ctx.beginPath();ctx.moveTo(vineX,h.y-6);ctx.quadraticCurveTo(vineX-8+vineSwing,h.y+10,vineX+vineSwing,endY-5);ctx.stroke();
           ctx.fillStyle='#a34e35';
@@ -1850,15 +1918,37 @@
 
         ctx.strokeStyle='#d6b17b';ctx.lineWidth=2;
         ctx.beginPath();ctx.moveTo(x+8,h.y-17);ctx.lineTo(x+h.w-8,h.y-17);ctx.stroke();
-        // Splintered warning teeth hang from the lower brace.
+        // Broken splinters jut upward from the beam so its top cannot be mistaken for a platform.
         for(let i=0;i<4;i++){
           const sx=x+12+i*(h.w-24)/3;
-          const sway=Math.sin(elapsed*11+i*2+h.x*.02)*2;
+          const sway=Math.sin(elapsed*11+i*2+h.x*.02)*1.5;
           ctx.fillStyle=i%2?'#95663d':'#bb8950';
-          ctx.beginPath();ctx.moveTo(sx-4,h.y-8);ctx.lineTo(sx+4,h.y-8);ctx.lineTo(sx+sway,h.y+h.h+13);ctx.closePath();ctx.fill();
+          ctx.beginPath();ctx.moveTo(sx-4,h.y-22);ctx.lineTo(sx+sway,h.y-39-(i%2)*5);ctx.lineTo(sx+4,h.y-22);ctx.closePath();ctx.fill();
           ctx.strokeStyle='rgba(229,88,48,'+(.3+.5*flash)+')';ctx.lineWidth=1.2;
-          ctx.beginPath();ctx.moveTo(sx,h.y-5);ctx.lineTo(sx+sway,h.y+h.h+8);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(sx,h.y-23);ctx.lineTo(sx+sway,h.y-37);ctx.stroke();
         }
+
+        // A cracked, unstable stack of old bricks teeters on the scaffold.
+        for(let i=0;i<3;i++){
+          const brickW=h.w*.31,brickH=10,bx=x+8+i*(h.w-16)/3;
+          const bob=Math.sin(elapsed*7+i*2.1+h.x*.016)*1.8;
+          const tilt=Math.sin(elapsed*5+i*1.7+h.x*.02)*.055;
+          ctx.save();ctx.translate(bx+brickW/2,h.y-34+bob);ctx.rotate(tilt);
+          const brick=ctx.createLinearGradient(0,-brickH/2,0,brickH/2);
+          brick.addColorStop(0,'#b86f4c');brick.addColorStop(1,'#6d392c');
+          roundRect(ctx,-brickW/2,-brickH/2,brickW,brickH,2,brick,'#3e2922');
+          ctx.strokeStyle='rgba(241,183,135,.62)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(-brickW*.28,-1);ctx.lineTo(-brickW*.08,-4);ctx.lineTo(brickW*.05,1);ctx.lineTo(brickW*.2,-2);ctx.stroke();
+          ctx.restore();
+        }
+        // A loose stone and a short swinging hook complete the falling-masonry warning.
+        ctx.save();ctx.translate(x+h.w*.5,h.y-49+Math.sin(elapsed*8+h.x*.02)*2.5);
+        ctx.rotate(Math.sin(elapsed*6+h.x*.01)*.12);
+        ctx.fillStyle='#a95d43';ctx.strokeStyle='#e4b080';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(-10,4);ctx.lineTo(-7,-7);ctx.lineTo(5,-9);ctx.lineTo(11,1);ctx.lineTo(3,7);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle='rgba(49,28,21,.85)';ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.moveTo(-4,-4);ctx.lineTo(0,0);ctx.lineTo(-2,5);ctx.moveTo(0,0);ctx.lineTo(7,-3);ctx.stroke();
+        ctx.restore();
         // Rope lashings visibly vibrate.
         for(const tieX of [x+10,x+h.w-10]){
           ctx.strokeStyle='#cfb07a';ctx.lineWidth=3;
@@ -1866,7 +1956,7 @@
           ctx.strokeStyle='#e5cda0';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(tieX+shake,h.y-6,5,0,Math.PI*2);ctx.stroke();
         }
         ctx.strokeStyle='#4b3425';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(x+15,h.y-6);ctx.lineTo(x+h.w-15,h.y+h.h+8);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x+15,h.y-6);ctx.lineTo(x+h.w-15,h.y+h.h-2);ctx.stroke();
         ctx.restore();
 
         // A few animated splinters and red stress sparks communicate imminent collapse.
@@ -2868,7 +2958,18 @@
     }
   }
 
+  function isTextEntryTarget(target){
+    if(!target)return false;
+    const tag=String(target.tagName||'').toUpperCase();
+    return target.isContentEditable===true ||
+      target.getAttribute?.('contenteditable')==='true' ||
+      tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT';
+  }
+
   document.addEventListener('keydown',e=>{
+    // On the Russian layout KeyA/KeyD/KeyW/KeyS type ф/в/ц/ы.
+    // Do not handle game shortcuts or call preventDefault while typing a result name.
+    if(isTextEntryTarget(e.target))return;
     const relevant=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyA','KeyD','KeyS','KeyW','KeyE','KeyP','Escape'];
     resumeAudioFromGesture();
     if(relevant.includes(e.code))e.preventDefault();

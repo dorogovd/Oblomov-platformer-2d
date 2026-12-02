@@ -79,3 +79,53 @@
   align-items: center;
   gap: 10px;
 }
+
+
+/* Local leaderboard and end-of-run result form. */
+.result-save-panel[hidden], .leaderboard-panel[hidden] { display:none; }
+.result-save-panel, .leaderboard-panel {
+  width:min(440px,100%);
+  margin:14px auto 0;
+  text-align:left;
+}
+.result-save-panel label {
+  display:block;
+  margin-bottom:7px;
+  color:#e4d4ae;
+  font:700 10px Arial,sans-serif;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+.result-save-row { display:flex; gap:8px; align-items:stretch; }
+.result-save-row input {
+  flex:1;
+  min-width:0;
+  padding:11px 12px;
+  border:1px solid rgba(221,205,165,.45);
+  border-radius:3px;
+  background:#1e3028;
+  color:#f2e8d2;
+  font:14px Georgia,serif;
+}
+.result-save-row .primary { padding:10px 12px; font-size:10px; letter-spacing:.04em; }
+.result-score-preview { margin:8px 0 0 !important; color:#f0dfb8 !important; font-size:12px !important; }
+.result-save-status { min-height:18px; margin:4px 0 0 !important; color:#a9c49a !important; font-size:11px !important; }
+.result-save-status.error { color:#e5a08a !important; }
+.leaderboard-scroll { width:100%; overflow-x:auto; }
+.leaderboard-table { width:100%; min-width:390px; border-collapse:collapse; font:11px/1.35 Arial,sans-serif; }
+.leaderboard-table th, .leaderboard-table td {
+  padding:7px 6px;
+  border-bottom:1px solid rgba(221,205,165,.16);
+  text-align:right;
+  white-space:nowrap;
+}
+.leaderboard-table th { color:#d5b875; font-size:9px; letter-spacing:.06em; text-transform:uppercase; }
+.leaderboard-table th:nth-child(2), .leaderboard-table td:nth-child(2) { text-align:left; }
+.leaderboard-table td { color:#e6dec9; }
+.leaderboard-table tbody tr:first-child td { color:#f3d58b; }
+.leaderboard-empty { text-align:center !important; color:#aeb9a3 !important; padding:18px 8px !important; }
+.leaderboard-note { margin:8px 0 0 !important; color:#9eaa98 !important; font:10px/1.45 Arial,sans-serif !important; }
+@media (max-width:560px) {
+  .result-save-row { flex-direction:column; }
+  .result-save-row .primary { width:100%; }
+}

@@ -31,11 +31,11 @@
             <label for="difficultySelect">Выберите сложность</label>
             <select id="difficultySelect">
               <option value="easy">Лёгкий</option>
-              <option value="medium" selected>Средний</option>
+              <option value="medium" selected>Нормальный</option>
               <option value="hard">Сложный</option>
               <option value="oblomov">Обломовщина</option>
             </select>
-            <p class="difficulty-description" id="difficultyDescription">4 жизни. Стандартная сложность препятствий и противников. Между главами запас восстанавливается до 4.</p>
+            <p class="difficulty-description" id="difficultyDescription">4 жизни. Стандартная сложность препятствий и противников. Между главами запас жизней восстанавливается до 4.</p>
           </div>
           <button class="primary" id="mainAction">Начать путешествие</button>
           <div class="modal-actions" id="modalExtraActions" hidden>
@@ -61,7 +61,7 @@
             <p class="leaderboard-note">Очки = 1000 за победу + 100 за монету + 50 за побеждённого прыжком противника + 250 за каждую оставшуюся жизнь + бонус за время (до 3600 очков).</p>
             <p class="leaderboard-note">Таблица хранится в этом браузере на этом устройстве.</p>
           </section>
-          <p class="small-note" id="modalNote">← → движение · Space прыжок · Shift бег · ↓ присесть</p>
+          <p class="small-note" id="modalNote" hidden></p>
         </section>
       </div>
     </div>
@@ -73,7 +73,7 @@
       <span><span class="key">Space</span> — прыжок</span>
       <span><span class="key">Shift</span> — бег</span>
       <span><span class="key">↓</span> / <span class="key">S</span> — присесть</span>
-      <span><span class="key">E</span> — укрыться одеялом (стоять на месте)</span>
+      <span><span class="key">E</span> — накрыться одеялом</span>
       <span><span class="key">P</span> — пауза</span>
     </div>
     <div class="credit">Монеты добавляют очки. Наступайте на противников сверху или обходите их.</div>
@@ -87,7 +87,7 @@
     <div class="touch-group">
       <button class="touch-btn wide" data-key="Shift">БЕГ</button>
       <button class="touch-btn" data-key="Space" aria-label="Прыжок">↑</button>
-      <button class="touch-btn wide" data-key="KeyE" aria-label="Укрыться одеялом">ОДЕЯЛО</button>
+      <button class="touch-btn wide" data-key="KeyE" aria-label="Накрыться одеялом">ОДЕЯЛО</button>
     </div>
   </div>
   <p class="footnote">Учебный проект: игровая графика, анимация, обработка столкновений, сбор предметов, противники, уровни и состояния игры.</p>

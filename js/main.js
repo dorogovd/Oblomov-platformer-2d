@@ -490,7 +490,8 @@
   }
 
   function showMainMenu() {
-    stopMusic();
+    // Не прерываем фоновую тему при переходе из таблицы рекордов обратно в меню.
+    if (mode !== 'menu') stopMusic();
     keys.clear();
     jumpQueued = false;
     mode = 'menu';
@@ -507,7 +508,8 @@
       configureModalActions([{label:'Таблица рекордов',action:showLeaderboard}]);
     }
     modal.classList.add('book-menu');
-    startMenuMusic(true);
+    // Сохраняем текущую музыкальную последовательность, если меню уже открыто.
+    startMenuMusic(false);
   }
 
   function readLeaderboard() {
@@ -553,13 +555,15 @@
   }
 
   function showLeaderboard() {
+    // При переходе между экраном меню и таблицей оставляем таймер и текущую долю музыки.
+    if (mode !== 'menu') stopMusic();
     mode='menu';
     keys.clear();jumpQueued=false;
     renderLeaderboard();
     showOverlay('Лучшие прохождения','Таблица рекордов','Результаты отсортированы по очкам; при равенстве выше место у более быстрого прохождения.','Главное меню','Очки: победа + монеты + прыжки на противниках + оставшиеся жизни + бонус за время.',showMainMenu);
     leaderboardPanel.hidden=false;
     modal.classList.add('book-menu');
-    startMenuMusic(true);
+    startMenuMusic(false);
   }
 
   function saveRunResult() {

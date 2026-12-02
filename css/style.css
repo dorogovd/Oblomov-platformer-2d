@@ -387,3 +387,23 @@
   .header-vignette { height:54px; }
   .header-side .chapter-mark { max-width:220px; font-size:7px; }
 }
+
+
+/* The literary author's name belongs directly beneath the game logo. */
+.author-plaque {
+  display:inline-block;
+  margin:9px 0 0;
+  padding:7px 11px 6px;
+  border:1px solid rgba(226,198,137,.52);
+  border-left:3px solid #c7a263;
+  border-radius:2px;
+  color:#e0c58e;
+  background:linear-gradient(90deg,rgba(117,83,48,.22),rgba(117,83,48,.05));
+  font:700 9px/1.35 Arial,sans-serif;
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  box-shadow:inset 0 1px rgba(255,255,255,.04);
+}
+@media (max-width:380px) {
+  .author-plaque { font-size:8px; letter-spacing:.10em; padding:6px 8px; }
+}

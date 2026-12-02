@@ -276,7 +276,7 @@
     });
     const boss = index === LEVELS.length - 1 ? createFinalBoss() : null;
     // В третьем мире вход в дверь ведёт на арену. После победы та же дверь становится выходом.
-    if (boss) boss.triggerX = Math.max(boss.arenaStartX + 40, src.goal - 36);
+    if (boss) boss.triggerX = src.goal;
     return {
       ...src,
       platforms,

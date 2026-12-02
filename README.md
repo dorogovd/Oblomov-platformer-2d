@@ -28,6 +28,10 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 
 A local HTTP server is required to load the external JSON configuration file. No installation, build step, third-party libraries, or external services are required.
 
+## User guide
+
+[Open or download the Russian user guide (PDF)](oblomov-user-guide-ru-final.pdf).
+
 ## Controls
 
 | Action | Keyboard |

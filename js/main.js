@@ -480,8 +480,8 @@
     }
 
     const hazardLayout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards;
-    const hazards=placeHazardsSafely(hazardLayout,src.kind,platforms,enemies,src.kind==='city'?src.goal:null,settings);
-    const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,src.kind==='city'?src.goal:null);
+    const hazards=placeHazardsSafely(hazardLayout,src.kind,platforms,enemies,src.goal,settings);
+    const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,src.goal);
     const boss=index===LEVELS.length-1?createFinalBoss():null;
     if(boss)boss.triggerX=src.goal;
     return {...src,platforms,coins,enemies,hazards,boss};

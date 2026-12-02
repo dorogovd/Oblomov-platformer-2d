@@ -75,6 +75,7 @@
   let musicBeat = 0;
   let nextMusicBeat = 0;
   let audioGestureUnlocked = false;
+  let audioUnlockPending = false;
 
   function getAudioContext() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -86,7 +87,7 @@
   }
 
   function resumeAudioFromGesture() {
-    if (!musicEnabled && !effectsEnabled) return;
+    if ((!musicEnabled && !effectsEnabled) || audioUnlockPending) return;
 
     let context = null;
     try {
@@ -128,16 +129,23 @@
       startMusicAfterUnlock();
       return;
     }
+    audioUnlockPending = true;
     try {
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
-        resumed.then(startMusicAfterUnlock).catch(() => {
+        resumed.then(() => {
+          audioUnlockPending = false;
+          startMusicAfterUnlock();
+        }).catch(() => {
+          audioUnlockPending = false;
           showToast('Разрешите автовоспроизведение звука для этой страницы в настройках Safari.',2.8);
         });
       } else {
+        audioUnlockPending = false;
         startMusicAfterUnlock();
       }
     } catch (_) {
+      audioUnlockPending = false;
       showToast('Разрешите воспроизведение звука для этой страницы в браузере.',2.8);
     }
   }

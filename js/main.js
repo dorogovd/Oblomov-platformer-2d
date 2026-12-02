@@ -47,6 +47,21 @@
   function ceilGridX(v){return Math.ceil((v-1e-7)/WORLD_GRID)*WORLD_GRID;}
   function floorGridX(v){return Math.floor((v+1e-7)/WORLD_GRID)*WORLD_GRID;}
   function gridRect(r){return {...r,x:snapGridX(r.x),y:r.y===FLOOR?FLOOR:snapGridY(r.y),w:snapGridSize(r.w),h:snapGridSize(r.h)};}
+  // Иллюстрации персонажа: отдельные кадры прозрачного спрайт-листа.
+  const oblomovAtlas = new Image();
+  let oblomovAtlasReady = false;
+  oblomovAtlas.onload = () => { oblomovAtlasReady = true; };
+  oblomovAtlas.onerror = () => { oblomovAtlasReady = false; };
+  oblomovAtlas.src = 'assets/oblomov/oblomov-sprites.svg?v=oblomov-petersburg-art-20261202-3';
+  function drawOblomovAtlasFrame(frame,x,y,w,h,alpha=1,flip=false){
+    if(!oblomovAtlasReady)return false;
+    const sx=(frame%4)*48,sy=Math.floor(frame/4)*48;
+    ctx.save();ctx.globalAlpha*=alpha;
+    if(flip){ctx.translate(x*2+w,0);ctx.scale(-1,1);}
+    ctx.drawImage(oblomovAtlas,sx,sy,48,48,x,y,w,h);
+    ctx.restore();return true;
+  }
+
   const keys = new Set();
   let mode = 'menu';
   let levelIndex = 0;
@@ -346,15 +361,22 @@
   }
   function expandRect(r,p=0){return {x:r.x-p,y:r.y-p,w:r.w+2*p,h:r.h+2*p};}
   function enemyVisualBounds(e){
-    if(e.type==='spider')return {x:e.x-12,y:e.ceilingY-12,w:e.w+24,h:e.h+e.hangLength+60};
+    if(e.type==='spider'){
+      // Резервируем весь конверт раскачивания паука, а не его координату текущего кадра.
+      const anchorX=e.homeX??e.x,hang=e.hangLength??180;
+      return {x:anchorX-20,y:e.ceilingY-12,w:e.w+40,h:e.h+hang+60};
+    }
     if(e.type==='dust')return {x:e.x-12,y:e.baseY-e.flyAmplitude-12,w:e.w+24,h:e.h+e.flyAmplitude*2+24};
     return {x:e.x-12,y:e.y-12,w:e.w+24,h:e.h+24};
   }
   function enemyPlacementBounds(e){
-    const b=enemyVisualBounds(e);
-    if(e.type==='spider'||e.type==='dust')return b;
+    if(e.type==='spider'||e.type==='dust')return enemyVisualBounds(e);
     const left=Math.min(e.x,e.patrolMin??e.x),right=Math.max(e.x,e.patrolMax??e.x);
-    return {...b,x:left-12,w:right-left+e.w+24};
+    if(e.type==='bee'){
+      const baseY=e.baseY??e.y;
+      return {x:left-12,y:baseY-36,w:right-left+e.w+24,h:e.h+72};
+    }
+    return {x:left-12,y:FLOOR-e.h-14,w:right-left+e.w+24,h:e.h+28};
   }
   function environmentSlotClear(r,occupied){
     const clearance=expandRect(r,WORLD_GRID);
@@ -482,7 +504,7 @@
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
-    wakeState={time:0,duration:4.7};
+    wakeState={time:0,duration:6.8};
   }
 
   function nextLevel() {
@@ -1591,23 +1613,89 @@
       }
       ctx.restore();
     } else {
-      // Петербургская перспектива: фасады и фонари.
+      // Санкт-Петербург конца XIX века: доходные дома, мансарды и исторические доминанты.
       ctx.save();ctx.translate(-camera*.27,0);
-      for(let i=0;i<12;i++){
-        const x=i*264-24, height=216+(i%4)*36;
-        ctx.fillStyle=['#a77f68','#b99b78','#8d9a91','#b08e72'][i%4];ctx.fillRect(x,350-height,215,height);
-        ctx.fillStyle='rgba(53,54,46,.2)';ctx.fillRect(x+8,350-height,10,height);
-        for(let wx=x+24;wx<x+192;wx+=48){
-          for(let wy=350-height+24;wy<326;wy+=48){
-            ctx.fillStyle='#e8d5a5';ctx.fillRect(wx,wy,20,30);ctx.strokeStyle='rgba(68,62,47,.35)';ctx.strokeRect(wx,wy,20,30);
+      const facades=['#b78e72','#c4a47f','#9da99c','#c09a83','#aa9b79','#b5a58d'];
+      const roofs=['#454a47','#50463e','#625448','#3f4948'];
+      ctx.fillStyle='rgba(59,63,57,.22)';
+      for(let i=0;i<14;i++){
+        const rx=i*282-50,rh=112+(i%4)*18;
+        ctx.fillRect(rx,356-rh,250,rh);
+        ctx.beginPath();ctx.moveTo(rx-8,356-rh);ctx.lineTo(rx+54,356-rh-28);ctx.lineTo(rx+186,356-rh-28);ctx.lineTo(rx+254,356-rh);ctx.closePath();ctx.fill();
+      }
+      for(let i=0;i<13;i++){
+        const bx=i*292-70,bw=270,base=356,height=218+(i%4)*15,top=base-height;
+        const facade=facades[i%facades.length],roof=roofs[i%roofs.length];
+        ctx.fillStyle='rgba(38,33,27,.22)';ctx.fillRect(bx+9,top+9,bw,height);
+        ctx.fillStyle=facade;ctx.fillRect(bx,top,bw,height);
+        ctx.fillStyle='rgba(59,48,39,.18)';ctx.fillRect(bx,top,bw,8);ctx.fillRect(bx+bw-9,top,9,height);
+        ctx.fillStyle='#776653';
+        for(let y=base-50;y<base-4;y+=14){
+          ctx.fillRect(bx+4,y,bw-14,1.4);
+          for(let xx=bx+8+(Math.floor(y/14)%2)*20;xx<bx+bw-12;xx+=40)ctx.fillRect(xx,y+2,1.3,10);
+        }
+        for(let row=0;row<3;row++){
+          const wy=top+35+row*54;
+          for(let col=0;col<6;col++){
+            const wx=bx+18+col*41;
+            ctx.fillStyle='rgba(52,43,35,.30)';ctx.fillRect(wx-3,wy+2,29,39);
+            ctx.fillStyle='#e6d4b3';
+            ctx.beginPath();ctx.moveTo(wx,wy+37);ctx.lineTo(wx,wy+12);ctx.quadraticCurveTo(wx+13,wy-8,wx+26,wy+12);ctx.lineTo(wx+26,wy+37);ctx.closePath();ctx.fill();
+            ctx.fillStyle=['#7b9691','#718782','#9ca79c'][row%3];
+            ctx.beginPath();ctx.moveTo(wx+3,wy+34);ctx.lineTo(wx+3,wy+13);ctx.quadraticCurveTo(wx+13,wy-3,wx+23,wy+13);ctx.lineTo(wx+23,wy+34);ctx.closePath();ctx.fill();
+            ctx.strokeStyle='#5e5547';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(wx+13,wy+3);ctx.lineTo(wx+13,wy+36);ctx.moveTo(wx+3,wy+22);ctx.lineTo(wx+23,wy+22);ctx.stroke();
+            if(row===1&&col%2===0){ctx.strokeStyle='#5b5347';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(wx-1,wy+40);ctx.lineTo(wx+27,wy+40);ctx.moveTo(wx+3,wy+38);ctx.lineTo(wx+3,wy+47);ctx.moveTo(wx+23,wy+38);ctx.lineTo(wx+23,wy+47);ctx.stroke();}
           }
         }
-        ctx.fillStyle='#655446';ctx.fillRect(x-5,350-height,225,8);
+        ctx.fillStyle='rgba(244,220,181,.60)';
+        for(let col=0;col<=6;col++)ctx.fillRect(bx+8+col*41,top+18,3,height-24);
+        ctx.fillRect(bx+2,top+25,bw-4,5);ctx.fillRect(bx+2,top+80,bw-4,4);ctx.fillRect(bx-5,base-4,bw+10,8);
+        ctx.fillStyle='#6e5d4b';ctx.fillRect(bx-8,top+18,bw+16,7);
+        ctx.fillStyle=roof;
+        ctx.beginPath();ctx.moveTo(bx-15,top+18);ctx.lineTo(bx+35,top-22);ctx.lineTo(bx+bw-32,top-22);ctx.lineTo(bx+bw+15,top+18);ctx.closePath();ctx.fill();
+        ctx.strokeStyle='#b89a6d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx-15,top+18);ctx.lineTo(bx+35,top-22);ctx.lineTo(bx+bw-32,top-22);ctx.lineTo(bx+bw+15,top+18);ctx.stroke();
+        for(let d=0;d<3;d++){
+          const dx=bx+55+d*76,dy=top-16;
+          ctx.fillStyle='#d1b894';ctx.beginPath();ctx.moveTo(dx,dy+17);ctx.lineTo(dx,dy+5);ctx.quadraticCurveTo(dx+12,dy-9,dx+24,dy+5);ctx.lineTo(dx+24,dy+17);ctx.closePath();ctx.fill();
+          ctx.fillStyle='#758b84';ctx.fillRect(dx+4,dy+5,16,12);ctx.strokeStyle='#534d43';ctx.lineWidth=1.3;ctx.strokeRect(dx+4,dy+5,16,12);
+        }
+        for(let ch=0;ch<2;ch++){
+          const cx=bx+72+ch*128,cy=top-39-(ch%2)*7;
+          ctx.fillStyle='#66584a';ctx.fillRect(cx,cy,12,25);ctx.fillRect(cx-3,cy,18,4);
+          for(let puff=0;puff<3;puff++){
+            const phase=(elapsed*.32+puff*.21+i*.09)%1;
+            const sx=cx+6+Math.sin(elapsed*.7+puff+i)*7+phase*8,sy=cy-5-phase*33;
+            ctx.globalAlpha=(1-phase)*.21;ctx.fillStyle='#e8dfd1';ctx.beginPath();ctx.arc(sx,sy,4+phase*5,0,Math.PI*2);ctx.fill();
+          }
+          ctx.globalAlpha=1;
+        }
+        ctx.fillStyle='#5a4434';ctx.fillRect(bx+18,base-49,34,45);
+        ctx.fillStyle='#b89b70';ctx.fillRect(bx+15,base-53,40,5);
+        for(let v=0;v<2;v++){
+          const vx=bx+80+v*88;
+          ctx.fillStyle='#51473b';ctx.fillRect(vx,base-43,66,39);
+          ctx.fillStyle='#91a69f';ctx.fillRect(vx+4,base-39,58,31);
+          ctx.strokeStyle='#d4b77c';ctx.lineWidth=2;ctx.strokeRect(vx+4,base-39,58,31);
+          ctx.strokeStyle='#5e4d3d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(vx+33,base-39);ctx.lineTo(vx+33,base-8);ctx.stroke();
+        }
       }
-      for(let x=144;x<level.width;x+=480){
-        ctx.strokeStyle='#46534d';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,470);ctx.lineTo(x,255);ctx.stroke();
-        ctx.fillStyle='#d9b866';ctx.beginPath();ctx.arc(x,252,11,0,Math.PI*2);ctx.fill();
-      }
+      const ax=850;
+      ctx.fillStyle='#d2b58a';ctx.fillRect(ax-45,300,90,54);
+      ctx.fillStyle='#74624e';ctx.beginPath();ctx.moveTo(ax-70,302);ctx.lineTo(ax,266);ctx.lineTo(ax+70,302);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#d7bf91';ctx.fillRect(ax-17,222,34,79);
+      ctx.fillStyle='#5a5a4d';ctx.fillRect(ax-8,152,16,78);
+      ctx.fillStyle='#d0b06b';ctx.beginPath();ctx.moveTo(ax-8,152);ctx.lineTo(ax,75);ctx.lineTo(ax+8,152);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#d9b66d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ax,83);ctx.lineTo(ax,55);ctx.stroke();
+      ctx.fillStyle='#e6c578';ctx.beginPath();ctx.arc(ax,53,4,0,Math.PI*2);ctx.fill();
+      const dx=2020;
+      ctx.fillStyle='#b9a17c';ctx.fillRect(dx-94,294,188,61);
+      for(let c=0;c<11;c++){const cx=dx-82+c*16;ctx.fillStyle='#e0ceb0';ctx.fillRect(cx,245,5,53);ctx.fillStyle='#8c765e';ctx.fillRect(cx+5,245,2,53);}
+      ctx.fillStyle='#c8ad7b';ctx.fillRect(dx-88,238,176,9);
+      ctx.fillStyle='#8b7b62';ctx.beginPath();ctx.ellipse(dx,232,72,17,0,Math.PI,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#b99b63';ctx.beginPath();ctx.ellipse(dx,216,63,32,0,Math.PI,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#d0ad67';ctx.beginPath();ctx.ellipse(dx,215,58,28,0,Math.PI,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#9b8052';ctx.fillRect(dx-12,174,24,44);ctx.fillStyle='#d2b476';ctx.beginPath();ctx.arc(dx,173,10,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#c9a75f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(dx,164);ctx.lineTo(dx,145);ctx.moveTo(dx-6,151);ctx.lineTo(dx+6,151);ctx.stroke();
       ctx.restore();
     }
     // Тёплая виньетка и линия горизонта.
@@ -1623,8 +1711,8 @@
   function drawEnvironmentDetails(){
     const parallax=level.kind==='room'?.32:.48;
     const offset=camera*parallax;
-    const exitX=level.goal-camera;
-    const clear=(sx,half=42)=>Math.abs(sx-exitX)>half+112;
+    // Проверка в мировых координатах не меняется при прокрутке камеры.
+    const clear=(worldX,half=42)=>Math.abs(worldX-level.goal)>half+112;
     const occupied=[];
     ctx.save();
 
@@ -1632,7 +1720,7 @@
       // Картины — в простенках между окнами. Параллакс совпадает с окнами.
       for(let wx=168;wx<level.width;wx+=288){
         const sx=wx-offset;
-        if(!clear(sx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
+        if(!clear(wx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(40,28,21,.18)';ctx.beginPath();ctx.ellipse(0,254,45,7,0,0,Math.PI*2);ctx.fill();
         const frame=ctx.createLinearGradient(-38,120,38,250);
@@ -1651,7 +1739,7 @@
       }
       // Бра с пламенем, отражением и фигурными кронштейнами.
       for(let wx=108;wx<level.width;wx+=288){
-        const sx=wx-offset;if(!clear(sx,30)||!environmentSlotClear({x:wx-12,y:170,w:24,h:48},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,30)||!environmentSlotClear({x:wx-12,y:170,w:24,h:48},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.strokeStyle='#67472e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,173);ctx.lineTo(0,197);ctx.quadraticCurveTo(-8,202,-14,195);ctx.stroke();
         ctx.fillStyle='#ba9258';ctx.beginPath();ctx.moveTo(-17,199);ctx.quadraticCurveTo(0,186,17,199);ctx.lineTo(10,208);ctx.lineTo(-10,208);ctx.closePath();ctx.fill();
@@ -1661,7 +1749,7 @@
       }
       // Книжные шкафы с разноцветными томами, позолоченными корешками и фарфором.
       for(const wx of [480,1032,1584,2160]){
-        const sx=wx-offset;if(!clear(sx,88)||!environmentSlotClear({x:wx-72,y:302,w:144,h:84},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,88)||!environmentSlotClear({x:wx-72,y:302,w:144,h:84},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(40,28,21,.22)';ctx.beginPath();ctx.ellipse(0,391,65,7,0,0,Math.PI*2);ctx.fill();
         const wood=ctx.createLinearGradient(0,306,0,389);
@@ -1684,7 +1772,7 @@
     }else if(level.kind==='garden'){
       // Кованая ограда с пиками, завитками, розетками и девятью цветочными стеблями.
       for(const wx of [252,612,1008,1452,1908,2328,2736]){
-        const sx=wx-offset;if(!clear(sx,78)||!environmentSlotClear({x:wx-84,y:386,w:168,h:60},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,78)||!environmentSlotClear({x:wx-84,y:386,w:168,h:60},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.strokeStyle='#3f5942';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-68,408);ctx.lineTo(68,408);ctx.moveTo(-68,433);ctx.lineTo(68,433);ctx.stroke();
         ctx.strokeStyle='#b89a67';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-68,405);ctx.lineTo(68,405);ctx.stroke();
@@ -1706,7 +1794,7 @@
       }
       // Каменные чаши и садовые статуэтки.
       for(const wx of [816,1740,2556]){
-        const sx=wx-offset;if(!clear(sx,48)||!environmentSlotClear({x:wx-48,y:350,w:96,h:96},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,48)||!environmentSlotClear({x:wx-48,y:350,w:96,h:96},occupied))continue;
         ctx.fillStyle='rgba(39,44,31,.18)';ctx.beginPath();ctx.ellipse(sx,438,37,6,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#65513b';ctx.fillRect(sx-4,350,8,86);
         ctx.fillStyle='#b89a68';ctx.beginPath();ctx.ellipse(sx,348,34,8,0,0,Math.PI*2);ctx.fill();
@@ -1716,7 +1804,7 @@
       }
       // Кусты с ягодами и бабочки на ветру.
       for(const wx of [432,1248,2100,2592]){
-        const sx=wx-offset;if(!clear(sx,54)||!environmentSlotClear({x:wx-48,y:386,w:96,h:60},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,54)||!environmentSlotClear({x:wx-48,y:386,w:96,h:60},occupied))continue;
         ctx.fillStyle='#526e4a';
         for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(sx-26+i*13,397-(i%2)*8,15,11,.2*i,0,Math.PI*2);ctx.fill();}
         ctx.fillStyle='#9f5947';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(sx-20+i*10,393-(i%2)*7,2.2,0,Math.PI*2);ctx.fill();}
@@ -1731,7 +1819,7 @@
     }else{
       // Чугунные фонари со стеклянными плафонами и орнаментом.
       for(const wx of [336,888,1416,1980,2520,2952]){
-        const sx=wx-offset;if(!clear(sx,64)||!environmentSlotClear({x:wx-24,y:254,w:72,h:204},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,64)||!environmentSlotClear({x:wx-24,y:254,w:72,h:204},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(34,31,26,.17)';ctx.beginPath();ctx.ellipse(0,448,22,5,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#4a4b41';ctx.fillRect(-4,266,8,183);
@@ -1745,7 +1833,7 @@
       }
       // Маркизы, вывески и остеклённые витрины торговых домов.
       for(const wx of [528,1080,1632,2184,2760]){
-        const sx=wx-offset;if(!clear(sx,82)||!environmentSlotClear({x:wx-84,y:242,w:168,h:132},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,82)||!environmentSlotClear({x:wx-84,y:242,w:168,h:132},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='#74533b';roundRect(ctx,-70,283,140,12,2,ctx.fillStyle,'#cfb37a');
         const awning=['#8c4f43','#64745c','#8a684a'][Math.floor(wx/530)%3];
@@ -1764,7 +1852,7 @@
       }
       // Каменные балконы с ажурными решётками и розетками.
       for(const wx of [720,1536,2376]){
-        const sx=wx-offset;if(!clear(sx,56)||!environmentSlotClear({x:wx-60,y:194,w:120,h:48},occupied))continue;
+        const sx=wx-offset;if(!clear(wx,56)||!environmentSlotClear({x:wx-60,y:194,w:120,h:48},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='#51483b';ctx.fillRect(-48,203,96,7);ctx.fillStyle='#72604c';ctx.fillRect(-53,194,106,7);
         ctx.strokeStyle='#66503b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-38,203);ctx.lineTo(-38,235);ctx.moveTo(38,203);ctx.lineTo(38,235);ctx.stroke();
@@ -1777,7 +1865,7 @@
 
     // Передняя полоса: половицы, садовая дорожка или гранитная мостовая.
     for(let wx=Math.floor(camera/96)*96;wx<camera+W+120;wx+=96){
-      const sx=wx-camera;if(!clear(sx,48))continue;
+      const sx=wx-camera;if(!clear(wx,48))continue;
       if(level.kind==='room'){
         ctx.strokeStyle='rgba(39,27,19,.25)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(sx,477);ctx.lineTo(sx-12,539);ctx.stroke();
         ctx.strokeStyle='rgba(225,193,135,.10)';ctx.beginPath();ctx.moveTo(sx+3,478);ctx.lineTo(sx-7,535);ctx.stroke();
@@ -2390,9 +2478,73 @@
     ctx.restore();
   }
 
+  function drawSleepingOblomov(){
+    if(!wakeState)return;
+    if(!oblomovAtlasReady){drawSleepingOblomovVector();return;}
+    const t=wakeState.time;
+    const stages=[
+      {at:0.00,frame:0,cx:126,bottom:444,size:136},
+      {at:0.82,frame:1,cx:128,bottom:444,size:136},
+      {at:1.64,frame:2,cx:136,bottom:444,size:128},
+      {at:2.46,frame:3,cx:150,bottom:446,size:122},
+      {at:3.28,frame:4,cx:171,bottom:451,size:116},
+      {at:4.10,frame:5,cx:207,bottom:462,size:110},
+      {at:4.92,frame:6,cx:245,bottom:470,size:106},
+      {at:5.74,frame:7,cx:276,bottom:470,size:106}
+    ];
+    let i=0;while(i<stages.length-1&&t>=stages[i+1].at)i++;
+    const a=stages[i],b=stages[Math.min(i+1,stages.length-1)];
+    const blend=Math.max(0,Math.min(1,(t-a.at)/Math.max(.001,b.at-a.at)));
+    const ease=blend*blend*(3-2*blend);
+    const cx=a.cx+(b.cx-a.cx)*ease,bottom=a.bottom+(b.bottom-a.bottom)*ease,size=a.size+(b.size-a.size)*ease;
+    const x=cx-camera-size/2,y=bottom-size;
+    ctx.save();
+    const glow=ctx.createRadialGradient(cx-camera-6,bottom-62,8,cx-camera-6,bottom-62,118);
+    glow.addColorStop(0,'rgba(255,224,153,.30)');glow.addColorStop(1,'rgba(255,224,153,0)');
+    ctx.fillStyle=glow;ctx.fillRect(cx-camera-138,bottom-190,276,220);
+    ctx.fillStyle='rgba(36,27,19,.22)';ctx.beginPath();ctx.ellipse(cx-camera,bottom-2,Math.max(28,size*.40),5,0,0,Math.PI*2);ctx.fill();
+    drawOblomovAtlasFrame(a.frame,x,y,size,size,1-ease);
+    if(i<stages.length-1)drawOblomovAtlasFrame(b.frame,x,y,size,size,ease);
+    const slip=Math.max(0,Math.min(1,(t-1.6)/3.2));
+    if(t<5.05){
+      const qx=cx-camera+14+slip*28,qy=bottom-53+slip*20;
+      const quilt=ctx.createLinearGradient(qx-35,qy-10,qx+42,qy+32);
+      quilt.addColorStop(0,'#a85b4e');quilt.addColorStop(.52,'#69363c');quilt.addColorStop(1,'#3b2a31');
+      ctx.fillStyle=quilt;ctx.strokeStyle='#d5b477';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(qx-39,qy-13);ctx.quadraticCurveTo(qx-4,qy-25,qx+32,qy-8);ctx.quadraticCurveTo(qx+53,qy+7,qx+49,qy+28);ctx.quadraticCurveTo(qx+3,qy+41,qx-39,qy+17);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.strokeStyle='rgba(237,201,142,.65)';ctx.lineWidth=1;
+      for(let n=0;n<4;n++){ctx.beginPath();ctx.moveTo(qx-30+n*20,qy-7);ctx.quadraticCurveTo(qx-18+n*20,qy+9,qx-23+n*20,qy+24);ctx.stroke();}
+      for(let n=0;n<5;n++){ctx.fillStyle='#e1c38a';ctx.beginPath();ctx.arc(qx-27+n*18,qy+7+Math.sin(t*3+n)*1.5,1.8,0,Math.PI*2);ctx.fill();}
+    }
+    for(let n=0;n<7;n++){
+      const phase=(t*.42+n*.147)%1,dx=cx-camera-58+n*18+Math.sin(t*1.6+n)*5,dy=bottom-116-phase*68;
+      ctx.globalAlpha=(1-phase)*.48;ctx.fillStyle='#fff0c8';ctx.beginPath();ctx.arc(dx,dy,1.2+(n%3)*.45,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawOblomovGameSprite(p){
+    const speed=Math.abs(p.vx||0);
+    let frame=8;
+    if(p.hurtAnim>0)frame=15;
+    else if(p.crouching)frame=14;
+    else if(!p.grounded)frame=p.vy<0?12:13;
+    else if(speed>112)frame=11;
+    else if(speed>24)frame=(Math.floor((p.anim||0)*1.3)%2)?9:10;
+    const size=p.crouching?94:108,cx=p.x+p.w/2-camera,bottom=p.y+p.h;
+    const bob=p.grounded&&speed>24?Math.sin((p.anim||0)*1.3)*2.1:(!p.grounded?Math.sin(elapsed*7)*1.3:0);
+    ctx.save();ctx.fillStyle='rgba(35,27,20,.25)';
+    ctx.beginPath();ctx.ellipse(cx,p.y+p.h+3,p.grounded?22:14,4,0,0,Math.PI*2);ctx.fill();
+    const scale=p.collectAnim>0?1+.045*Math.sin((1-p.collectAnim/.58)*Math.PI):1,drawSize=size*scale;
+    drawOblomovAtlasFrame(frame,cx-drawSize/2,bottom-drawSize+bob,drawSize,drawSize,1,p.face<0);
+    ctx.restore();
+  }
+
   function drawPlayer(){
     if(wakeState){drawSleepingOblomov();return;}
-    const p=player;const x=p.x-camera;const y=p.y;
+    const p=player;
+    if(oblomovAtlasReady&&!p.blanketActive){drawOblomovGameSprite(p);return;}
+    const x=p.x-camera;const y=p.y;
     const collect=p.collectAnim>0 ? Math.sin((1-p.collectAnim/.58)*Math.PI) : 0;
     const hurt=p.hurtAnim>0 ? Math.sin((1-p.hurtAnim/.62)*Math.PI) : 0;
     if(!p.blanketActive && p.invuln>0 && Math.floor(elapsed*13)%2===0 && hurt<.08)return;
@@ -3341,7 +3493,7 @@
     ctx.restore();
   }
 
-  function drawSleepingOblomov(){
+  function drawSleepingOblomovVector(){
     if(!wakeState)return;
     const t=wakeState.time;
     const breathe=Math.sin(t*3.4)*1.5;

@@ -23,6 +23,13 @@
   const modalExtraActions = document.getElementById('modalExtraActions');
   const secondaryActionOne = document.getElementById('secondaryActionOne');
   const secondaryActionTwo = document.getElementById('secondaryActionTwo');
+  const resultSavePanel = document.getElementById('resultSavePanel');
+  const playerNameInput = document.getElementById('playerNameInput');
+  const saveResultButton = document.getElementById('saveResultButton');
+  const resultScorePreview = document.getElementById('resultScorePreview');
+  const resultSaveStatus = document.getElementById('resultSaveStatus');
+  const leaderboardPanel = document.getElementById('leaderboardPanel');
+  const leaderboardBody = document.getElementById('leaderboardBody');
 
   const W = 960, H = 540;
   const FLOOR = 470;
@@ -33,6 +40,7 @@
   let lives = 4;
   let totalCoins = 0;
   let levelCoins = 0;
+  let enemyStomps = 0;
   let difficultyId = 'medium';
   let camera = 0;
   let lastTime = 0;
@@ -44,6 +52,7 @@
   let toastTimer = 0;
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
+  const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
   let soundEnabled = true;
   let audioContext = null;
   let musicTimer = null;
@@ -53,9 +62,22 @@
   function getAudioContext() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    if (!audioContext) audioContext = new AudioCtx();
-    if (audioContext.state === 'suspended') audioContext.resume();
+    if (!audioContext || audioContext.state === 'closed') audioContext = new AudioCtx();
     return audioContext;
+  }
+
+  function resumeAudioFromGesture() {
+    if (!soundEnabled) return;
+    const context = getAudioContext();
+    if (!context || context.state === 'running') return;
+    try {
+      const resumed = context.resume();
+      if (resumed && typeof resumed.then === 'function') {
+        resumed.then(() => {
+          if (context.state === 'running' && mode === 'playing' && musicTimer === null) startMusic();
+        }).catch(() => {});
+      }
+    } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
   }
 
   function playTone(frequency, start, duration, wave='sine', volume=.025) {
@@ -99,14 +121,35 @@
   }
 
   function startMusic(restartTheme=false) {
-    if (!soundEnabled) return;
+    if (!soundEnabled || mode !== 'playing') return;
     if (musicTimer !== null && !restartTheme) return;
     if (musicTimer !== null) stopMusic();
-    if (!getAudioContext()) return;
-    musicBeat = 0;
-    nextMusicBeat = audioContext.currentTime + .08;
-    scheduleMusicBeat();
-    musicTimer = window.setInterval(scheduleMusicBeat, 90);
+    const context = getAudioContext();
+    if (!context) {
+      showToast('Браузер не поддерживает Web Audio API', 2.2);
+      return;
+    }
+    const begin = () => {
+      if (!soundEnabled || mode !== 'playing' || musicTimer !== null) return;
+      musicBeat = 0;
+      nextMusicBeat = context.currentTime + .08;
+      scheduleMusicBeat();
+      musicTimer = window.setInterval(scheduleMusicBeat, 90);
+    };
+    if (context.state === 'running') {
+      begin();
+    } else {
+      try {
+        const resumed = context.resume();
+        if (resumed && typeof resumed.then === 'function') {
+          resumed.then(begin).catch(() => showToast('Разрешите звук для этой страницы в браузере', 2.4));
+        } else if (context.state === 'running') {
+          begin();
+        }
+      } catch (_) {
+        showToast('Разрешите звук для этой страницы в браузере', 2.4);
+      }
+    }
   }
 
   function stopMusic() {
@@ -186,10 +229,11 @@
     } catch (_) { return null; }
   }
   function saveProgress() {
-    // Сохраняем контрольную главу и счёт, как в предыдущей версии.
-    // При загрузке текущая глава создаётся заново: монеты и противники появляются снова.
+    // Сохраняем время и дополнительные показатели прохождения вместе с контрольной главой.
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ levelIndex, totalCoins, levelCoins, lives, difficultyId, savedAt: Date.now() }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        levelIndex, totalCoins, levelCoins, enemyStomps, elapsed, lives, difficultyId, savedAt: Date.now()
+      }));
     } catch (_) { /* Например, приватный режим может запрещать localStorage. */ }
   }
   function clearProgress() {
@@ -203,6 +247,8 @@
     difficultySelect.value = difficultyId; updateDifficultyDescription();
     totalCoins = Math.max(0, Number(saved.totalCoins) || 0);
     levelCoins = Math.max(0, Number(saved.levelCoins) || 0);
+    enemyStomps = Math.max(0, Number(saved.enemyStomps) || 0);
+    elapsed = Math.max(0, Number(saved.elapsed) || 0);
     // После загрузки сохранённой главы игрок получает полный запас для выбранной сложности.
     lives = DIFFICULTIES[difficultyId].startingLives;
     camera = 0; particles = [];
@@ -235,56 +281,120 @@
     };
   }
 
+  function hazardVisualBounds(h, kind) {
+    if (kind === 'room') return {x:h.x-5,y:h.y-32,w:h.w+10,h:h.h+49};
+    if (kind === 'garden') return {x:h.x-11,y:h.y-38,w:h.w+22,h:h.h+46};
+    return {x:h.x-7,y:h.y-28,w:h.w+14,h:h.h+39};
+  }
+
+  function expandRect(rect, padding=0) {
+    return {x:rect.x-padding,y:rect.y-padding,w:rect.w+padding*2,h:rect.h+padding*2};
+  }
+
+  function placeHazardsSafely(layout, kind, platforms, enemies, goal, settings) {
+    const floors = platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
+    const raisedPlatforms = platforms.filter(p=>p.y!==FLOOR);
+    const placed = [];
+    for (const raw of layout) {
+      const width = Math.max(26,Math.round(raw.w*settings.hazardScale));
+      const targetX = raw.x+(raw.w-width)/2;
+      const home = floors.find(p=>targetX+width/2>=p.x && targetX+width/2<=p.x+p.w);
+      const preferredFloors = home ? [home,...floors.filter(p=>p!==home)] : floors;
+      const candidates = [];
+      for (const floor of preferredFloors) {
+        const minX = Math.ceil(floor.x+18);
+        const maxX = Math.floor(floor.x+floor.w-width-18);
+        for(let x=minX;x<=maxX;x+=8)candidates.push({x,floor});
+      }
+      candidates.sort((a,b)=>Math.abs(a.x-targetX)-Math.abs(b.x-targetX));
+      let chosen = null;
+      for (const candidate of candidates) {
+        const h = {...raw,x:candidate.x,w:width};
+        const visual = hazardVisualBounds(h,kind);
+        if (raisedPlatforms.some(platform=>rects(visual,platform))) continue;
+        if (placed.some(other=>rects(expandRect(visual,18),hazardVisualBounds(other,kind)))) continue;
+        if (enemies.some(enemy=>rects(expandRect(visual,4),{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h}))) continue;
+        if (goal && rects(expandRect(visual,10),{x:goal-46,y:335,w:92,h:135})) continue;
+        chosen=h;
+        break;
+      }
+      if (chosen) placed.push(chosen);
+    }
+    return placed;
+  }
+
+  function placeCoinsSafely(sourceCoins, platforms, hazards, enemies, kind, goal) {
+    const placed = [];
+    const obstacleBounds = hazards.map(h=>hazardVisualBounds(h,kind));
+    for (let i=0;i<sourceCoins.length;i++) {
+      const [originalX,y] = sourceCoins[i];
+      const r=10;
+      const coinBoxAt=x=>({x:x-r-3,y:y-r-3,w:(r+3)*2,h:(r+3)*2});
+      const supportPlatforms=platforms.filter(p=>p.y>=y+r && p.y-(y+r)<=82);
+      const candidateXs=[];
+      for(const platform of supportPlatforms){
+        const minX=Math.ceil(platform.x+r+4);
+        const maxX=Math.floor(platform.x+platform.w-r-4);
+        for(let x=minX;x<=maxX;x+=8)candidateXs.push(x);
+      }
+      const unique=[...new Set(candidateXs)];
+      unique.sort((a,b)=>Math.abs(a-originalX)-Math.abs(b-originalX));
+      let chosen=null;
+      for(const x of unique){
+        const box=coinBoxAt(x);
+        if(platforms.some(platform=>rects(box,platform)))continue;
+        if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
+        if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
+        if(enemies.some(enemy=>rects(box,{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h})))continue;
+        if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
+        chosen=x;
+        break;
+      }
+      if(chosen===null){
+        for(let x=r+8;x<Math.max(r+8,Math.max(...platforms.map(p=>p.x+p.w))-r);x+=8){
+          const box=coinBoxAt(x);
+          if(platforms.some(platform=>rects(box,platform)))continue;
+          if(obstacleBounds.some(obstacle=>rects(box,obstacle)))continue;
+          if(placed.some(coin=>rects(box,coinBoxAt(coin.x))))continue;
+          if(enemies.some(enemy=>rects(box,{x:enemy.x,y:enemy.y,w:enemy.w,h:enemy.h})))continue;
+          if(goal && rects(box,{x:goal-42,y:335,w:84,h:135}))continue;
+          chosen=x;break;
+        }
+      }
+      if(chosen!==null)placed.push({x:chosen,y,r,collected:false,phase:i*.7});
+    }
+    return placed;
+  }
+
   function makeLevel(index) {
     const src = LEVELS[index];
     const settings = DIFFICULTIES[difficultyId] || DIFFICULTIES.medium;
     const platforms = src.platforms.map(p => ({...p}));
-
-    // На высокой сложности безопасные участки между наземными платформами становятся короче.
-    // На лёгкой — наоборот, небольшие мостики расширяют площадки.
     const floorPlatforms = platforms.filter(p => p.y === FLOOR).sort((a,b) => a.x-b.x);
     for (let i=0; i<floorPlatforms.length-1; i++) {
       const left = floorPlatforms[i], right = floorPlatforms[i+1];
       const adjustment = settings.gapDelta / 2;
-      left.w = Math.max(80, left.w - adjustment);
+      left.w = Math.max(80,left.w-adjustment);
       right.x += adjustment;
     }
 
-    // У каждого мира собственная схема препятствий для каждого режима сложности.
-    // Дополнительно ширина препятствий масштабируется настройкой выбранного режима.
-    const hazardLayout = (src.hazardsByDifficulty && src.hazardsByDifficulty[difficultyId]) || src.hazards;
-    const hazards = hazardLayout.map(h => {
-      const width = Math.max(26, Math.round(h.w * settings.hazardScale));
-      return {...h, x: h.x + (h.w-width)/2, w: width};
+    const enemyCount = Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
+    const enemies = Array.from({length:enemyCount},(_,i)=>{
+      const base=src.enemies[i%src.enemies.length];
+      const layer=Math.floor(i/src.enemies.length);
+      const range=Math.max(1,base.max-base.min-36);
+      const x=layer===0?base.x:base.min+18+((layer%2===1)?range*.68:range*.34);
+      return {...base,x:Math.max(base.min,Math.min(base.max-18,x)),
+        y:base.type==='bee'?390:FLOOR-33,w:base.type==='cab'?51:39,
+        h:base.type==='bee'?26:34,dir:(i%2)?-1:1,alive:true,phase:i*1.7};
     });
-    const enemyCount = Math.max(1, Math.round(src.enemies.length * settings.enemyMultiplier));
-    const enemies = Array.from({length: enemyCount}, (_, i) => {
-      const base = src.enemies[i % src.enemies.length];
-      const layer = Math.floor(i / src.enemies.length);
-      const range = Math.max(1, base.max - base.min - 36);
-      const x = layer === 0 ? base.x : base.min + 18 + ((layer % 2 === 1) ? range * .68 : range * .34);
-      return {
-        ...base,
-        x: Math.max(base.min, Math.min(base.max-18, x)),
-        y: base.type==='bee' ? 390 : FLOOR-33,
-        w: base.type==='cab' ? 51 : 39,
-        h: base.type==='bee' ? 26 : 34,
-        dir: (i%2) ? -1 : 1,
-        alive: true,
-        phase: i*1.7
-      };
-    });
-    const boss = index === LEVELS.length - 1 ? createFinalBoss() : null;
-    // В третьем мире вход в дверь ведёт на арену. После победы та же дверь становится выходом.
-    if (boss) boss.triggerX = src.goal;
-    return {
-      ...src,
-      platforms,
-      coins: src.coins.map((c,i) => ({x:c[0],y:c[1],r:10,collected:false,phase:i*.7})),
-      enemies,
-      hazards,
-      boss
-    };
+
+    const hazardLayout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards;
+    const hazards=placeHazardsSafely(hazardLayout,src.kind,platforms,enemies,src.kind==='city'?src.goal:null,settings);
+    const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,src.kind==='city'?src.goal:null);
+    const boss=index===LEVELS.length-1?createFinalBoss():null;
+    if(boss)boss.triggerX=src.goal;
+    return {...src,platforms,coins,enemies,hazards,boss};
   }
 
   function resetPlayer() {
@@ -296,7 +406,7 @@
     // Берём выбранный режим непосредственно перед новой игрой.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress();
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; camera=0; particles=[];
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; camera=0; particles=[];
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     saveProgress();
     startMusic(true);
@@ -316,6 +426,8 @@
     modalKicker.textContent=kicker; modalTitle.textContent=title; modalText.textContent=text;
     mainAction.textContent=button; modalNote.textContent=note||'';
     difficultyPicker.hidden = !showDifficulty;
+    resultSavePanel.hidden = true;
+    leaderboardPanel.hidden = true;
     configureModalActions([]);
     mainAction.onclick=action; overlay.classList.remove('hidden');
   }
@@ -344,20 +456,116 @@
       updateDifficultyDescription();
       const savedLevelName = LEVELS[saved.levelIndex].name;
       showOverlay('Главное меню','С возвращением, Илья Ильич!','Сохранённый прогресс находится на главе «'+savedLevelName+'». Можно продолжить прохождение или начать новую игру.','Продолжить игру','Выберите сложность для новой игры; продолжение использует сохранённый режим.',resumeGame,true);
-      configureModalActions([{label:'Начать новую игру',action:startGame}]);
+      configureModalActions([{label:'Начать новую игру',action:startGame},{label:'Таблица результатов',action:showLeaderboard}]);
     } else {
       showOverlay('Главное меню','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
+      configureModalActions([{label:'Таблица результатов',action:showLeaderboard}]);
     }
   }
+
+  function readLeaderboard() {
+    try {
+      const records=JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]');
+      return Array.isArray(records)?records.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(Number(r.score))):[];
+    } catch (_) { return []; }
+  }
+
+  function formatRunTime(seconds) {
+    const total=Math.max(0,Math.floor(Number(seconds)||0));
+    const hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),secs=total%60;
+    const mm=String(minutes).padStart(2,'0'),ss=String(secs).padStart(2,'0');
+    return hours?hours+':'+mm+':'+ss:mm+':'+ss;
+  }
+
+  function calculateRunScore() {
+    const timeBonus=Math.max(0,3600-Math.floor(elapsed)*6);
+    return 1000 + totalCoins*100 + enemyStomps*50 + lives*250 + timeBonus;
+  }
+
+  function renderLeaderboard() {
+    leaderboardBody.textContent='';
+    const records=readLeaderboard().sort((a,b)=>
+      Number(b.score)-Number(a.score) ||
+      Number(a.timeSeconds)-Number(b.timeSeconds) ||
+      Number(b.coins)-Number(a.coins)
+    ).slice(0,20);
+    if(!records.length){
+      const row=document.createElement('tr');
+      const cell=document.createElement('td');
+      cell.colSpan=5;cell.className='leaderboard-empty';
+      cell.textContent='Пока нет сохранённых результатов. Пройдите игру и запишите свой первый результат!';
+      row.appendChild(cell);leaderboardBody.appendChild(row);
+      return;
+    }
+    records.forEach((record,index)=>{
+      const row=document.createElement('tr');
+      const values=[String(index+1),record.name,Number(record.score).toLocaleString('ru-RU'),String(Number(record.coins)||0),formatRunTime(record.timeSeconds)];
+      values.forEach(value=>{
+        const cell=document.createElement('td');
+        cell.textContent=value;
+        row.appendChild(cell);
+      });
+      leaderboardBody.appendChild(row);
+    });
+  }
+
+  function showLeaderboard() {
+    mode='menu';
+    keys.clear();jumpQueued=false;stopMusic();
+    renderLeaderboard();
+    showOverlay('Лучшие прохождения','Таблица результатов','Результаты отсортированы по очкам; при равенстве выше место у более быстрого прохождения.','Главное меню','Очки: победа + монеты + прыжки на противниках + оставшиеся жизни + бонус за время.',showMainMenu);
+    leaderboardPanel.hidden=false;
+  }
+
+  function saveRunResult() {
+    const name=playerNameInput.value.trim().replace(/\s+/g,' ');
+    if(name.length<2||name.length>20||!/[\p{L}\p{N}]/u.test(name)){
+      resultSaveStatus.textContent='Введите имя длиной от 2 до 20 символов.';
+      resultSaveStatus.classList.add('error');
+      playerNameInput.focus();
+      return;
+    }
+    const timeSeconds=Math.round(elapsed);
+    const timeBonus=Math.max(0,3600-Math.floor(elapsed)*6);
+    const score=calculateRunScore();
+    const record={name,score,coins:totalCoins,enemyStomps,lives,timeSeconds,difficulty:difficultyId,createdAt:Date.now(),timeBonus};
+    try {
+      const records=readLeaderboard();
+      records.push(record);
+      records.sort((a,b)=>Number(b.score)-Number(a.score)||Number(a.timeSeconds)-Number(b.timeSeconds));
+      localStorage.setItem(LEADERBOARD_KEY,JSON.stringify(records.slice(0,100)));
+      const position=records.findIndex(item=>item===record)+1;
+      resultSaveStatus.textContent=position<=20?'Результат сохранён — место в таблице: '+position+'.':'Результат сохранён. Пока он за пределами первой двадцатки.';
+      resultSaveStatus.classList.remove('error');
+      saveResultButton.disabled=true;
+      saveResultButton.textContent='Сохранено';
+    } catch (_) {
+      resultSaveStatus.textContent='Не удалось сохранить результат: браузер запретил запись данных.';
+      resultSaveStatus.classList.add('error');
+    }
+  }
+
   function showEnd(win) {
     if (win) {
       clearProgress(); stopMusic(); playSound('win');
-      showOverlay('Финал путешествия','Илья Ильич наконец проснулся!','Вы победили Великую Обломовщину, добрались до выхода и собрали '+totalCoins+' монет. Даже самый неторопливый герой способен на большое приключение.','Сыграть ещё раз','Конец путешествия · Но не конец истории',startGame);
+      const score=calculateRunScore();
+      showOverlay('Финал путешествия','Илья Ильич наконец проснулся!',
+        'Вы победили Великую Обломовщину! Собрано монет: '+totalCoins+'. Побеждено противников прыжком: '+enemyStomps+'. Время: '+formatRunTime(elapsed)+'. Предварительный результат: '+score+' очков.',
+        'Сыграть ещё раз','Формула: 1000 за победу + 100 за монету + 50 за противника + 250 за жизнь + бонус за время.',startGame);
+      configureModalActions([{label:'Главное меню',action:showMainMenu}]);
+      playerNameInput.value='';
+      saveResultButton.disabled=false;
+      saveResultButton.textContent='Сохранить результат';
+      resultSaveStatus.textContent='';
+      resultSaveStatus.classList.remove('error');
+      resultScorePreview.textContent='Время: '+formatRunTime(elapsed)+' · Монеты: '+totalCoins+' · Очки: '+score;
+      resultSavePanel.hidden=false;
     } else {
       playSound('lose');
       stopMusic();
       clearProgress();
       showOverlay('Путешествие окончено','Одеяло оказалось сильнее…','Все жизни потрачены. Путешествие окончено: новая попытка начнётся с первого уровня. За это прохождение собрано монет: '+totalCoins+'.','Начать заново','Поражение · Прогресс прохождения сброшен',startGame);
+      configureModalActions([{label:'Главное меню',action:showMainMenu}]);
     }
   }
 
@@ -946,7 +1154,7 @@
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;totalCoins+=2;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
+        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Отлично! +2 очка за прыжок сверху',1.25);}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -1208,52 +1416,64 @@
       if(x+h.w<0||x>W)continue;
       ctx.save();
       if(level.kind==='room'){
-        // В комнате путь перекрывает низкая резная балка старой мебели.
-        const wood=ctx.createLinearGradient(0,h.y-18,0,h.y+8);
-        wood.addColorStop(0,'#a77b48');wood.addColorStop(.45,'#765033');wood.addColorStop(1,'#432f24');
-        ctx.fillStyle='rgba(20,18,14,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
-        roundRect(ctx,x+5,h.y-9,7,h.h+12,3,'#513a28','#2f261d');
-        roundRect(ctx,x+h.w-12,h.y-9,7,h.h+12,3,'#513a28','#2f261d');
-        roundRect(ctx,x+1,h.y-19,h.w-2,18,5,wood,'#38291f');
-        roundRect(ctx,x+5,h.y+1,h.w-10,8,3,'#5b3b27','#30241c');
-        ctx.strokeStyle='rgba(231,190,126,.75)';ctx.lineWidth=1.5;
-        ctx.beginPath();ctx.moveTo(x+10,h.y-12);ctx.lineTo(x+h.w-10,h.y-12);ctx.moveTo(x+12,h.y+4);ctx.lineTo(x+h.w-12,h.y+4);ctx.stroke();
-        for(let xx=x+15;xx<x+h.w-12;xx+=22){ctx.fillStyle='#d4ad70';ctx.beginPath();ctx.arc(xx,h.y-10,2,0,Math.PI*2);ctx.fill();}
-        ctx.fillStyle='#ead4a6';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('БЕРЕГИСЬ',x+h.w/2,h.y-23);
+        // Низкий балдахин: тяжёлая бархатная драпировка вместо резной балки.
+        const post=ctx.createLinearGradient(0,h.y-15,0,h.y+h.h+15);
+        post.addColorStop(0,'#8e6840');post.addColorStop(.48,'#5c3c2b');post.addColorStop(1,'#30241e');
+        ctx.fillStyle='rgba(27,20,16,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.53,5,0,0,Math.PI*2);ctx.fill();
+        roundRect(ctx,x+4,h.y-8,8,h.h+24,2,post,'#2e241d');
+        roundRect(ctx,x+h.w-12,h.y-8,8,h.h+24,2,post,'#2e241d');
+        const cloth=ctx.createLinearGradient(0,h.y-31,0,h.y-5);
+        cloth.addColorStop(0,'#874b42');cloth.addColorStop(.55,'#60352f');cloth.addColorStop(1,'#3f2925');
+        ctx.fillStyle=cloth;ctx.strokeStyle='#d4b477';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+2,h.y-29);ctx.lineTo(x+h.w-2,h.y-29);
+        ctx.quadraticCurveTo(x+h.w-7,h.y-10,x+h.w-19,h.y-8);
+        ctx.quadraticCurveTo(x+h.w*.68,h.y-17,x+h.w*.5,h.y-7);
+        ctx.quadraticCurveTo(x+h.w*.32,h.y-17,x+19,h.y-8);
+        ctx.quadraticCurveTo(x+7,h.y-10,x+2,h.y-29);
+        ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle='rgba(242,211,155,.85)';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+8,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-2,x+h.w-8,h.y-13);ctx.stroke();
+        for(const tasselX of [x+17,x+h.w-17]){
+          ctx.strokeStyle='#d5b675';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tasselX,h.y-7);ctx.lineTo(tasselX,h.y+7);ctx.stroke();
+          ctx.fillStyle='#d5b675';ctx.beginPath();ctx.arc(tasselX,h.y+9,3,0,Math.PI*2);ctx.fill();
+        }
+        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ПРИГНИСЬ',x+h.w/2,h.y-36);
       }else if(level.kind==='garden'){
-        // В Обломовке путь перегораживает тяжёлая низкая ветвь с листьями и свисающими лозами.
+        // В Обломовке низко нависает старая тяжёлая ветвь.
         ctx.fillStyle='rgba(24,38,23,.22)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.54,5,0,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#533d28';ctx.lineWidth=14;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(x-3,h.y-9);ctx.quadraticCurveTo(x+h.w*.46,h.y-28,x+h.w+3,h.y-6);ctx.stroke();
-        ctx.strokeStyle='#9b7442';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(x+4,h.y-13);ctx.quadraticCurveTo(x+h.w*.5,h.y-31,x+h.w-2,h.y-11);ctx.stroke();
+        ctx.strokeStyle='#533d28';ctx.lineWidth=15;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(x-8,h.y-10);ctx.quadraticCurveTo(x+h.w*.46,h.y-34,x+h.w+8,h.y-7);ctx.stroke();
+        ctx.strokeStyle='#a47b48';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(x+1,h.y-16);ctx.quadraticCurveTo(x+h.w*.5,h.y-37,x+h.w-1,h.y-14);ctx.stroke();
         const leafCount=Math.max(3,Math.floor(h.w/18));
         for(let i=0;i<leafCount;i++){
-          const lx=x+9+i*(h.w-18)/Math.max(1,leafCount-1);
-          const ly=h.y-12-Math.sin(i*.8)*7;
-          ctx.fillStyle=i%2?'#58794a':'#78935a';
-          ctx.beginPath();ctx.ellipse(lx,ly,10,5,(i%2?.45:-.45),0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='rgba(205,211,143,.55)';ctx.lineWidth=1;
-          ctx.beginPath();ctx.moveTo(lx-5,ly);ctx.lineTo(lx+5,ly);ctx.stroke();
+          const lx=x+8+i*(h.w-16)/Math.max(1,leafCount-1),ly=h.y-18-Math.sin(i*.8)*8;
+          ctx.fillStyle=i%2?'#58794a':'#78935a';ctx.beginPath();ctx.ellipse(lx,ly,10,5,(i%2?.45:-.45),0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='rgba(205,211,143,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(lx-5,ly);ctx.lineTo(lx+5,ly);ctx.stroke();
         }
         ctx.strokeStyle='#6b8a52';ctx.lineWidth=3;
         for(const vx of [x+14,x+h.w-14]){
-          ctx.beginPath();ctx.moveTo(vx,h.y-6);ctx.quadraticCurveTo(vx-5,h.y+5,vx+2,h.y+h.h+5);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(vx,h.y-7);ctx.quadraticCurveTo(vx-5,h.y+5,vx+2,h.y+h.h+4);ctx.stroke();
           ctx.fillStyle='#759357';ctx.beginPath();ctx.ellipse(vx+2,h.y+h.h,5,8,.35,0,Math.PI*2);ctx.fill();
         }
       }else{
-        // На Невском низкая металлическая перекладина строительных лесов.
-        const metal=ctx.createLinearGradient(0,h.y-15,0,h.y+6);
-        metal.addColorStop(0,'#9aa49c');metal.addColorStop(.48,'#58635e');metal.addColorStop(1,'#303a37');
-        ctx.fillStyle='rgba(15,20,20,.25)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+5,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
-        roundRect(ctx,x+6,h.y-10,7,h.h+13,2,'#45514d','#202a27');
-        roundRect(ctx,x+h.w-13,h.y-10,7,h.h+13,2,'#45514d','#202a27');
-        roundRect(ctx,x+1,h.y-17,h.w-2,16,3,metal,'#252e2b');
-        ctx.save();ctx.beginPath();ctx.rect(x+5,h.y-14,h.w-10,9);ctx.clip();
-        for(let sx=x-12;sx<x+h.w+12;sx+=17){ctx.strokeStyle='#e2b24e';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(sx,h.y-14);ctx.lineTo(sx+13,h.y-5);ctx.stroke();}
-        ctx.restore();
-        for(const bx of [x+10,x+h.w-10]){ctx.fillStyle='#e0b65f';ctx.beginPath();ctx.arc(bx,h.y-7,2.4,0,Math.PI*2);ctx.fill();}
-        ctx.fillStyle='#f1d39a';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('РЕМОНТ',x+h.w/2,h.y-22);
+        // На Невском — временные деревянные леса: брус, жерди и верёвочные узлы.
+        const timber=ctx.createLinearGradient(0,h.y-20,0,h.y+h.h+16);
+        timber.addColorStop(0,'#b58a54');timber.addColorStop(.5,'#805b37');timber.addColorStop(1,'#4c3928');
+        ctx.fillStyle='rgba(20,19,15,.24)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.53,5,0,0,Math.PI*2);ctx.fill();
+        roundRect(ctx,x+5,h.y-12,9,h.h+25,2,timber,'#392b20');
+        roundRect(ctx,x+h.w-14,h.y-12,9,h.h+25,2,timber,'#392b20');
+        roundRect(ctx,x+1,h.y-23,h.w-2,17,3,timber,'#382a1e');
+        ctx.strokeStyle='#d6b17b';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+8,h.y-15);ctx.lineTo(x+h.w-8,h.y-15);ctx.stroke();
+        for(const tieX of [x+10,x+h.w-10]){
+          ctx.strokeStyle='#c9ad78';ctx.lineWidth=3;
+          ctx.beginPath();ctx.moveTo(tieX-5,h.y-10);ctx.lineTo(tieX+5,h.y-1);ctx.moveTo(tieX+5,h.y-10);ctx.lineTo(tieX-5,h.y-1);ctx.stroke();
+          ctx.strokeStyle='#e3cda0';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(tieX,h.y-6,5,0,Math.PI*2);ctx.stroke();
+        }
+        ctx.strokeStyle='#6b482d';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(x+15,h.y-4);ctx.lineTo(x+h.w-15,h.y+h.h+9);ctx.stroke();
+        ctx.fillStyle='#f1ddba';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('ДЕРЕВЯННЫЕ ЛЕСА',x+h.w/2,h.y-29);
       }
       ctx.restore();
     }
@@ -2237,6 +2457,15 @@
     keys.add(e.code);
   },{passive:false});
   document.addEventListener('keyup',e=>keys.delete(e.code));
+  document.addEventListener('pointerdown',resumeAudioFromGesture,{capture:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden && soundEnabled && mode==='playing'){
+      const context=getAudioContext();
+      if(context && context.state!=='running'){
+        try{context.resume().then(()=>{if(context.state==='running'&&musicTimer===null)startMusic();}).catch(()=>{});}catch(_){}
+      }else if(context && musicTimer===null)startMusic();
+    }
+  });
   window.addEventListener('blur',()=>keys.clear());
 
   document.querySelectorAll('.touch-btn').forEach(button=>{
@@ -2260,6 +2489,7 @@
   } else {
     showOverlay('Литературное приключение','Пора просыпаться, Илья Ильич!','Путь начинается в комнате на Гороховой. Выберите сложность и помогите Обломову пройти три мира, а затем войти в дверь финальной арены.','Начать путешествие','← → движение · Space прыжок · Shift бег · ↓ присесть · удерживайте E для одеяла',startGame,true);
   }
+  saveResultButton.addEventListener('click',saveRunResult);
   const soundToggle = document.getElementById('soundToggle');
   soundToggle.addEventListener('click', () => {
     soundEnabled = !soundEnabled;

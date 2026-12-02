@@ -1579,6 +1579,98 @@
     const vignette=ctx.createLinearGradient(0,0,0,H);vignette.addColorStop(0,'rgba(24,30,25,.02)');vignette.addColorStop(1,'rgba(25,27,22,.20)');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
   }
 
+  function backdropDetailVisible(screenX,halfWidth){
+    // Exit area is reserved: foreground decoration is omitted around every level door.
+    const exitX=level.goal-camera;
+    return Math.abs(screenX-exitX)>halfWidth+72;
+  }
+
+  function drawEnvironmentDetails(){
+    const parallax=.48,offset=camera*parallax;
+    ctx.save();
+    if(level.kind==='room'){
+      // Gilt picture frames, candle sconces, wall clock and a carved bookcase.
+      for(const wx of [230,690,1125,1650,2160,2500]){
+        const sx=wx-offset;
+        if(!backdropDetailVisible(sx,58))continue;
+        ctx.fillStyle='#745338';roundRect(ctx,sx-33,148,66,104,3,ctx.fillStyle,'#b58a4d');
+        ctx.fillStyle='#d2bc91';ctx.fillRect(sx-27,154,54,92);
+        const picture=ctx.createLinearGradient(0,160,0,238);
+        picture.addColorStop(0,'#88917d');picture.addColorStop(.6,'#a98b63');picture.addColorStop(1,'#514c3c');
+        ctx.fillStyle=picture;ctx.fillRect(sx-22,160,44,78);
+        ctx.fillStyle='rgba(246,225,171,.68)';ctx.beginPath();ctx.arc(sx,191,13,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#6b6045';ctx.beginPath();ctx.moveTo(sx-19,225);ctx.lineTo(sx,205);ctx.lineTo(sx+18,225);ctx.fill();
+        ctx.strokeStyle='rgba(235,205,141,.8)';ctx.lineWidth=1;ctx.strokeRect(sx-27,154,54,92);
+      }
+      for(const wx of [430,1320,2040]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,34))continue;
+        ctx.strokeStyle='#5e422c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,178);ctx.lineTo(sx,204);ctx.stroke();
+        ctx.fillStyle='#caa96b';ctx.beginPath();ctx.moveTo(sx-13,204);ctx.quadraticCurveTo(sx,190,sx+13,204);ctx.lineTo(sx+8,213);ctx.lineTo(sx-8,213);ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(255,215,135,.20)';ctx.beginPath();ctx.arc(sx,207,24,0,Math.PI*2);ctx.fill();
+      }
+      ctx.strokeStyle='rgba(118,81,48,.42)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-20,47);ctx.lineTo(W+20,47);ctx.stroke();
+      ctx.strokeStyle='rgba(244,221,173,.34)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-20,54);ctx.lineTo(W+20,54);ctx.stroke();
+      for(let x=28;x<W;x+=86){
+        ctx.strokeStyle='rgba(125,94,58,.15)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x,282);ctx.lineTo(x+10,295);ctx.lineTo(x,308);ctx.lineTo(x-10,295);ctx.closePath();ctx.stroke();
+      }
+    }else if(level.kind==='garden'){
+      // Ornate fence sections, birdbaths, and flower clusters.
+      for(const wx of [250,610,1010,1450,1900,2320,2740]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,72))continue;
+        ctx.strokeStyle='#4d6147';ctx.lineWidth=4;ctx.beginPath();
+        ctx.moveTo(sx-62,407);ctx.lineTo(sx+62,407);ctx.moveTo(sx-62,429);ctx.lineTo(sx+62,429);ctx.stroke();
+        for(let i=-2;i<=2;i++){const px=sx+i*23;ctx.beginPath();ctx.moveTo(px,435);ctx.lineTo(px,398);ctx.lineTo(px-5,404);ctx.moveTo(px,398);ctx.lineTo(px+5,404);ctx.stroke();}
+        ctx.fillStyle='#b79a69';ctx.fillRect(sx-67,401,134,5);
+        for(let i=0;i<5;i++){
+          const fx=sx-48+i*24,phase=elapsed*2+i*1.3;
+          ctx.strokeStyle='#527b4c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(fx,439);ctx.quadraticCurveTo(fx+Math.sin(phase)*4,422,fx,414);ctx.stroke();
+          ctx.fillStyle=['#d8c47e','#b86a59','#e8dfb8'][i%3];ctx.beginPath();ctx.arc(fx,414+Math.sin(phase)*2,4,0,Math.PI*2);ctx.fill();
+        }
+      }
+      for(const wx of [820,1740,2550]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,48))continue;
+        ctx.fillStyle='#66513b';ctx.fillRect(sx-3,345,6,89);
+        ctx.fillStyle='#b79b68';ctx.beginPath();ctx.ellipse(sx,347,30,7,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#718a72';ctx.beginPath();ctx.ellipse(sx,339,24,5,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#a68a59';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(sx,348,34,9,0,0,Math.PI*2);ctx.stroke();
+      }
+      // Swallows in the distance animate with small wing beats.
+      for(let i=0;i<7;i++){
+        const bx=(i*173+80-offset*.72)%(W+80)-40,by=120+(i%3)*45+Math.sin(elapsed*1.8+i)*5;
+        ctx.strokeStyle='rgba(52,70,56,.48)';ctx.lineWidth=1.8;
+        const wing=Math.sin(elapsed*8+i)*4;
+        ctx.beginPath();ctx.moveTo(bx-8,by-wing);ctx.quadraticCurveTo(bx-3,by+4,bx,by);ctx.quadraticCurveTo(bx+4,by-wing,bx+9,by-2);ctx.stroke();
+      }
+    }else{
+      // Nevsky: cast-iron lamps, shop awnings, balconies and gilded signs.
+      for(const wx of [340,880,1420,1980,2520,2960]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,60))continue;
+        ctx.fillStyle='#4a4b41';ctx.fillRect(sx-3,266,6,183);
+        ctx.strokeStyle='#46483f';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(sx,278);ctx.lineTo(sx+22,252);ctx.lineTo(sx+35,252);ctx.stroke();
+        ctx.fillStyle='#d9b66d';ctx.beginPath();ctx.arc(sx+36,252,9,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(245,208,129,.16)';ctx.beginPath();ctx.arc(sx+36,252,27,0,Math.PI*2);ctx.fill();
+      }
+      for(const wx of [530,1080,1640,2180,2760]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,74))continue;
+        ctx.fillStyle='#74533b';ctx.fillRect(sx-68,285,136,9);
+        ctx.fillStyle=['#8c4f43','#64745c','#8a684a'][Math.floor(wx/530)%3];
+        ctx.beginPath();ctx.moveTo(sx-64,294);ctx.lineTo(sx-52,269);ctx.lineTo(sx+53,269);ctx.lineTo(sx+66,294);ctx.closePath();ctx.fill();
+        ctx.strokeStyle='#d7b779';ctx.lineWidth=2;ctx.stroke();
+        for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(sx-52+i*25,271);ctx.lineTo(sx-52+i*25,293);ctx.stroke();}
+        ctx.fillStyle='#e6d6b5';ctx.fillRect(sx-37,248,74,16);ctx.strokeStyle='#77583b';ctx.strokeRect(sx-37,248,74,16);
+      }
+      for(const wx of [710,1540,2380]){
+        const sx=wx-offset;if(!backdropDetailVisible(sx,54))continue;
+        ctx.fillStyle='#51483b';ctx.fillRect(sx-45,203,90,7);
+        ctx.strokeStyle='#66503b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(sx-38,203);ctx.lineTo(sx-38,235);ctx.moveTo(sx+38,203);ctx.lineTo(sx+38,235);ctx.stroke();
+        for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(sx+i*17,203);ctx.lineTo(sx+i*17,231);ctx.stroke();}
+        ctx.strokeStyle='#b29462';ctx.lineWidth=2;ctx.strokeRect(sx-50,195,100,10);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawBossArenaBackdrop(boss) {
     const t = Math.max(0, Math.min(1, boss.arenaTransition / 1.65));
     ctx.save();
@@ -3075,6 +3167,8 @@
       return;
     }
     drawBackground();
+    drawEnvironmentDetails();
+    if(mode==='intro'){drawOpeningCutscene();return;}
     if (level.boss && level.boss.active) drawBossArenaBackdrop(level.boss);
     drawPlatforms();
     if (!(level.boss && level.boss.active)) {

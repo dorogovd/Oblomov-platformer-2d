@@ -389,7 +389,7 @@
 }
 
 
-/* The literary author's name belongs directly beneath the game logo. */
+/* Literary-source attribution; the game's creator is credited separately below. */
 .author-plaque {
   display:inline-block;
   margin:9px 0 0;
@@ -406,4 +406,17 @@
 }
 @media (max-width:380px) {
   .author-plaque { font-size:8px; letter-spacing:.10em; padding:6px 8px; }
+}
+
+
+/* Credit for the creator of the game, separate from the novel attribution. */
+.author-credit {
+  margin:4px 0 0;
+  color:#d5b875;
+  font:700 11px/1.4 Arial,sans-serif;
+  letter-spacing:.045em;
+}
+.author-credit strong { color:#f0dfb8; font-weight:700; }
+@media (max-width:380px) {
+  .author-credit { font-size:10px; }
 }

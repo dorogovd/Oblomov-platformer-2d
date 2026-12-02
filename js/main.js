@@ -74,8 +74,6 @@
   let musicTimer = null;
   let musicBeat = 0;
   let nextMusicBeat = 0;
-  let audioGestureUnlocked = false;
-  let audioUnlockPending = false;
 
   function getAudioContext() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -87,67 +85,30 @@
   }
 
   function resumeAudioFromGesture() {
-    if ((!musicEnabled && !effectsEnabled) || audioUnlockPending) return;
+    if (!musicEnabled && !effectsEnabled) return;
+    const context = getAudioContext();
+    if (!context) return;
 
-    let context = null;
-    try {
-      const previousContext = audioContext;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      // Safari надёжнее разблокирует Web Audio, когда сам AudioContext
-      // создан непосредственно внутри первого пользовательского жеста.
-      if (previousContext && !audioGestureUnlocked && musicTimer === null &&
-          previousContext.state !== 'running' && AudioCtx) {
-        context = new AudioCtx();
-        audioContext = context;
-        try {
-          const closing = previousContext.close();
-          if (closing && typeof closing.catch === 'function') closing.catch(() => {});
-        } catch (_) {}
-      } else {
-        context = getAudioContext();
-      }
-    } catch (error) {
-      showToast('Браузер не разрешил запуск звука. Нажмите на страницу ещё раз.',2.6);
-      return;
-    }
-    if (!context) {
-      showToast('Этот браузер не поддерживает Web Audio API.',2.6);
-      return;
-    }
-
-    // Первый жест пользователя сам запускает тему, если она ещё не стартовала.
+    // Первый жест пользователя должен запускать фоновую тему сам по себе:
+    // не требуем для этого повторного переключения кнопки музыки.
     const startMusicAfterUnlock = () => {
-      if (context !== audioContext || context.state !== 'running') return;
-      audioGestureUnlocked = true;
-      if (!musicEnabled || musicTimer !== null) return;
+      if (context.state !== 'running' || !musicEnabled || musicTimer !== null) return;
       if (mode === 'playing') startMusic(false);
       else if (mode === 'menu') startMenuMusic(false);
     };
 
     if (context.state === 'running') {
-      audioGestureUnlocked = true;
       startMusicAfterUnlock();
       return;
     }
-    audioUnlockPending = true;
     try {
       const resumed = context.resume();
       if (resumed && typeof resumed.then === 'function') {
-        resumed.then(() => {
-          audioUnlockPending = false;
-          startMusicAfterUnlock();
-        }).catch(() => {
-          audioUnlockPending = false;
-          showToast('Разрешите автовоспроизведение звука для этой страницы в настройках Safari.',2.8);
-        });
+        resumed.then(startMusicAfterUnlock).catch(() => {});
       } else {
-        audioUnlockPending = false;
         startMusicAfterUnlock();
       }
-    } catch (_) {
-      audioUnlockPending = false;
-      showToast('Разрешите воспроизведение звука для этой страницы в браузере.',2.8);
-    }
+    } catch (_) { /* Некоторые браузеры блокируют звук до следующего жеста пользователя. */ }
   }
 
   function playTone(frequency, start, duration, wave='sine', volume=.025) {
@@ -205,8 +166,6 @@
     if (!canPlayInCurrentMode()) return;
     if (musicTimer !== null && !restartTheme) return;
     if (musicTimer !== null) stopMusic();
-    // До первого жеста не создаём аудиоконтекст: Safari может блокировать его.
-    if (!audioGestureUnlocked && !audioContext) return;
     const context = getAudioContext();
     if (!context) {
       showToast('Браузер не поддерживает Web Audio API', 2.2);
@@ -243,7 +202,7 @@
   function playSound(type) {
     if (!effectsEnabled) return;
     try {
-      if (!audioContext || audioContext.state !== 'running') return;
+      if (!getAudioContext()) return;
       const now = audioContext.currentTime;
       const presets = {
         uiClick: [[690, 920, .065, 'sine', .022]],
@@ -2772,9 +2731,11 @@
     if(effectsEnabled)resumeAudioFromGesture();
   });
   document.addEventListener('click',event=>{
+    // Safari can ignore pointerdown in embedded contexts; a trusted click is a second unlock path.
+    resumeAudioFromGesture();
     const button=event.target && event.target.closest ? event.target.closest('button') : null;
     if(button && !button.classList.contains('touch-btn'))playSound('uiClick');
-  });
+  },{capture:true});
 
   const savedAtLaunch = readSave();
   if (savedAtLaunch) showMainMenu();

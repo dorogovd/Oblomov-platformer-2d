@@ -14,7 +14,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
   3. **Nevsky Prospekt** — dodge groups of pedestrians and a horse-drawn carriage before reaching the final arena.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
 - Platforming, coins, enemies, world-specific crouch obstacles, checkpoints, and lives.
-- An animated opening sequence shows Oblomov waking and getting up from his divan; press Enter, Space, Esc, or click the game canvas to skip it.
+- An animated opening sequence shows Oblomov waking and getting up from his bed; press Enter, Space, Esc, or click the game canvas to skip it.
 - Detailed animated scenery in all three worlds, with clear space reserved around every exit door.
 - Different obstacle layouts for each world and difficulty level.
 - A defensive **Blanket** ability.
@@ -63,7 +63,8 @@ On touch devices, use the on-screen controls.
 │   └── game-data.json         # Levels, difficulty settings, and music themes
 ├── assets/
 │   └── images/
-│       └── boss-art.png       # Final boss artwork
+│       ├── boss-art.png       # Final boss artwork
+│       └── header-vignette.svg # Temporary storybook vignette; replaceable with final character art
 ├── history/
 │   └── versions/              # Preserved historical standalone builds
 ├── README.md                  # English project documentation

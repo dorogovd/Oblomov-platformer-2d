@@ -42,6 +42,25 @@
             <button class="secondary" id="secondaryActionOne" type="button" hidden>Начать с начала</button>
             <button class="secondary" id="secondaryActionTwo" type="button" hidden>Главное меню</button>
           </div>
+          <div class="result-save-panel" id="resultSavePanel" hidden>
+            <label for="playerNameInput">Имя игрока</label>
+            <div class="result-save-row">
+              <input id="playerNameInput" type="text" maxlength="20" autocomplete="nickname" placeholder="Например, Илья Ильич">
+              <button class="primary" id="saveResultButton" type="button">Сохранить результат</button>
+            </div>
+            <p class="result-score-preview" id="resultScorePreview"></p>
+            <p class="result-save-status" id="resultSaveStatus" role="status" aria-live="polite"></p>
+          </div>
+          <section class="leaderboard-panel" id="leaderboardPanel" hidden>
+            <div class="leaderboard-scroll">
+              <table class="leaderboard-table">
+                <thead><tr><th>№</th><th>Игрок</th><th>Очки</th><th>Монеты</th><th>Время</th></tr></thead>
+                <tbody id="leaderboardBody"></tbody>
+              </table>
+            </div>
+            <p class="leaderboard-note">Очки = 1000 за победу + 100 за монету + 50 за побеждённого прыжком противника + 250 за каждую оставшуюся жизнь + бонус за время (до 3600 очков).</p>
+            <p class="leaderboard-note">Таблица хранится в этом браузере на этом устройстве.</p>
+          </section>
           <p class="small-note" id="modalNote">← → движение · Space прыжок · Shift бег · ↓ присесть</p>
         </section>
       </div>

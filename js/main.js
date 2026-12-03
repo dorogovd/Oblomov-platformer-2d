@@ -545,9 +545,9 @@
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
     level=makeLevel(levelIndex); levelCoins=0; camera=0; resetPlayer(); mode='playing'; hideOverlay();
     saveProgress(); playSound('level'); startMusic(true);
-    showStoryDialogue(levelIndex===1
+    showCharacterSpeech('player',levelIndex===1
       ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
-      : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?');
+      : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?',4.8);
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {

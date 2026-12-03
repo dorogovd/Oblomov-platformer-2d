@@ -1796,7 +1796,8 @@
       // Картины — в простенках между окнами. Параллакс совпадает с окнами.
       for(let wx=168;wx<level.width;wx+=288){
         const sx=wx-offset;
-        if(!clear(wx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
+        const nearVaseShelf=level.hazards.some(h=>Math.abs(wx-(h.x+h.w/2))<84);
+        if(nearVaseShelf||!clear(wx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.fillStyle='rgba(40,28,21,.18)';ctx.beginPath();ctx.ellipse(0,254,45,7,0,0,Math.PI*2);ctx.fill();
         const frame=ctx.createLinearGradient(-38,120,38,250);

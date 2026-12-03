@@ -50,3 +50,55 @@ assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика
 assert.ok(source.includes("keys.has('KeyF')"), 'Бытовые дела активируются отдельной клавишей');
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');
 assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учитывается глобальным обработчиком');
+
+
+// Household task completion must survive save/resume and must not award duplicate coins.
+assert.ok(source.includes('completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id)'), 'Выполненные бытовые дела записываются в сохранение');
+assert.ok(source.includes('new Set(Array.isArray(saved.completedTasks) ? saved.completedTasks : [])'), 'Старые сохранения безопасно читаются без списка бытовых дел');
+assert.ok(source.includes('task.done = completedTasks.has(task.id)'), 'Выполненные бытовые дела восстанавливаются при продолжении');
+
+// Approximate platform reachability audit using the actual player launch speed,
+// gravity and run speed. This is a geometry guard, not a substitute for playtesting.
+const launchVelocity = 625;
+const gravity = 1640;
+const maxHorizontalSpeed = 355;
+const playerWidth = 38;
+const grid = 12;
+function descendingTime(fromY, toY) {
+  const discriminant = launchVelocity ** 2 + 2 * gravity * (toY - fromY);
+  if (discriminant < 0) return null;
+  return (launchVelocity + Math.sqrt(discriminant)) / gravity;
+}
+function hasGeometricRoute(world, settings) {
+  const platforms = world.platforms.map((platform, id) => ({...platform, id}));
+  const floors = platforms.filter(platform => platform.y === 470).sort((a,b) => a.x-b.x);
+  for (let i=0; i<floors.length-1; i++) {
+    const left = floors[i], right = floors[i+1], adjust = settings.gapDelta/2;
+    left.w = Math.max(grid, Math.round((left.w-adjust)/grid)*grid);
+    right.x = Math.round((right.x+adjust)/grid)*grid;
+  }
+  const edges = new Map(platforms.map(platform => [platform.id, []]));
+  for (const from of platforms) for (const to of platforms) {
+    if (from.id === to.id) continue;
+    const time = descendingTime(from.y, to.y);
+    if (time === null) continue;
+    const gap = to.x >= from.x+from.w ? to.x-(from.x+from.w)
+      : from.x >= to.x+to.w ? from.x-(to.x+to.w) : 0;
+    if (gap <= maxHorizontalSpeed*time + playerWidth) edges.get(from.id).push(to.id);
+  }
+  const start = floors.find(platform => platform.x <= 60 && platform.x+platform.w >= 60);
+  const goal = floors.find(platform => platform.x <= world.goal && platform.x+platform.w >= world.goal);
+  if (!start || !goal) return false;
+  const visited = new Set([start.id]), queue = [start.id];
+  for (let i=0; i<queue.length; i++) {
+    for (const next of edges.get(queue[i])) if (!visited.has(next)) {
+      visited.add(next); queue.push(next);
+    }
+  }
+  return visited.has(goal.id);
+}
+for (const [difficulty, settings] of Object.entries(data.difficulties)) {
+  for (const world of worlds) {
+    assert.ok(hasGeometricRoute(world, settings), world.name + ': геометрический маршрут достижим на сложности ' + difficulty);
+  }
+}

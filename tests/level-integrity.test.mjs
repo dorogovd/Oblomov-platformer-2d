@@ -62,7 +62,6 @@ assert.ok(source.includes('task.done = completedTasks.has(task.id)'), 'Выпо�
 const launchVelocity = 625;
 const gravity = 1640;
 const maxHorizontalSpeed = 355;
-const playerWidth = 38;
 const grid = 12;
 function descendingTime(fromY, toY) {
   const discriminant = launchVelocity ** 2 + 2 * gravity * (toY - fromY);
@@ -84,7 +83,7 @@ function hasGeometricRoute(world, settings) {
     if (time === null) continue;
     const gap = to.x >= from.x+from.w ? to.x-(from.x+from.w)
       : from.x >= to.x+to.w ? from.x-(to.x+to.w) : 0;
-    if (gap <= maxHorizontalSpeed*time + playerWidth) edges.get(from.id).push(to.id);
+    if (gap <= maxHorizontalSpeed*time) edges.get(from.id).push(to.id);
   }
   const start = floors.find(platform => platform.x <= 60 && platform.x+platform.w >= 60);
   const goal = floors.find(platform => platform.x <= world.goal && platform.x+platform.w >= world.goal);

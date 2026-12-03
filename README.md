@@ -11,7 +11,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 - Three playable chapters:
   1. **Room on Gorokhovaya Street** — watch Ilya Ilyich wake up; floating dust clouds, running mice, and descending spiders fill the apartment.
   2. **Oblomovka** — cross the quiet countryside with geese, bees, and richly detailed garden scenery.
-  3. **Nevsky Prospekt** — dodge groups of pedestrians and a horse-drawn carriage before reaching the final arena.
+  3. **Vyborg Side** — pass brick workshops, warehouses, groups of pedestrians, and a horse-drawn carriage before reaching the final arena.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
 - Platforming, coins, enemies, world-specific crouch obstacles, checkpoints, and lives.
 - An animated opening sequence shows Oblomov waking and getting up from his bed; press Enter, Space, Esc, or click the game canvas to skip it.

@@ -9,7 +9,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 ## Features
 
 - Three playable chapters:
-  1. **Room on Gorokhovaya Street** — watch Ilya Ilyich wake up; floating dust clouds, running mice, and descending spiders fill the apartment.
+  1. **Room on Gorokhovaya Street** — wake up in bed, then cross six furniture platforms (a travel chest, bookcase, tea table, writing desk, ottoman, and sideboard); Zakhar speaks when approached, while dust clouds, mice, spiders, and low hanging covers make the room a playable obstacle course.
   2. **Oblomovka** — cross the quiet countryside with geese, bees, and richly detailed garden scenery.
   3. **Vyborg Side** — pass brick workshops, warehouses, groups of pedestrians, and a horse-drawn carriage before reaching the final arena.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.

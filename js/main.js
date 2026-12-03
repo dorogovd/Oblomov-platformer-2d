@@ -298,7 +298,9 @@
     // Сохраняем время и дополнительные показатели прохождения вместе с контрольной главой.
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        levelIndex, totalCoins, levelCoins, enemyStomps, elapsed, lives, difficultyId, savedAt: Date.now()
+        levelIndex, totalCoins, levelCoins, enemyStomps, elapsed, lives, difficultyId,
+        completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id),
+        savedAt: Date.now()
       }));
     } catch (_) { /* Например, приватный режим может запрещать localStorage. */ }
   }
@@ -321,6 +323,8 @@
     lives = DIFFICULTIES[difficultyId].startingLives;
     camera = 0; particles = [];
     level = makeLevel(levelIndex);
+    const completedTasks = new Set(Array.isArray(saved.completedTasks) ? saved.completedTasks : []);
+    for (const task of (level.tasks || [])) task.done = completedTasks.has(task.id);
     resetPlayer();
     mode = 'playing'; hideOverlay();
     startMusic(true);

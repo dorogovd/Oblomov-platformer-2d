@@ -62,6 +62,7 @@
   let player;
   let level;
   let wakeState = null;
+  let endingSleepState = null;
   let particles = [];
   let toast = '';
   let toastTimer = 0;
@@ -499,7 +500,8 @@
     }
     const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,goal);
     const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
-    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss};
+    const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0}:null;
+    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar};
   }
 
     function resetPlayer() {
@@ -510,7 +512,7 @@
   function startGame() {
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
-    clearProgress(); stopMusic();
+    clearProgress(); stopMusic(); endingSleepState=null;
     levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
@@ -520,6 +522,7 @@
 
   function nextLevel() {
     wakeState=null;
+    endingSleepState=null;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
@@ -1376,6 +1379,11 @@
   function update(dt) {
     if(mode!=='playing') return;
     if(storyDialogueTimer>0)storyDialogueTimer=Math.max(0,storyDialogueTimer-dt);
+    if(endingSleepState){
+      endingSleepState.time+=dt;
+      if(endingSleepState.time>=endingSleepState.duration) nextLevel();
+      return;
+    }
     if(wakeState){
       wakeState.time+=dt;
       if(wakeState.time>=wakeState.duration){
@@ -1392,6 +1400,13 @@
     progressSaveTimer+=dt;
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
+    if(level.zakhar){
+      const z=level.zakhar;
+      z.x+=z.dir*z.speed*dt;
+      if(z.x<z.min){z.x=z.min;z.dir=1;}
+      if(z.x>z.max){z.x=z.max;z.dir=-1;}
+      z.anim=(z.anim||0)+dt*5;
+    }
     updateBlanketAbility(dt, p);
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
     if (bossTransition) {
@@ -1554,7 +1569,14 @@
     }
 
     if(p.x+p.w>level.goal){
-      if(levelIndex===LEVELS.length-1){
+      if(levelIndex===0){
+        if(!endingSleepState){
+          endingSleepState={time:0,duration:2.8};
+          p.x=level.goal-126;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
+          p.blanketActive=false;keys.clear();jumpQueued=false;storyDialogue='';storyDialogueTimer=0;
+          stopMusic();saveProgress();
+        }
+      } else if(levelIndex===LEVELS.length-1){
         if (level.boss && level.boss.defeated) { mode='won'; showEnd(true); }
         else { p.x = level.goal - p.w - 6; p.vx = 0; showToast('Дверь заперта. Сначала победите Великую Обломовщину!', 2.2); }
       } else {
@@ -2069,15 +2091,17 @@
       ctx.save();
 
       // Every obstacle gets a subtle danger glow that pulses independently.
-      const dangerGlow=ctx.createRadialGradient(x+h.w/2,h.y+h.h*.1,4,x+h.w/2,h.y+h.h*.1,h.w*.78);
-      dangerGlow.addColorStop(0,'rgba(188,49,38,'+(.10+.13*pulse)+')');
-      dangerGlow.addColorStop(.58,'rgba(135,30,27,'+(.07+.07*pulse)+')');
-      dangerGlow.addColorStop(1,'rgba(105,20,20,0)');
-      ctx.fillStyle=dangerGlow;
-      ctx.fillRect(x-18,h.y-48,h.w+36,h.h+76);
+      if(level.kind!=='room'){
+        const dangerGlow=ctx.createRadialGradient(x+h.w/2,h.y+h.h*.1,4,x+h.w/2,h.y+h.h*.1,h.w*.78);
+        dangerGlow.addColorStop(0,'rgba(188,49,38,'+(.10+.13*pulse)+')');
+        dangerGlow.addColorStop(.58,'rgba(135,30,27,'+(.07+.07*pulse)+')');
+        dangerGlow.addColorStop(1,'rgba(105,20,20,0)');
+        ctx.fillStyle=dangerGlow;ctx.fillRect(x-18,h.y-48,h.w+36,h.h+76);
+      }
 
       // Sage-green arrows below the beam mark the safe crouching passage.
       const routeY=Math.min(FLOOR-12,h.y+h.h+14);
+      if(level.kind!=='room'){
       ctx.save();
       ctx.globalAlpha=.5+.3*pulse;
       ctx.fillStyle='rgba(111,157,103,.20)';
@@ -2089,100 +2113,22 @@
         ctx.beginPath();ctx.moveTo(ax-4,routeY-3);ctx.lineTo(ax,routeY);ctx.lineTo(ax-4,routeY+3);ctx.stroke();
       }
       ctx.restore();
+      }
 
       if(level.kind==='room'){
-        // A heavy brocade canopy shudders as if it could snap down at any moment.
-        const shake=Math.sin(elapsed*9+h.x*.022)*1.8;
-        const clothSway=Math.sin(elapsed*5.7+h.x*.013)*2.6;
-        ctx.fillStyle='rgba(25,12,12,.32)';
-        ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+9,h.w*.56,6,0,0,Math.PI*2);ctx.fill();
-
-        ctx.save();ctx.translate(shake,0);
-        const wood=ctx.createLinearGradient(0,h.y-34,0,h.y-13);
-        wood.addColorStop(0,'#b17b42');wood.addColorStop(.24,'#704326');wood.addColorStop(.68,'#3b261b');wood.addColorStop(1,'#211613');
-        roundRect(ctx,x+1,h.y-32,h.w-2,16,3,wood,'#201510');
-        ctx.strokeStyle='#e2bc73';ctx.lineWidth=1.6;
-        ctx.beginPath();ctx.moveTo(x+6,h.y-28);ctx.lineTo(x+h.w-6,h.y-28);ctx.stroke();
-        ctx.strokeStyle='rgba(242,211,148,.65)';ctx.lineWidth=1;
-        ctx.beginPath();ctx.moveTo(x+8,h.y-18);ctx.lineTo(x+h.w-8,h.y-18);ctx.stroke();
-
-        // Crimson underside and sharp points make the low clearance read as a threat.
-        ctx.strokeStyle='rgba(229,72,48,'+(.55+.35*flash)+')';ctx.lineWidth=3;
-        ctx.beginPath();ctx.moveTo(x+5,h.y-13);ctx.lineTo(x+h.w-5,h.y-13);ctx.stroke();
-
-        const panelCount=Math.max(2,Math.floor(h.w/31));
-        const step=(h.w-16)/panelCount;
-        const fabric=ctx.createLinearGradient(0,h.y-18,0,h.y+12);
-        fabric.addColorStop(0,'#9b5147');fabric.addColorStop(.4,'#682e2c');fabric.addColorStop(1,'#2d1d20');
-        ctx.beginPath();ctx.moveTo(x+8,h.y-18);ctx.lineTo(x+h.w-8,h.y-18);
-        for(let i=0;i<panelCount;i++){
-          const right=x+h.w-8-i*step,left=right-step;
-          const dip=4+Math.sin(elapsed*7.8+i*1.55+h.x*.019)*3+clothSway;
-          ctx.quadraticCurveTo((right+left)/2,h.y+dip,left,h.y-5+clothSway*.45);
-        }
-        ctx.closePath();ctx.fillStyle=fabric;ctx.fill();
-        ctx.strokeStyle='#d9ad68';ctx.lineWidth=2.2;ctx.stroke();
-
-        // Animated folds and gold embroidery.
-        ctx.strokeStyle='rgba(246,205,147,.62)';ctx.lineWidth=1;
-        for(let i=1;i<panelCount;i++){
-          const foldX=x+8+i*step;
-          const foldSwing=Math.sin(elapsed*8+i*1.8+h.x*.02)*2;
-          ctx.beginPath();ctx.moveTo(foldX,h.y-15);ctx.quadraticCurveTo(foldX-5+foldSwing,h.y-1,foldX+foldSwing,h.y+4+clothSway);ctx.stroke();
-        }
-        for(const ornamentX of [x+h.w*.25,x+h.w*.5,x+h.w*.75]){
-          ctx.fillStyle='#edc77a';ctx.beginPath();ctx.arc(ornamentX,h.y-9,3.2,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#612d2b';ctx.beginPath();ctx.arc(ornamentX,h.y-9,1.3,0,Math.PI*2);ctx.fill();
-        }
-
-        // Brass spear-like pendants hang from the valance; their red tips pulse.
-        for(let i=0;i<=panelCount;i++){
-          const tipX=x+8+i*step;
-          const tipSwing=Math.sin(elapsed*9+i*1.3+h.x*.015)*2;
-          const tipY=h.y+h.h-4+Math.sin(elapsed*8+i+h.x*.02)*1.1;
-          ctx.strokeStyle='#e1bb75';ctx.lineWidth=2;
-          ctx.beginPath();ctx.moveTo(tipX+tipSwing,h.y-2);ctx.lineTo(tipX+tipSwing,tipY-5);ctx.stroke();
-          ctx.fillStyle='#d5ad68';ctx.beginPath();ctx.moveTo(tipX-4+tipSwing,tipY-6);ctx.lineTo(tipX+tipSwing,tipY+1);ctx.lineTo(tipX+4+tipSwing,tipY-6);ctx.closePath();ctx.fill();
-          ctx.fillStyle='rgba(194,43,35,'+(.55+.4*pulse)+')';
-          ctx.beginPath();ctx.arc(tipX+tipSwing,tipY+1,2.1,0,Math.PI*2);ctx.fill();
-        }
-
-        // The side brackets visibly rattle.
-        for(const bracketX of [x+10,x+h.w-10]){
-          ctx.strokeStyle='#d8ae68';ctx.lineWidth=2;
-          ctx.beginPath();ctx.moveTo(bracketX,h.y-19);ctx.lineTo(bracketX+shake*.45,h.y-9);ctx.stroke();
-          ctx.fillStyle='#8c452e';ctx.beginPath();ctx.arc(bracketX+shake*.45,h.y-8,3.4,0,Math.PI*2);ctx.fill();
-        }
-        ctx.restore();
-
-        // Hot flames flare upward from the canopy; the lower crawl passage remains clear.
-        const flameCount=Math.max(3,Math.floor(h.w/18));
-        for(let i=0;i<flameCount;i++){
-          const fx=x+7+i*(h.w-14)/(flameCount-1);
-          const flicker=Math.sin(elapsed*15+i*2.1+h.x*.04);
-          const flameH=18+(i%3)*5+flicker*4;
-          ctx.save();ctx.translate(fx,h.y-29);
-          ctx.fillStyle='rgba(225,67,33,'+(.76+.18*pulse)+')';
-          ctx.beginPath();ctx.moveTo(-6,2);ctx.bezierCurveTo(-10,-flameH*.4,-1,-flameH*.8,1,-flameH);ctx.bezierCurveTo(8,-flameH*.55,9,-flameH*.2,6,2);ctx.closePath();ctx.fill();
-          ctx.fillStyle='rgba(255,199,91,'+(.75+.2*flash)+')';
-          ctx.beginPath();ctx.moveTo(-2,1);ctx.quadraticCurveTo(-4,-flameH*.38,2,-flameH*.72);ctx.quadraticCurveTo(7,-flameH*.28,3,1);ctx.closePath();ctx.fill();
-          ctx.restore();
-        }
-        ctx.fillStyle='rgba(255,104,48,'+(.28+.55*flash)+')';
-        for(let i=0;i<5;i++){
-          const emberX=x+h.w*(.12+i*.18)+Math.sin(elapsed*12+i*2+h.x*.03)*3;
-          const emberY=h.y-37-(i%3)*8-Math.abs(Math.sin(elapsed*5+i))*7;
-          ctx.beginPath();ctx.arc(emberX,emberY,1.1+flash*.8,0,Math.PI*2);ctx.fill();
-        }
-
-        // Brief red glints on the lower hem warn that touching it is dangerous.
-        ctx.fillStyle='rgba(255,81,53,'+(.25+.55*flash)+')';
-        for(let i=0;i<3;i++){
-          const sx=x+h.w*(.2+i*.3)+Math.sin(elapsed*13+i*2+h.x*.02)*3;
-          const sy=h.y+h.h+5+Math.sin(elapsed*10+i)*2;
-          ctx.beginPath();ctx.arc(sx,sy,1.5+flash,0,Math.PI*2);ctx.fill();
-        }
-
+        // A low-hanging household cover creates a crouch passage, not a fantasy trap.
+        const sway=Math.sin(elapsed*2.4+h.x*.018)*2;
+        ctx.fillStyle='rgba(35,25,20,.18)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
+        const rail=ctx.createLinearGradient(0,h.y-26,0,h.y-10);rail.addColorStop(0,'#a98250');rail.addColorStop(1,'#4b3426');
+        roundRect(ctx,x+2,h.y-25,h.w-4,12,3,rail,'#3e2b20');
+        ctx.strokeStyle='#d3b274';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+7,h.y-21);ctx.lineTo(x+h.w-7,h.y-21);ctx.stroke();
+        const cloth=ctx.createLinearGradient(0,h.y-14,0,h.y+h.h+5);cloth.addColorStop(0,'#8a5148');cloth.addColorStop(.55,'#70403d');cloth.addColorStop(1,'#493036');
+        ctx.beginPath();ctx.moveTo(x+8,h.y-14);ctx.quadraticCurveTo(x+h.w*.5,h.y-5+sway,x+h.w-8,h.y-14);
+        ctx.lineTo(x+h.w-8,h.y+h.h-2);ctx.quadraticCurveTo(x+h.w*.5,h.y+h.h+7+sway,x+8,h.y+h.h-2);ctx.closePath();ctx.fillStyle=cloth;ctx.fill();
+        ctx.strokeStyle='rgba(225,193,137,.72)';ctx.lineWidth=1.4;ctx.stroke();
+        ctx.strokeStyle='rgba(226,194,139,.55)';ctx.lineWidth=1;
+        for(let i=1;i<5;i++){const fx=x+8+i*(h.w-16)/5;ctx.beginPath();ctx.moveTo(fx,h.y-10);ctx.quadraticCurveTo(fx-3,h.y+8+sway,fx,h.y+h.h-1);ctx.stroke();}
+        for(const tx of [x+16,x+h.w-16]){ctx.strokeStyle='#c7a36a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx,h.y-20);ctx.lineTo(tx,h.y-5);ctx.stroke();ctx.fillStyle='#d5b77d';ctx.beginPath();ctx.arc(tx,h.y-4,2.5,0,Math.PI*2);ctx.fill();}
       }else if(level.kind==='garden'){
         // The old branch flexes like a living snare; thorny vines twitch below it.
         const branchSway=Math.sin(elapsed*4.8+h.x*.018)*3.2;
@@ -3307,12 +3253,54 @@
     ctx.fillStyle='#d9c99f';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(phaseNames[boss.phase],480,116,370);
   }
 
+  function drawRoomSofa(){
+    if(levelIndex!==0)return;
+    const x=level.goal-174-camera,y=FLOOR-58;
+    if(x>W+210||x<-220)return;
+    ctx.save();
+    ctx.fillStyle='rgba(35,25,20,.25)';ctx.beginPath();ctx.ellipse(x+92,FLOOR+5,105,10,0,0,Math.PI*2);ctx.fill();
+    const wood=ctx.createLinearGradient(0,y+18,0,FLOOR+2);wood.addColorStop(0,'#9b7043');wood.addColorStop(1,'#39271e');
+    roundRect(ctx,x+5,y+22,174,42,8,wood,'#d0a76a');
+    for(const lx of [18,158])roundRect(ctx,x+lx,y+48,13,19,3,wood,'#b88d55');
+    const upholstery=ctx.createLinearGradient(0,y-18,0,y+42);upholstery.addColorStop(0,'#92534b');upholstery.addColorStop(.55,'#69383a');upholstery.addColorStop(1,'#3f292d');
+    roundRect(ctx,x+15,y-12,154,46,15,upholstery,'#d0ad72');
+    roundRect(ctx,x,y-5,28,47,10,upholstery,'#d0ad72');roundRect(ctx,x+156,y-5,28,47,10,upholstery,'#d0ad72');
+    ctx.strokeStyle='rgba(235,202,145,.7)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+31,y-4);ctx.quadraticCurveTo(x+90,y+7,x+153,y-4);ctx.stroke();
+    for(const px of [x+40,x+90,x+140]){ctx.fillStyle='#d9b879';ctx.beginPath();ctx.arc(px,y+10,2.4,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+  }
+
+  function drawSleepingOnSofa(){
+    if(!endingSleepState)return;
+    const p=player,cx=level.goal-86,cy=FLOOR-48,t=endingSleepState.time;
+    const previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,face:p.face,invuln:p.invuln,blanketActive:p.blanketActive,anim:p.anim,collectAnim:p.collectAnim,hurtAnim:p.hurtAnim};
+    p.x=cx-p.w/2;p.y=cy-p.h/2;p.h=STAND_H;p.vx=0;p.vy=0;p.grounded=false;p.crouching=false;p.face=1;p.invuln=0;p.blanketActive=false;p.anim=0;p.collectAnim=0;p.hurtAnim=0;
+    ctx.save();ctx.translate(cx-camera,cy);ctx.scale(1,1+Math.sin(t*3.1)*.004);ctx.rotate(-Math.PI/2);ctx.translate(-(cx-camera),-cy);drawPlayer(true,true);ctx.restore();
+    ctx.save();ctx.globalAlpha=Math.min(.92,Math.max(0,(t-.6)/1.8)*.72);ctx.fillStyle='#18221d';ctx.fillRect(0,0,W,H);ctx.restore();
+    Object.assign(p,previous);
+  }
+
+  function drawZakhar(){
+    const z=level&&level.zakhar;if(!z)return;
+    const x=z.x-camera,y=FLOOR;if(x<-80||x>W+80)return;
+    const step=Math.sin(z.anim||0);
+    ctx.save();ctx.translate(x,y);if(z.dir<0)ctx.scale(-1,1);
+    ctx.fillStyle='rgba(35,27,21,.22)';ctx.beginPath();ctx.ellipse(0,3,20,5,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#4b382d';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-7,-22);ctx.lineTo(-9+step*3,-3);ctx.moveTo(7,-22);ctx.lineTo(9-step*3,-3);ctx.stroke();
+    const coat=ctx.createLinearGradient(-14,-58,14,-8);coat.addColorStop(0,'#665044');coat.addColorStop(1,'#332b27');
+    ctx.fillStyle=coat;ctx.beginPath();ctx.moveTo(-13,-55);ctx.quadraticCurveTo(0,-62,13,-55);ctx.lineTo(17,-12);ctx.quadraticCurveTo(0,-5,-17,-12);ctx.closePath();ctx.fill();ctx.strokeStyle='#b38d5e';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.fillStyle='#d2b18b';ctx.beginPath();ctx.arc(0,-67,12,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#4a4036';ctx.beginPath();ctx.arc(0,-72,13,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-13,-73,26,5);
+    ctx.fillStyle='#c9c0ad';ctx.beginPath();ctx.moveTo(-8,-61);ctx.quadraticCurveTo(0,-48,8,-61);ctx.quadraticCurveTo(5,-48,0,-49);ctx.quadraticCurveTo(-7,-49,-8,-61);ctx.fill();
+    ctx.fillStyle='#46362d';ctx.beginPath();ctx.arc(4,-68,1.3,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#9e8059';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,-51);ctx.lineTo(10,-51);ctx.stroke();
+    ctx.restore();
+  }
+
   function drawGoal(){
     const x=level.goal-camera;if(x<-100||x>W+120)return;
     if(level.kind==='room'){
-      ctx.fillStyle='#4b392a';roundRect(ctx,x-36,362,72,108,4,ctx.fillStyle,'#d5b77b');
-      ctx.fillStyle='#b08b58';ctx.fillRect(x-24,374,48,96);ctx.fillStyle='#5a4430';ctx.fillRect(x-12,386,24,84);
-      ctx.fillStyle='#edc56b';ctx.beginPath();ctx.arc(x+12,422,3,0,Math.PI*2);ctx.fill();
+      return;
     } else if(level.kind==='garden'){
       ctx.fillStyle='#70543a';roundRect(ctx,x-36,386,72,84,5,ctx.fillStyle,'#e1d09e');
       ctx.fillStyle='#c1a56f';ctx.fillRect(x-24,398,48,72);ctx.fillStyle='#55674d';ctx.fillRect(x-12,410,24,60);
@@ -3422,7 +3410,7 @@
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();
     }
     // Нижняя подсказка. Длинные фразы автоматически переносятся внутри плашки.
-    const hint = level.boss && level.boss.active && !level.boss.defeated
+    const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана в дальней части комнаты  ·  Низко свисающие покрывала: пригнитесь' : level.boss && level.boss.active && !level.boss.defeated
       ? (level.boss.phase===3
         ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
         : level.boss.phase===2
@@ -3530,14 +3518,16 @@
     if (level.boss && level.boss.active) drawBossArenaBackdrop(level.boss);
     drawPlatforms();
     drawBedroomBed();
+    drawRoomSofa();
     if (!(level.boss && level.boss.active)) {
       drawHazards();
       for(const coin of level.coins)drawCoin(coin);
       for(const enemy of level.enemies)drawEnemy(enemy);
+      drawZakhar();
     }
     drawBoss();
     drawGoal();
-    drawPlayer();
+    if(endingSleepState)drawSleepingOnSofa();else drawPlayer();
     for(const part of particles){ctx.globalAlpha=Math.max(0,part.life/part.max);ctx.fillStyle=part.color;ctx.beginPath();ctx.arc(part.x-camera,part.y,part.size,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
     drawHud();
     drawBossHud();

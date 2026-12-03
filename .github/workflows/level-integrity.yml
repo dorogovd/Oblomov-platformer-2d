@@ -1,4 +1,4 @@
-name: Level integrity
+name: Level integrity and browser smoke test
 
 on:
   push:
@@ -20,3 +20,26 @@ jobs:
         run: node --check js/main.js
       - name: Validate level data and gameplay invariants
         run: node tests/level-integrity.test.mjs
+      - name: Install browser test dependencies
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start local game server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/oblomov-http.log 2>&1 &
+          echo $! >/tmp/oblomov-http.pid
+          for i in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/oblomov-http.log
+          exit 1
+      - name: Run Chromium browser smoke test
+        run: node tests/browser-smoke.mjs
+      - name: Upload browser screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oblomov-browser-smoke
+          path: /tmp/oblomov-browser-smoke.png
+          if-no-files-found: ignore

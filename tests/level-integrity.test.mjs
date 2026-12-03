@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
 const data = JSON.parse(fs.readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
 const worlds = data.levels;
 assert.equal(worlds.length, 3, 'Ожидаются три основных мира');
@@ -26,9 +27,8 @@ assert.equal(heroSprite.toString('ascii', 8, 12), 'WEBP', 'Спрайт Обло
 assert.ok(source.includes("oblomovRunImage.src = 'assets/images/oblomov-run-4f.webp'"), 'Игровой персонаж загружает иллюстрированный атлас из локальных ресурсов');
 assert.ok(source.includes('frame*80,0,80,80'), 'Анимация Обломова использует четыре кадра спрайт-листа');
 
-console.log('Level integrity: all checks passed');
 
-const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+
 assert.ok(source.includes('function requestZakharComplaint()'), 'Есть очередь жалоб Обломова на Захара');
 assert.ok(source.includes('ROOM_ZAKHAR_COMPLAINTS'), 'Есть варианты реплик Обломова');
 assert.ok(source.includes('requestZakharComplaint();'), 'Жалоба вызывается после игровых событий');
@@ -113,3 +113,5 @@ for (const [difficulty, settings] of Object.entries(data.difficulties)) {
     assert.ok(hasGeometricRoute(world, settings), world.name + ': геометрический маршрут достижим на сложности ' + difficulty);
   }
 }
+
+console.log('Level integrity: all checks passed');

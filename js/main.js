@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=zakhar-depth-parquet-20261203-2');
+  const gameDataResponse = await fetch('data/game-data.json?v=zakhar-literary-dialogue-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -495,6 +495,8 @@
         if(platforms.some(p=>p.y!==FLOOR&&rects(expandRect(enemyVisualBounds(candidate),12),p)))continue;
         if(index===0&&rects(expandRect(bounds,12),{x:48,y:350,w:72,h:120}))continue;
         if(src.kind==='room'&&index===0&&rects(expandRect(bounds,12),{x:36,y:326,w:216,h:144}))continue;
+        // В комнате противники не размещаются внутри крупной мебели: силуэт и коллизия остаются в свободном игровом коридоре.
+        if(src.kind==='room'&&(src.furniture||[]).some(item=>rects(expandRect(bounds,12),{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
         if(hazards.some(hz=>rects(expandRect(bounds,12),hazardVisualBounds(hz,src.kind))))continue;
         if(enemies.some(e=>rects(expandRect(bounds,12),enemyPlacementBounds(e))))continue;
         candidates.push({x,f,patrolMin,patrolMax});
@@ -1423,9 +1425,9 @@
       if(!nearZakhar&&Math.abs((p.x+p.w/2)-z.x)>156)z.wasNear=false;
       if(nearZakhar&&!z.wasNear&&z.dialogueIndex<3){
         const lines=[
-          'Барин, извольте подняться. Полдень давно миновал, а дела сами себя не сделают.',
-          'Опять пыль по углам… Сколько ни убирай, она всё возвращается.',
-          'К дивану, барин? Что ж, хоть бы до него дошли своими ногами.'
+          'И нечистоту не я выдумал. И мышей не я выдумал — этой твари везде много.',
+          'За всяким клопом не усмотришь, в щёлку к нему не влезешь.',
+          'Уберёшь, а завтра опять наберётся.'
         ];
         if(!characterSpeech&&elapsed>=(z.nextDialogueAt||0)){
           showCharacterSpeech('zakhar',lines[z.dialogueIndex],7.6);

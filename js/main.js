@@ -393,7 +393,7 @@
     const raised=platforms.filter(p=>p.y!==FLOOR),placed=[];
     const edgeRunway=Math.max(72,WORLD_GRID*6);
     for(const raw of layout){
-      const width=Math.max(24,snapGridSize(raw.w*settings.hazardScale)),height=snapGridSize(raw.h);
+      const width=kind==='room'?Math.min(84,Math.max(60,snapGridSize(raw.w*settings.hazardScale))):Math.max(24,snapGridSize(raw.w*settings.hazardScale)),height=snapGridSize(raw.h);
       // Комнатные опасности располагаются на полу: осколки нужно перепрыгивать.
       // В остальных мирах сохраняется механика низких препятствий и приседания.
       const maxSafeY=FLOOR-CROUCH_H-height-6;

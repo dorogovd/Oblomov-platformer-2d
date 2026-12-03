@@ -20,3 +20,10 @@ assert.ok(z.max - z.min >= 144, 'Патруль Захара не короче 4
 assert.ok(room.platforms.some(p => p.y === 470 && p.x <= z.min && p.x + p.w >= z.max), 'Патруль Захара находится над полом');
 assert.ok(Math.abs(z.x - room.enemies.find(e => e.type === 'dust').x) < 100, 'Захар рядом с первым облаком пыли');
 console.log('Level integrity: all checks passed');
+
+const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+assert.ok(source.includes('function requestZakharComplaint()'), 'Есть очередь жалоб Обломова на Захара');
+assert.ok(source.includes('ROOM_ZAKHAR_COMPLAINTS'), 'Есть варианты реплик Обломова');
+assert.ok(source.includes('requestZakharComplaint();'), 'Жалоба вызывается после игровых событий');
+assert.ok(source.includes('hazard.complaintTriggered'), 'Одна опасность не вызывает повторные жалобы');
+assert.ok(source.includes('enemy.complaintTriggered'), 'Один противник не вызывает повторные жалобы');

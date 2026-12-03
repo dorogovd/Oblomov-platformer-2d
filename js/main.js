@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=zakhar-literary-dialogue-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=room-complaints-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -70,6 +70,9 @@
   let storyDialogueTimer = 0;
   let storyDialogueDuration = 0;
   let characterSpeech = null;
+  let roomComplaintCooldown = 0;
+  let roomComplaintIndex = 0;
+  let pendingRoomComplaint = false;
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
   const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
@@ -522,7 +525,7 @@
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic(); endingSleepState=null;
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;roomComplaintCooldown=0;roomComplaintIndex=0;pendingRoomComplaint=false;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
@@ -532,7 +535,7 @@
   function nextLevel() {
     wakeState=null;
     endingSleepState=null;
-    characterSpeech=null;
+    characterSpeech=null;roomComplaintCooldown=0;pendingRoomComplaint=false;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
@@ -889,6 +892,24 @@
   }
   function showCharacterSpeech(speaker,message,duration=4.8){
     characterSpeech={speaker,message,time:0,duration};
+  }
+  const ROOM_ZAKHAR_COMPLAINTS=[
+    'Захар! Опять пыль да грязь по всем углам. Неужели нельзя держать дом в порядке?',
+    'Мыши, паутина, осколки! Захар, за что я только держу тебя в доме?',
+    'Вот до чего доведено хозяйство! Уберёшь — а назавтра опять всё запущено.',
+    'Захар, взгляни, что творится вокруг! Ни пройти, ни проехать — всюду беспорядок.'
+  ];
+  function requestZakharComplaint(){
+    if(level?.kind==='room')pendingRoomComplaint=true;
+  }
+  function updateZakharComplaint(dt){
+    roomComplaintCooldown=Math.max(0,roomComplaintCooldown-dt);
+    if(level?.kind!=='room'||!pendingRoomComplaint||characterSpeech||roomComplaintCooldown>0)return;
+    pendingRoomComplaint=false;
+    const line=ROOM_ZAKHAR_COMPLAINTS[roomComplaintIndex%ROOM_ZAKHAR_COMPLAINTS.length];
+    roomComplaintIndex++;
+    roomComplaintCooldown=6.5;
+    showCharacterSpeech('player',line,4.2);
   }
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
   function wrapCanvasText(context,text,maxWidth){
@@ -1394,6 +1415,7 @@
     if(mode!=='playing') return;
     if(storyDialogueTimer>0)storyDialogueTimer=Math.max(0,storyDialogueTimer-dt);
     if(characterSpeech){characterSpeech.time+=dt;if(characterSpeech.time>=characterSpeech.duration)characterSpeech=null;}
+    updateZakharComplaint(dt);
     if(endingSleepState){
       endingSleepState.time+=dt;
       if(endingSleepState.time>=endingSleepState.duration) nextLevel();
@@ -1544,10 +1566,11 @@
         if(enemy.type==='mouse')enemy.y=FLOOR-enemy.h+Math.abs(Math.sin(elapsed*11+enemy.phase))*1.8;
       }
       enemy.anim=(enemy.anim||0)+dt*(enemy.type==='carriage'?10:enemy.type==='mouse'?15:8);
+      if(level.kind==='room'&&!enemy.complaintTriggered&&p.x>enemy.x+enemy.w+24){enemy.complaintTriggered=true;requestZakharComplaint();}
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);}
+        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -1562,7 +1585,15 @@
     }
 
     // Вазы в комнате сначала падают с полок; урон появляется только после удара и разбивания.
-    if(level.kind==='room')updateRoomVases(dt,p);
+    if(level.kind==='room'){
+      updateRoomVases(dt,p);
+      for(const hazard of level.hazards){
+        if(hazard.vaseState==='broken'&&!hazard.complaintTriggered&&p.x>hazard.x+hazard.w+24){
+          hazard.complaintTriggered=true;
+          requestZakharComplaint();
+        }
+      }
+    }
     // Низкие препятствия: они прекращаются у входа на арену.
     if (!(level.boss && level.boss.active)) for(const hazard of level.hazards){
       if(level.kind==='room'&&hazard.vaseState!=='broken')continue;

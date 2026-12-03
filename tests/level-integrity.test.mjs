@@ -16,7 +16,7 @@ for (const item of room.furniture) {
 }
 const z = room.zakhar;
 assert.ok(z.min < z.x && z.x < z.max, 'Захар начинает внутри патрульного диапазона');
-assert.ok(z.max - z.min >= 48, 'Патруль Захара не короче 48 px');
+assert.ok(z.max - z.min >= 144, 'Патруль Захара не короче 48 px');
 assert.ok(room.platforms.some(p => p.y === 470 && p.x <= z.min && p.x + p.w >= z.max), 'Патруль Захара находится над полом');
 assert.ok(Math.abs(z.x - room.enemies.find(e => e.type === 'dust').x) < 100, 'Захар рядом с первым облаком пыли');
 console.log('Level integrity: all checks passed');

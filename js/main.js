@@ -1647,6 +1647,17 @@
         ctx.fillStyle=windowSky;ctx.fillRect(x+75,83,100,168);
         ctx.fillStyle='rgba(75,95,78,.30)';
         ctx.beginPath();ctx.moveTo(x+76,222);ctx.lineTo(x+92,204);ctx.lineTo(x+105,216);ctx.lineTo(x+126,190);ctx.lineTo(x+144,213);ctx.lineTo(x+158,199);ctx.lineTo(x+175,224);ctx.lineTo(x+175,251);ctx.lineTo(x+76,251);ctx.closePath();ctx.fill();
+        // В оконном проёме — дальняя панорама Петербурга: крыши, трубы и купол.
+        // Силуэт приглушён и не конкурирует с героем или игровыми объектами.
+        ctx.save();ctx.beginPath();ctx.rect(x+75,83,100,168);ctx.clip();
+        ctx.fillStyle='rgba(66,78,69,.36)';ctx.fillRect(x+76,222,100,29);
+        ctx.beginPath();ctx.moveTo(x+76,224);ctx.lineTo(x+87,211);ctx.lineTo(x+98,224);ctx.lineTo(x+111,207);ctx.lineTo(x+127,224);ctx.lineTo(x+142,213);ctx.lineTo(x+158,224);ctx.lineTo(x+176,211);ctx.lineTo(x+176,251);ctx.lineTo(x+76,251);ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(62,73,65,.48)';ctx.fillRect(x+89,204,8,24);ctx.fillRect(x+145,201,7,27);
+        ctx.beginPath();ctx.moveTo(x+112,223);ctx.lineTo(x+112,210);ctx.quadraticCurveTo(x+126,184,x+140,210);ctx.lineTo(x+140,223);ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(76,88,77,.58)';ctx.beginPath();ctx.ellipse(x+126,207,12,5,0,Math.PI,Math.PI*2);ctx.fill();
+        ctx.fillRect(x+124,187,4,18);ctx.beginPath();ctx.moveTo(x+124,187);ctx.lineTo(x+126,177);ctx.lineTo(x+128,187);ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(232,218,184,.32)';for(let lit=0;lit<5;lit++)ctx.fillRect(x+81+lit*19,233+(lit%2)*6,3,5);
+        ctx.restore();
         ctx.fillStyle='rgba(244,230,191,.55)';
         for(let wx=x+84;wx<x+170;wx+=22){ctx.fillRect(wx,225,7,13);ctx.fillRect(wx+3,243,5,7);}
         // Переплёты, стеклянные блики и золотые защёлки.
@@ -1866,6 +1877,15 @@
         ctx.fillStyle='#ddc28b';ctx.beginPath();ctx.arc(0,362,7,0,Math.PI*2);ctx.fill();
         ctx.restore();
       }
+      // Пыль в лучах света у окон — редкая, медленная анимация для ощущения воздуха.
+      for(let i=0;i<18;i++){
+        const wx=112+(i*149)%level.width,px=wx-offset*.82;
+        if(px<-8||px>W+8)continue;
+        const py=142+(i*47)%112+Math.sin(elapsed*.42+i)*5;
+        ctx.globalAlpha=.12+.08*Math.sin(elapsed*.7+i*1.7);
+        ctx.fillStyle='#f7e7c2';ctx.beginPath();ctx.arc(px,py,1+(i%3)*.35,0,Math.PI*2);ctx.fill();
+      }
+      ctx.globalAlpha=1;
 
     }else if(level.kind==='garden'){
       // Кованая ограда с пиками, завитками, розетками и девятью цветочными стеблями.

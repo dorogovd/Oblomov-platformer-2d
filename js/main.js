@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-sleep-transition-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=vyborg-boundary-fix-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -141,7 +141,7 @@
 
   // У каждого мира свой оригинальный тематический мотив. Все партии создаются Web Audio API.
   // 1) Комната — задумчивый салонный вальс; 2) Обломовка — светлая пастораль;
-  // 3) Невский — более быстрый городской вальс с энергичным ритмом.
+  // 3) Выборгская сторона — более быстрый городской вальс с энергичным ритмом.
   const MUSIC_THEMES = GAME_DATA.musicThemes;
   // Отдельная оригинальная тема главного меню: неторопливый камерный вальс с мотивом старинных часов.
   const MENU_MUSIC_THEME = {
@@ -530,7 +530,7 @@
     saveProgress(); playSound('level'); startMusic(true);
     showStoryDialogue(levelIndex===1
       ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
-      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?');
+      : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?');
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {

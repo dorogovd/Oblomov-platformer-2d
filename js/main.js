@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-stage1-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-porcelain-hazards-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -345,7 +345,8 @@
   }
 
   function hazardVisualBounds(h,kind){
-    if(kind==='room')return {x:h.x-12,y:h.y-72,w:h.w+24,h:h.h+84};
+    // В комнате опасность лежит на полу: это осколки разбитого фарфора, а не невидимая низкая балка.
+    if(kind==='room')return {x:h.x-18,y:FLOOR-32,w:h.w+36,h:42};
     if(kind==='garden')return {x:h.x-24,y:h.y-72,w:h.w+48,h:h.h+96};
     return {x:h.x-24,y:h.y-72,w:h.w+48,h:h.h+84};
   }
@@ -387,15 +388,16 @@
     if(rects(clearance,{x:48,y:350,w:72,h:120}))return false;
     occupied.push(r);return true;
   }
-  function placeHazardsSafely(layout,kind,platforms,goal,settings){
+  function placeHazardsSafely(layout,kind,platforms,goal,settings,furniture=[]){
     const floors=platforms.filter(p=>p.y===FLOOR).sort((a,b)=>a.x-b.x);
     const raised=platforms.filter(p=>p.y!==FLOOR),placed=[];
     const edgeRunway=Math.max(72,WORLD_GRID*6);
     for(const raw of layout){
       const width=Math.max(24,snapGridSize(raw.w*settings.hazardScale)),height=snapGridSize(raw.h);
-      // A low beam must physically clear the top of the crouching player.
+      // Комнатные опасности располагаются на полу: осколки нужно перепрыгивать.
+      // В остальных мирах сохраняется механика низких препятствий и приседания.
       const maxSafeY=FLOOR-CROUCH_H-height-6;
-      const y=Math.min(snapGridY(raw.y),snapGridY(maxSafeY));
+      const y=kind==='room'?snapGridY(FLOOR-height):Math.min(snapGridY(raw.y),snapGridY(maxSafeY));
       const target=snapGridX(raw.x+(raw.w-width)/2);
       const home=floors.find(p=>target+width/2>=p.x&&target+width/2<=p.x+p.w);
       const ordered=home?[home,...floors.filter(p=>p!==home)]:floors,candidates=[];
@@ -416,6 +418,7 @@
           if(c.x<180||(kind==='room'&&levelIndex===0&&c.x<300))continue;
           const h={...raw,x:c.x,y,w:width,h:height},v=hazardVisualBounds(h,kind);
           if(raised.some(p=>rects(h,p)))continue;
+          if(kind==='room'&&furniture.some(item=>rects(expandRect(v,8),{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
           if(visualPass===0&&raised.some(p=>rects(v,p)))continue;
           if(placed.some(p=>rects(expandRect(v,12),hazardVisualBounds(p,kind))))continue;
           if(goal&&rects(expandRect(v,12),{x:goal-72,y:314,w:144,h:156}))continue;
@@ -467,7 +470,7 @@
     }
     const layout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards,goal=snapGridX(src.goal);
     // Reserve obstacle lanes first. Enemy patrol corridors are routed around them below.
-    const hazards=placeHazardsSafely(layout,src.kind,platforms,goal,settings);
+    const hazards=placeHazardsSafely(layout,src.kind,platforms,goal,settings,src.furniture||[]);
     const count=src.kind==='city'
       ?Math.min(src.enemies.length,Math.max(2,Math.round(src.enemies.length*Math.min(settings.enemyMultiplier,1))))
       :Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
@@ -1422,8 +1425,11 @@
           'Опять пыль по углам… Сколько ни убирай, она всё возвращается.',
           'К дивану, барин? Что ж, хоть бы до него дошли своими ногами.'
         ];
-        showCharacterSpeech('zakhar',lines[z.dialogueIndex],5.2);
-        z.dialogueIndex++;z.wasNear=true;
+        if(!characterSpeech&&elapsed>=(z.nextDialogueAt||0)){
+          showCharacterSpeech('zakhar',lines[z.dialogueIndex],7.6);
+          z.nextDialogueAt=elapsed+9.2;
+          z.dialogueIndex++;z.wasNear=true;
+        }
       }
     }
     updateBlanketAbility(dt, p);
@@ -1553,7 +1559,8 @@
 
     // Низкие препятствия: они прекращаются у входа на арену.
     if (!(level.boss && level.boss.active)) for(const hazard of level.hazards){
-      if(rects(p,hazard) && !p.crouching){ damagePlayer(); if(mode!=='playing') return; break; }
+      // Осколки фарфора опасны и при приседании: их нужно именно перепрыгнуть.
+      if(rects(p,hazard) && (level.kind==='room'||!p.crouching)){ damagePlayer(); if(mode!=='playing') return; break; }
     }
 
     // Финальная битва запускается в конце Выборгской стороны.
@@ -2135,19 +2142,35 @@
       }
 
       if(level.kind==='room'){
-        // A low-hanging household cover creates a crouch passage, not a fantasy trap.
-        const sway=Math.sin(elapsed*2.4+h.x*.018)*2;
-        ctx.fillStyle='rgba(35,25,20,.18)';ctx.beginPath();ctx.ellipse(x+h.w/2,h.y+h.h+8,h.w*.52,5,0,0,Math.PI*2);ctx.fill();
-        const rail=ctx.createLinearGradient(0,h.y-26,0,h.y-10);rail.addColorStop(0,'#a98250');rail.addColorStop(1,'#4b3426');
-        roundRect(ctx,x+2,h.y-25,h.w-4,12,3,rail,'#3e2b20');
-        ctx.strokeStyle='#d3b274';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+7,h.y-21);ctx.lineTo(x+h.w-7,h.y-21);ctx.stroke();
-        const cloth=ctx.createLinearGradient(0,h.y-14,0,h.y+h.h+5);cloth.addColorStop(0,'#8a5148');cloth.addColorStop(.55,'#70403d');cloth.addColorStop(1,'#493036');
-        ctx.beginPath();ctx.moveTo(x+8,h.y-14);ctx.quadraticCurveTo(x+h.w*.5,h.y-5+sway,x+h.w-8,h.y-14);
-        ctx.lineTo(x+h.w-8,h.y+h.h-2);ctx.quadraticCurveTo(x+h.w*.5,h.y+h.h+7+sway,x+8,h.y+h.h-2);ctx.closePath();ctx.fillStyle=cloth;ctx.fill();
-        ctx.strokeStyle='rgba(225,193,137,.72)';ctx.lineWidth=1.4;ctx.stroke();
-        ctx.strokeStyle='rgba(226,194,139,.55)';ctx.lineWidth=1;
-        for(let i=1;i<5;i++){const fx=x+8+i*(h.w-16)/5;ctx.beginPath();ctx.moveTo(fx,h.y-10);ctx.quadraticCurveTo(fx-3,h.y+8+sway,fx,h.y+h.h-1);ctx.stroke();}
-        for(const tx of [x+16,x+h.w-16]){ctx.strokeStyle='#c7a36a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx,h.y-20);ctx.lineTo(tx,h.y-5);ctx.stroke();ctx.fillStyle='#d5b77d';ctx.beginPath();ctx.arc(tx,h.y-4,2.5,0,Math.PI*2);ctx.fill();}
+        // Разбитая фарфоровая ваза: острые бело-голубые черепки лежат прямо на полу.
+        // Контрастные острые края и разбросанные фрагменты читаются как опасность с первого взгляда.
+        const pulse=.5+.5*Math.sin(elapsed*4+h.x*.021);
+        const floorY=FLOOR-2;
+        ctx.fillStyle='rgba(35,25,20,.26)';ctx.beginPath();ctx.ellipse(x+h.w/2,floorY,h.w*.62,5,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(44,55,53,.28)';ctx.beginPath();ctx.ellipse(x+h.w*.5,floorY-2,h.w*.43,3,0,0,Math.PI*2);ctx.fill();
+        const porcelain=ctx.createLinearGradient(0,FLOOR-30,0,FLOOR-3);
+        porcelain.addColorStop(0,'#fff0d6');porcelain.addColorStop(.5,'#c9d6d0');porcelain.addColorStop(1,'#829b9a');
+        const shards=[
+          [x+h.w*.12,FLOOR-8,15,20,-.35],[x+h.w*.32,FLOOR-7,18,24,.22],
+          [x+h.w*.55,FLOOR-9,16,22,-.18],[x+h.w*.78,FLOOR-7,17,19,.38],
+          [x+h.w*.91,FLOOR-5,10,14,-.2]
+        ];
+        for(let i=0;i<shards.length;i++){
+          const [sx,sy,sw,sh,rot]=shards[i];
+          ctx.save();ctx.translate(sx,sy);ctx.rotate(rot);
+          ctx.fillStyle=porcelain;ctx.strokeStyle='#536d6d';ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(-sw*.55,sh*.42);ctx.lineTo(-sw*.18,-sh*.5);ctx.lineTo(sw*.08,-sh*.12);ctx.lineTo(sw*.52,-sh*.38);ctx.lineTo(sw*.38,sh*.48);ctx.closePath();ctx.fill();ctx.stroke();
+          ctx.strokeStyle='rgba(76,132,137,.9)';ctx.lineWidth=1.4;
+          ctx.beginPath();ctx.moveTo(-sw*.12,-sh*.28);ctx.lineTo(sw*.12,sh*.22);ctx.stroke();
+          ctx.restore();
+        }
+        // Несколько мелких сколов и холодные блики подчёркивают острые кромки.
+        for(let i=0;i<4;i++){
+          const sx=x+8+i*(h.w-16)/3,sy=FLOOR-5-(i%2)*3;
+          ctx.fillStyle='#e7e2ca';ctx.beginPath();ctx.moveTo(sx-4,sy);ctx.lineTo(sx+1,sy-7-(i%2)*2);ctx.lineTo(sx+5,sy+1);ctx.closePath();ctx.fill();
+        }
+        ctx.globalAlpha=.35+.4*pulse;ctx.strokeStyle='#e9d8a9';ctx.lineWidth=1.2;
+        for(const sx of [x+h.w*.2,x+h.w*.72]){ctx.beginPath();ctx.moveTo(sx-3,FLOOR-25);ctx.lineTo(sx+2,FLOOR-30);ctx.stroke();}
       }else if(level.kind==='garden'){
         // The old branch flexes like a living snare; thorny vines twitch below it.
         const branchSway=Math.sin(elapsed*4.8+h.x*.018)*3.2;
@@ -3532,7 +3555,7 @@
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();
     }
     // Нижняя подсказка. Длинные фразы автоматически переносятся внутри плашки.
-    const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана в дальней части комнаты  ·  Низко свисающие покрывала: пригнитесь' : level.boss && level.boss.active && !level.boss.defeated
+    const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана  ·  Острые осколки фарфора: перепрыгните их' : level.boss && level.boss.active && !level.boss.defeated
       ? (level.boss.phase===3
         ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
         : level.boss.phase===2

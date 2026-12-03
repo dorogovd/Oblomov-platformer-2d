@@ -19,6 +19,13 @@ assert.ok(z.min < z.x && z.x < z.max, 'Захар начинает внутри 
 assert.ok(z.max - z.min >= 144, 'Патруль Захара не короче 48 px');
 assert.ok(room.platforms.some(p => p.y === 470 && p.x <= z.min && p.x + p.w >= z.max), 'Патруль Захара находится над полом');
 assert.ok(Math.abs(z.x - room.enemies.find(e => e.type === 'dust').x) < 100, 'Захар рядом с первым облаком пыли');
+// The painterly Oblomov sprite sheet is a local, transparent WebP asset.
+const heroSprite = fs.readFileSync(new URL('../assets/images/oblomov-run-4f.webp', import.meta.url));
+assert.equal(heroSprite.toString('ascii', 0, 4), 'RIFF', 'Спрайт Обломова имеет корректный контейнер WebP');
+assert.equal(heroSprite.toString('ascii', 8, 12), 'WEBP', 'Спрайт Обломова действительно закодирован как WebP');
+assert.ok(source.includes("oblomovRunImage.src = 'assets/images/oblomov-run-4f.webp'"), 'Игровой персонаж загружает иллюстрированный атлас из локальных ресурсов');
+assert.ok(source.includes('frame*80,0,80,80'), 'Анимация Обломова использует четыре кадра спрайт-листа');
+
 console.log('Level integrity: all checks passed');
 
 const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');

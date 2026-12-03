@@ -11,6 +11,9 @@
   // Load the boss artwork as a separate visual asset.
   const bossArtImage = new Image();
   bossArtImage.src = 'assets/images/boss-art.png';
+  // Illustrated four-frame running sprite, drawn locally without external requests.
+  const oblomovRunImage = new Image();
+  oblomovRunImage.src = 'assets/images/oblomov-run-4f.webp';
   const overlay = document.getElementById('overlay');
   const modal = document.getElementById('modal');
   const modalKicker = document.getElementById('modalKicker');
@@ -2769,6 +2772,22 @@
 
     // Мягкая тень и округлый, чуть неуклюжий силуэт Ильи Ильича.
     if(!sleepPose){ctx.fillStyle='rgba(37,34,26,.24)';ctx.beginPath();ctx.ellipse(0,p.h+4,p.crouching?24:21,5,0,0,Math.PI*2);ctx.fill();}
+    // The hero now uses the same painterly, rounded design as the illustrated manual.
+    // Keep the original drawn poses for crouching and blanket states; use the sprite
+    // sheet for standing, walking, running and airborne movement.
+    if(!p.blanketActive&&!p.crouching&&!sleepPose&&oblomovRunImage.complete&&oblomovRunImage.naturalWidth){
+      const frame=!p.grounded?(p.vy<0?0:2):(Math.abs(p.vx)>18?Math.floor(elapsed*10)%4:1);
+      ctx.drawImage(oblomovRunImage,frame*80,0,80,80,-30,-62,60,64);
+      if(collect>.12){
+        ctx.strokeStyle='rgba(255,220,125,'+(collect*.9)+')';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,13,23+collect*5,-Math.PI*.9,-Math.PI*.1);ctx.stroke();
+        ctx.fillStyle='rgba(255,231,157,'+collect+')';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.fillText('₽',0,-13-collect*15);
+      }
+      if(hurt>.12){
+        ctx.strokeStyle='rgba(195,83,61,'+hurt+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(11,-4);ctx.lineTo(17,-12);ctx.lineTo(14,-17);ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (p.blanketActive) {
       // Обломов целиком заворачивается в стёганое одеяло; видны только любопытные глаза.
       const sway=Math.sin(elapsed*5.2)*1.8;

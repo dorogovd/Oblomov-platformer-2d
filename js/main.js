@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-porcelain-hazards-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-vase-redesign-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -231,6 +231,8 @@
         win: [[523, 659, .16, 'sine', .05], [659, 784, .18, 'sine', .05], [784, 1047, .3, 'sine', .05]],
         lose: [[330, 220, .22, 'triangle', .05], [220, 110, .35, 'triangle', .045]],
         bossStart: [[110, 82, .35, 'sawtooth', .045], [164, 110, .42, 'triangle', .04]],
+        porcelainFall: [[520, 310, .16, 'triangle', .026], [310, 190, .22, 'sine', .02]],
+        porcelainBreak: [[260, 120, .12, 'triangle', .05], [180, 72, .24, 'sawtooth', .035]],
         bossHit: [[620, 880, .12, 'triangle', .065], [880, 1175, .18, 'sine', .055]],
         bossThrow: [[520, 270, .16, 'sawtooth', .035], [340, 125, .24, 'triangle', .045]],
         bossPillowHit: [[155, 62, .16, 'square', .055], [310, 125, .22, 'triangle', .035]],
@@ -469,8 +471,8 @@
       left.w=Math.max(96,snapGridSize(left.w-adjust));right.x=snapGridX(right.x+adjust);
     }
     const layout=(src.hazardsByDifficulty&&src.hazardsByDifficulty[difficultyId])||src.hazards,goal=snapGridX(src.goal);
-    // Reserve obstacle lanes first. Enemy patrol corridors are routed around them below.
-    const hazards=placeHazardsSafely(layout,src.kind,platforms,goal,settings,src.furniture||[]);
+    // Reserve obstacle lanes first. Room hazards begin as shelf vases; only their final shard field is damaging.
+    const hazards=placeHazardsSafely(layout,src.kind,platforms,goal,settings,src.furniture||[]).map((h,i)=>src.kind==='room'?{...h,vaseId:i,vaseState:'shelf',vaseY:240,vaseVy:0,vaseAngle:0,breakTimer:0}:h);
     const count=src.kind==='city'
       ?Math.min(src.enemies.length,Math.max(2,Math.round(src.enemies.length*Math.min(settings.enemyMultiplier,1))))
       :Math.max(1,Math.round(src.enemies.length*settings.enemyMultiplier));
@@ -1399,7 +1401,7 @@
       wakeState.time+=dt;
       if(wakeState.time>=wakeState.duration){
         wakeState=null;
-        player.x=276;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
+        player.x=240;player.y=FLOOR-STAND_H;player.vx=0;player.vy=0;
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
@@ -1557,8 +1559,11 @@
       }
     }
 
+    // Вазы в комнате сначала падают с полок; урон появляется только после удара и разбивания.
+    if(level.kind==='room')updateRoomVases(dt,p);
     // Низкие препятствия: они прекращаются у входа на арену.
     if (!(level.boss && level.boss.active)) for(const hazard of level.hazards){
+      if(level.kind==='room'&&hazard.vaseState!=='broken')continue;
       // Осколки фарфора опасны и при приседании: их нужно именно перепрыгнуть.
       if(rects(p,hazard) && (level.kind==='room'||!p.crouching)){ damagePlayer(); if(mode!=='playing') return; break; }
     }
@@ -1817,6 +1822,23 @@
         ctx.fillStyle='#f8d98b';ctx.beginPath();ctx.ellipse(0,194,3,7,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='rgba(255,214,129,.12)';ctx.beginPath();ctx.arc(0,198,30,0,Math.PI*2);ctx.fill();
         ctx.restore();
+      }
+      // Деревянная обшивка, филёнки и потолочный карниз задают архитектурный масштаб старой петербургской гостиной.
+      const trimOffset=offset;
+      ctx.fillStyle='rgba(76,51,34,.18)';ctx.fillRect(0,82,W,5);ctx.fillRect(0,270,W,4);
+      ctx.fillStyle='#8b6948';ctx.fillRect(0,88,W,3);ctx.fillRect(0,276,W,3);
+      ctx.strokeStyle='rgba(218,190,139,.55)';ctx.lineWidth=1;
+      for(let wx=24;wx<level.width;wx+=96){
+        const px=wx-trimOffset;
+        ctx.strokeRect(px,292,72,82);ctx.strokeRect(px+5,297,62,72);
+        ctx.fillStyle='rgba(103,74,49,.12)';ctx.fillRect(px+7,299,58,68);
+        ctx.fillStyle='#b18b5a';ctx.beginPath();ctx.arc(px+36,284,2,0,Math.PI*2);ctx.fill();
+      }
+      // Тонкий повторяющийся орнамент обоев между карнизом и панелями.
+      for(let wx=48;wx<level.width;wx+=48){
+        const px=wx-trimOffset;
+        ctx.strokeStyle='rgba(130,98,63,.20)';ctx.beginPath();ctx.moveTo(px,108);ctx.lineTo(px+4,114);ctx.lineTo(px,120);ctx.lineTo(px-4,114);ctx.closePath();ctx.stroke();
+        ctx.fillStyle='rgba(154,112,68,.22)';ctx.beginPath();ctx.arc(px,114,1.3,0,Math.PI*2);ctx.fill();
       }
       // Книжные шкафы с разноцветными томами, позолоченными корешками и фарфором.
       for(const wx of [480,1032,1584,2160]){
@@ -2107,6 +2129,55 @@
     ctx.restore();
   }
 
+  function updateRoomVases(dt,p){
+    for(const h of level.hazards){
+      if(h.vaseState==='shelf'&&Math.abs((p.x+p.w/2)-(h.x+h.w/2))<190){
+        h.vaseState='falling';h.vaseVy=0;h.vaseAngle=0;playSound('porcelainFall');
+      }
+      if(h.vaseState==='falling'){
+        h.vaseVy+=980*dt;h.vaseY+=h.vaseVy*dt;h.vaseAngle+=3.8*dt;
+        if(h.vaseY>=FLOOR-34){
+          h.vaseY=FLOOR-34;h.vaseState='breaking';h.breakTimer=.34;playSound('porcelainBreak');
+          const cx=h.x+h.w/2;
+          for(let i=0;i<9;i++)particles.push({x:cx+(i-4)*5,y:FLOOR-9,vx:(i-4)*42,vy:-95-Math.abs(i-4)*8,life:.42,max:.42,color:i%2?'#d8e1d7':'#f1e7d2',size:2+(i%3)});
+        }
+      }else if(h.vaseState==='breaking'){
+        h.breakTimer=Math.max(0,h.breakTimer-dt);
+        if(h.breakTimer===0)h.vaseState='broken';
+      }
+    }
+  }
+
+  function drawRoomVase(h,x){
+    const cx=x+h.w/2, shelfY=278;
+    ctx.save();
+    // Небольшая настенная полка с кронштейнами делает источник опасности очевидным.
+    ctx.fillStyle='rgba(35,25,19,.24)';ctx.beginPath();ctx.ellipse(cx,shelfY+8,28,4,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#5a402b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx-16,shelfY+2);ctx.lineTo(cx-13,shelfY-11);ctx.moveTo(cx+16,shelfY+2);ctx.lineTo(cx+13,shelfY-11);ctx.stroke();
+    roundRect(ctx,cx-25,shelfY-5,50,7,2,'#9b7045','#d0aa6d');
+    const drawVessel=(vx,vy,angle,alpha=1)=>{
+      ctx.save();ctx.globalAlpha=alpha;ctx.translate(vx,vy);ctx.rotate(angle);
+      const glaze=ctx.createLinearGradient(-14,-32,14,0);glaze.addColorStop(0,'#f3ead4');glaze.addColorStop(.38,'#b7d0cd');glaze.addColorStop(.72,'#e5e0cc');glaze.addColorStop(1,'#789b9a');
+      ctx.fillStyle=glaze;ctx.strokeStyle='#526e6b';ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(-5,-34);ctx.lineTo(5,-34);ctx.lineTo(7,-25);ctx.quadraticCurveTo(20,-12,13,-2);ctx.quadraticCurveTo(0,5,-13,-2);ctx.quadraticCurveTo(-20,-12,-7,-25);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#b48b55';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-33,6,2,0,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='rgba(255,249,225,.9)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-8,-20);ctx.quadraticCurveTo(0,-25,8,-20);ctx.stroke();
+      ctx.fillStyle='#8c5549';ctx.beginPath();ctx.arc(0,-13,3,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    };
+    if(h.vaseState==='shelf')drawVessel(cx,shelfY-7,0);
+    else if(h.vaseState==='falling')drawVessel(cx,h.vaseY+34,h.vaseAngle);
+    else if(h.vaseState==='breaking'){
+      const t=1-h.breakTimer/.34;ctx.globalAlpha=1-t*.55;
+      for(let i=0;i<6;i++){
+        ctx.save();ctx.translate(cx+(i-2.5)*11,FLOOR-13-Math.sin(t*Math.PI)*(18+(i%3)*7));ctx.rotate((i-2.5)*.24+t*(i%2?1:-1));
+        ctx.fillStyle=i%2?'#d6e0d9':'#f0e7d4';ctx.strokeStyle='#637d7a';ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.moveTo(-7,5);ctx.lineTo(-3,-8);ctx.lineTo(2,-3);ctx.lineTo(8,-7);ctx.lineTo(6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawHazards(){
     for(const h of level.hazards){
       const x=h.x-camera;
@@ -2141,8 +2212,10 @@
       ctx.restore();
       }
 
-      if(level.kind==='room'){
-        // Разбитая фарфоровая ваза: острые бело-голубые черепки лежат прямо на полу.
+      if(level.kind==='room'&&h.vaseState!=='broken'){
+        drawRoomVase(h,x);
+      }else if(level.kind==='room'){
+        // После падения остаются узнаваемые бело-голубые осколки фарфоровой вазы.
         // Контрастные острые края и разбросанные фрагменты читаются как опасность с первого взгляда.
         const pulse=.5+.5*Math.sin(elapsed*4+h.x*.021);
         const floorY=FLOOR-2;
@@ -3303,7 +3376,7 @@
   function drawRoomFurniture(){
     if(level.kind!=='room'||levelIndex!==0)return;
     // Орнаментальные ковры связывают предметы в единую комнату, а не в коридор.
-    for(const rx of [246,960,1608,2184,2520]){
+    for(const rx of [348,960,1608,2184,2520]){
       const sx=rx-camera;if(sx>W+120||sx<-220)continue;
       ctx.save();ctx.translate(sx,FLOOR-16);
       ctx.fillStyle='rgba(47,31,24,.24)';ctx.beginPath();ctx.ellipse(84,17,92,5,0,0,Math.PI*2);ctx.fill();

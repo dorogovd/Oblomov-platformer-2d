@@ -1650,6 +1650,8 @@
         // В оконном проёме — дальняя панорама Петербурга: крыши, трубы и купол.
         // Силуэт приглушён и не конкурирует с героем или игровыми объектами.
         ctx.save();ctx.beginPath();ctx.rect(x+75,83,100,168);ctx.clip();
+        // Дальняя панорама движется медленнее оконной рамы: отдельная глубина 0.16x.
+        ctx.translate(camera*.16,0);
         ctx.fillStyle='rgba(66,78,69,.36)';ctx.fillRect(x+76,222,100,29);
         ctx.beginPath();ctx.moveTo(x+76,224);ctx.lineTo(x+87,211);ctx.lineTo(x+98,224);ctx.lineTo(x+111,207);ctx.lineTo(x+127,224);ctx.lineTo(x+142,213);ctx.lineTo(x+158,224);ctx.lineTo(x+176,211);ctx.lineTo(x+176,251);ctx.lineTo(x+76,251);ctx.closePath();ctx.fill();
         ctx.fillStyle='rgba(62,73,65,.48)';ctx.fillRect(x+89,204,8,24);ctx.fillRect(x+145,201,7,27);

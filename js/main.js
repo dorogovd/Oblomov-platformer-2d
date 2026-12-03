@@ -1556,7 +1556,7 @@
       if(rects(p,hazard) && !p.crouching){ damagePlayer(); if(mode!=='playing') return; break; }
     }
 
-    // Финальная битва запускается в конце Невского проспекта.
+    // Финальная битва запускается в конце Выборгской стороны.
     if (level.boss) {
       updateBoss(dt, p, oldBottom);
       if (mode !== 'playing') return;

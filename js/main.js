@@ -1666,12 +1666,8 @@
         ctx.fillStyle='#d5b77d';ctx.fillRect(x+53,258,145,3);
         ctx.fillStyle='#c19b60';ctx.beginPath();ctx.arc(x+55,271,2,0,Math.PI*2);ctx.arc(x+196,271,2,0,Math.PI*2);ctx.fill();
       }
-      // Картины и шкафы в дальнем плане.
-      for(let x=168;x<level.width;x+=672){
-        roundRect(ctx,x,300,92,115,4,'#74583c','#4f402e');
-        ctx.fillStyle='#bba078';ctx.fillRect(x+9,310,74,4);ctx.fillRect(x+9,350,74,4);
-        ctx.fillStyle='#e2d0aa';ctx.fillRect(x+18,319,11,26);ctx.fillRect(x+40,319,12,26);ctx.fillRect(x+62,319,11,26);
-      }
+      // Повторные условные шкафы и картины здесь не рисуем: вся настенная мебель
+      // размещается единым набором слотов в drawEnvironmentDetails().
       ctx.restore();
       ctx.fillStyle='rgba(63,49,32,.12)';ctx.fillRect(0,392,W,5);
     } else if(k==='garden'){
@@ -1793,8 +1789,8 @@
     ctx.save();
 
     if(level.kind==='room'){
-      // Картины — в простенках между окнами. Параллакс совпадает с окнами.
-      for(let wx=168;wx<level.width;wx+=288){
+      // Картины размещаются только в простенках между оконными проёмами.
+      for(let wx=384;wx<level.width;wx+=720){
         const sx=wx-offset;
         const nearVaseShelf=level.hazards.some(h=>Math.abs(wx-(h.x+h.w/2))<84);
         if(nearVaseShelf||!clear(wx,48)||!environmentSlotClear({x:wx-48,y:122,w:96,h:132},occupied))continue;
@@ -1814,8 +1810,8 @@
         ctx.fillStyle='#d9b675';ctx.beginPath();ctx.arc(-32,132,3,0,Math.PI*2);ctx.arc(32,132,3,0,Math.PI*2);ctx.arc(-32,236,3,0,Math.PI*2);ctx.arc(32,236,3,0,Math.PI*2);ctx.fill();
         ctx.restore();
       }
-      // Бра с пламенем, отражением и фигурными кронштейнами.
-      for(let wx=108;wx<level.width;wx+=288){
+      // Парные настенные бра — строго в свободных простенках, не на стекле и не на картинах.
+      for(let wx=204;wx<level.width;wx+=720){
         const sx=wx-offset;if(!clear(wx,30)||!environmentSlotClear({x:wx-12,y:170,w:24,h:48},occupied))continue;
         ctx.save();ctx.translate(sx,0);
         ctx.strokeStyle='#67472e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,173);ctx.lineTo(0,197);ctx.quadraticCurveTo(-8,202,-14,195);ctx.stroke();
@@ -1824,10 +1820,16 @@
         ctx.fillStyle='rgba(255,214,129,.12)';ctx.beginPath();ctx.arc(0,198,30,0,Math.PI*2);ctx.fill();
         ctx.restore();
       }
-      // Деревянная обшивка, филёнки и потолочный карниз задают архитектурный масштаб старой петербургской гостиной.
+      // Деревянная обшивка, филёнки и карниз. Карниз прерывается у оконных рам,
+      // чтобы декоративные линии не пересекали стекло и переплёты.
       const trimOffset=offset;
-      ctx.fillStyle='rgba(76,51,34,.18)';ctx.fillRect(0,82,W,5);ctx.fillRect(0,270,W,4);
-      ctx.fillStyle='#8b6948';ctx.fillRect(0,88,W,3);ctx.fillRect(0,276,W,3);
+      for(let wx=0;wx<level.width;wx+=12){
+        const windowCenter=29+720*Math.round((wx-29)/720);
+        if(Math.abs(wx-windowCenter)<96)continue;
+        const px=wx-trimOffset;
+        ctx.fillStyle='rgba(76,51,34,.18)';ctx.fillRect(px,82,12,5);ctx.fillRect(px,270,12,4);
+        ctx.fillStyle='#8b6948';ctx.fillRect(px,88,12,3);ctx.fillRect(px,276,12,3);
+      }
       ctx.strokeStyle='rgba(218,190,139,.55)';ctx.lineWidth=1;
       for(let wx=24;wx<level.width;wx+=96){
         const px=wx-trimOffset;
@@ -1835,8 +1837,10 @@
         ctx.fillStyle='rgba(103,74,49,.12)';ctx.fillRect(px+7,299,58,68);
         ctx.fillStyle='#b18b5a';ctx.beginPath();ctx.arc(px+36,284,2,0,Math.PI*2);ctx.fill();
       }
-      // Тонкий повторяющийся орнамент обоев между карнизом и панелями.
+      // Орнамент обоев виден только на глухих участках стены, не поверх окон.
       for(let wx=48;wx<level.width;wx+=48){
+        const windowCenter=29+720*Math.round((wx-29)/720);
+        if(Math.abs(wx-windowCenter)<96)continue;
         const px=wx-trimOffset;
         ctx.strokeStyle='rgba(130,98,63,.20)';ctx.beginPath();ctx.moveTo(px,108);ctx.lineTo(px+4,114);ctx.lineTo(px,120);ctx.lineTo(px-4,114);ctx.closePath();ctx.stroke();
         ctx.fillStyle='rgba(154,112,68,.22)';ctx.beginPath();ctx.arc(px,114,1.3,0,Math.PI*2);ctx.fill();
@@ -1957,12 +1961,12 @@
       }
     }
 
-    // Передняя полоса: половицы, садовая дорожка или гранитная мостовая.
+    // Передняя полоса оставлена только для сада и мостовой. В комнате паркет
+    // уже читается в плоскости пола и не должен превращаться в полосы перед мебелью.
     for(let wx=Math.floor(camera/96)*96;wx<camera+W+120;wx+=96){
       const sx=wx-camera;if(!clear(wx,48))continue;
       if(level.kind==='room'){
-        ctx.strokeStyle='rgba(39,27,19,.25)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(sx,477);ctx.lineTo(sx-12,539);ctx.stroke();
-        ctx.strokeStyle='rgba(225,193,135,.10)';ctx.beginPath();ctx.moveTo(sx+3,478);ctx.lineTo(sx-7,535);ctx.stroke();
+        continue;
       }else if(level.kind==='garden'){
         ctx.fillStyle='rgba(61,74,45,.18)';ctx.beginPath();ctx.ellipse(sx,490,27,5,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#80965d';ctx.beginPath();ctx.moveTo(sx-5,478);ctx.lineTo(sx,466-Math.sin(elapsed*2+wx)*2);ctx.lineTo(sx+5,478);ctx.fill();
@@ -2069,10 +2073,17 @@
         ctx.fillStyle=fill;ctx.fillRect(x,p.y,p.w,p.h);
         ctx.fillStyle=level.kind==='room'?'#9a7951':level.kind==='garden'?'#77965d':'#8e8879';ctx.fillRect(x,p.y,p.w,12);
         if(level.kind==='room'){
-          ctx.strokeStyle='rgba(42,29,20,.42)';ctx.lineWidth=2;
-          for(let xx=x+24;xx<x+p.w;xx+=60){ctx.beginPath();ctx.moveTo(xx,p.y+12);ctx.lineTo(xx,p.y+p.h);ctx.stroke();}
-          ctx.strokeStyle='rgba(225,186,126,.25)';ctx.lineWidth=1;
-          for(let yy=p.y+24;yy<p.y+p.h;yy+=24){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+p.w,yy);ctx.stroke();}
+          // Паркет «ёлочкой»: короткие диагональные стыки вместо длинных линий,
+          // которые выглядели как случайные палки на полу.
+          ctx.strokeStyle='rgba(42,29,20,.34)';ctx.lineWidth=1.2;
+          for(let row=0;row<3;row++){
+            const yy=p.y+18+row*18;
+            for(let xx=x+12+(row%2)*18;xx<x+p.w-24;xx+=36){
+              ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx+9,yy+7);ctx.lineTo(xx+18,yy);ctx.stroke();
+            }
+          }
+          ctx.strokeStyle='rgba(225,186,126,.14)';ctx.lineWidth=1;
+          for(let xx=x+36;xx<x+p.w-12;xx+=72){ctx.beginPath();ctx.moveTo(xx,p.y+15);ctx.lineTo(xx-5,p.y+p.h-5);ctx.stroke();}
         } else if(level.kind==='garden'){
           ctx.fillStyle='#9eaa67';for(let xx=x+12;xx<x+p.w;xx+=24){ctx.beginPath();ctx.moveTo(xx,p.y+4);ctx.lineTo(xx+5,p.y-4);ctx.lineTo(xx+8,p.y+5);ctx.fill();}
           ctx.fillStyle='#594d36';ctx.fillRect(x,p.y+13,p.w,p.h-13);
@@ -3376,15 +3387,20 @@
 
   function drawRoomFurniture(){
     if(level.kind!=='room'||levelIndex!==0)return;
-    // Орнаментальные ковры связывают предметы в единую комнату, а не в коридор.
-    for(const rx of [324,960,1608,2184,2520]){
-      const sx=rx-camera;if(sx>W+120||sx<-220)continue;
-      ctx.save();ctx.translate(sx,FLOOR-16);
-      ctx.fillStyle='rgba(47,31,24,.24)';ctx.beginPath();ctx.ellipse(84,17,92,5,0,0,Math.PI*2);ctx.fill();
-      roundRect(ctx,0,0,168,12,3,'#633b39','#c39a61');
-      ctx.strokeStyle='#d5b879';ctx.lineWidth=1;
-      ctx.strokeRect(6,2,156,8);ctx.beginPath();ctx.moveTo(84,2);ctx.lineTo(84,10);ctx.moveTo(42,2);ctx.lineTo(42,10);ctx.moveTo(126,2);ctx.lineTo(126,10);ctx.stroke();
-      for(const px of [12,156]){ctx.beginPath();ctx.moveTo(px,2);ctx.lineTo(px-4,-3);ctx.moveTo(px,10);ctx.lineTo(px-4,15);ctx.stroke();}
+    // Небольшие овальные ковры с медальоном вместо тонких прямоугольных полос.
+    // Ковёр ставится только на свободный участок пола и не пересекает мебель/опасности.
+    for(const rx of [960,1608,2520]){
+      const rug={x:rx,y:FLOOR-29,w:144,h:26};
+      if(level.furniture.some(item=>rects(rug,{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
+      if(level.hazards.some(h=>rects(rug,hazardVisualBounds(h,'room'))))continue;
+      const sx=rx-camera+72;if(sx>W+120||sx<-220)continue;
+      ctx.save();ctx.translate(sx,FLOOR-15);
+      ctx.fillStyle='rgba(47,31,24,.24)';ctx.beginPath();ctx.ellipse(0,5,76,13,0,0,Math.PI*2);ctx.fill();
+      const rugGrad=ctx.createLinearGradient(0,-13,0,13);rugGrad.addColorStop(0,'#80504a');rugGrad.addColorStop(.5,'#56363a');rugGrad.addColorStop(1,'#382b2c');
+      ctx.fillStyle=rugGrad;ctx.strokeStyle='#c9a56d';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,72,12,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='rgba(226,194,137,.78)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,0,62,8,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#d4b578';ctx.beginPath();ctx.ellipse(0,0,12,5,0,0,Math.PI*2);ctx.fill();
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.fillStyle='#d4b578';ctx.beginPath();ctx.ellipse(Math.cos(a)*37,Math.sin(a)*5,3.2,1.5,a,0,Math.PI*2);ctx.fill();}
       ctx.restore();
     }
     for(const item of level.furniture||[]){
@@ -3483,9 +3499,16 @@
     const step=Math.sin(z.anim||0);
     ctx.save();ctx.translate(x,y);if(z.dir<0)ctx.scale(-1,1);
     ctx.fillStyle='rgba(35,27,21,.22)';ctx.beginPath();ctx.ellipse(0,3,20,5,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#4b382d';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-7,-22);ctx.lineTo(-9+step*3,-3);ctx.moveTo(7,-22);ctx.lineTo(9-step*3,-3);ctx.stroke();
+    ctx.strokeStyle='#4b382d';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-7,-22);ctx.lineTo(-9+step*5,-3);ctx.moveTo(7,-22);ctx.lineTo(9-step*5,-3);ctx.stroke();
     const coat=ctx.createLinearGradient(-14,-58,14,-8);coat.addColorStop(0,'#665044');coat.addColorStop(1,'#332b27');
     ctx.fillStyle=coat;ctx.beginPath();ctx.moveTo(-13,-55);ctx.quadraticCurveTo(0,-62,13,-55);ctx.lineTo(17,-12);ctx.quadraticCurveTo(0,-5,-17,-12);ctx.closePath();ctx.fill();ctx.strokeStyle='#b38d5e';ctx.lineWidth=1.4;ctx.stroke();
+    // Светлый рабочий передник и раскачивающиеся рукава подчёркивают роль Захара.
+    ctx.fillStyle='#b7a58a';ctx.strokeStyle='#e0cba6';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(-7,-47);ctx.lineTo(7,-47);ctx.lineTo(11,-15);ctx.quadraticCurveTo(0,-10,-11,-15);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#49372c';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();
+    ctx.moveTo(-12,-49);ctx.lineTo(-17-step*3,-31);ctx.moveTo(12,-49);ctx.lineTo(17+step*3,-31);ctx.stroke();
+    ctx.fillStyle='#d7c6a8';ctx.beginPath();ctx.arc(-17-step*3,-30,3,0,Math.PI*2);ctx.arc(17+step*3,-30,3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d5b879';for(const by of [-42,-31,-20]){ctx.beginPath();ctx.arc(0,by,1.5,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#d2b18b';ctx.beginPath();ctx.arc(0,-67,12,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#4a4036';ctx.beginPath();ctx.arc(0,-72,13,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-13,-73,26,5);
     ctx.fillStyle='#c9c0ad';ctx.beginPath();ctx.moveTo(-8,-61);ctx.quadraticCurveTo(0,-48,8,-61);ctx.quadraticCurveTo(5,-48,0,-49);ctx.quadraticCurveTo(-7,-49,-8,-61);ctx.fill();
@@ -3741,6 +3764,9 @@
     drawEnvironmentDetails();
     if (level.boss && level.boss.active) drawBossArenaBackdrop(level.boss);
     drawPlatforms();
+    // Фиксированный порядок глубины: пол → NPC в среднем плане → мебель и крупные
+    // предметы комнаты → опасности/сбор → Обломов и интерфейс.
+    if(!(level.boss&&level.boss.active))drawZakhar();
     drawBedroomBed();
     drawRoomSofa();
     drawRoomFurniture();
@@ -3748,7 +3774,6 @@
       drawHazards();
       for(const coin of level.coins)drawCoin(coin);
       for(const enemy of level.enemies)drawEnemy(enemy);
-      drawZakhar();
     }
     drawBoss();
     drawGoal();

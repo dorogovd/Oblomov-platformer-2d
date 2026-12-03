@@ -10,8 +10,8 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 
 - Three playable chapters:
   1. **Room on Gorokhovaya Street** — wake up in bed, then cross six furniture platforms (a travel chest, bookcase, tea table, writing desk, ottoman, and sideboard); Zakhar speaks when approached, while dust clouds, mice, spiders, and low hanging covers make the room a playable obstacle course.
-  2. **Oblomovka** — cross the quiet countryside with geese, bees, and richly detailed garden scenery.
-  3. **Vyborg Side** — pass brick workshops, warehouses, groups of pedestrians, and a horse-drawn carriage before reaching the final arena.
+  2. **Oblomovka** — explore an open country estate with an orchard, a wooden manor, fences, paths, and a wide ravine. Cross it using a lower stepping-stone route or a more demanding elevated route; the emphasis is on exploration, not enemy density.
+  3. **Vyborg Side** — travel through a house frontage, courtyard, and household service yard. Complete three optional chores (stack firewood, close the gate, put away a laundry basket) with **F** to earn bonus coins, then reach the final arena.
 - Four difficulty modes: Easy, Medium, Hard, and Oblomovshchina.
 - Platforming, coins, enemies, world-specific crouch obstacles, checkpoints, and lives.
 - An animated opening sequence shows Oblomov waking and getting up from his bed; press Enter, Space, Esc, or click the game canvas to skip it.
@@ -21,6 +21,7 @@ Explore three themed worlds, collect coins, avoid enemies and hazards, choose on
 - A three-phase final boss encounter.
 - Separate original menu and world music themes plus sound effects generated with the Web Audio API; music and effects have independent on/off controls.
 - Progress saving with browser `localStorage`.
+- Optional household interactions in Vyborg Side, with a dedicated touch button.
 - Touch controls for mobile devices.
 - No third-party JavaScript libraries or build step.
 
@@ -48,6 +49,7 @@ The current PDF remains available; its cover and illustrations will be synchroni
 | Run | Shift |
 | Crouch | Down arrow |
 | Use the blanket | Hold E |
+| Complete a household chore (Vyborg Side) | F |
 | Pause / resume | P or Esc |
 
 On touch devices, use the on-screen controls.

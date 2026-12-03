@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=unified-layout-grid-20261202-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-sleep-transition-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -561,6 +561,7 @@
 
   function showMainMenu() {
     wakeState=null;
+    endingSleepState=null;
     // Не прерываем фоновую тему при переходе из таблицы рекордов обратно в меню.
     if (mode !== 'menu') stopMusic();
     keys.clear();
@@ -3275,8 +3276,9 @@
     const p=player,cx=level.goal-86,cy=FLOOR-48,t=endingSleepState.time;
     const previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,face:p.face,invuln:p.invuln,blanketActive:p.blanketActive,anim:p.anim,collectAnim:p.collectAnim,hurtAnim:p.hurtAnim};
     p.x=cx-p.w/2;p.y=cy-p.h/2;p.h=STAND_H;p.vx=0;p.vy=0;p.grounded=false;p.crouching=false;p.face=1;p.invuln=0;p.blanketActive=false;p.anim=0;p.collectAnim=0;p.hurtAnim=0;
-    ctx.save();ctx.translate(cx-camera,cy);ctx.scale(1,1+Math.sin(t*3.1)*.004);ctx.rotate(-Math.PI/2);ctx.translate(-(cx-camera),-cy);drawPlayer(true,true);ctx.restore();
-    ctx.save();ctx.globalAlpha=Math.min(.92,Math.max(0,(t-.6)/1.8)*.72);ctx.fillStyle='#18221d';ctx.fillRect(0,0,W,H);ctx.restore();
+    const lieProgress=easeWake(Math.min(1,Math.max(0,(t-.2)/.95)));
+    ctx.save();ctx.translate(cx-camera,cy);ctx.scale(1,1+Math.sin(t*3.1)*.004);ctx.rotate(-Math.PI/2*lieProgress);ctx.translate(-(cx-camera),-cy);drawPlayer(true,true);ctx.restore();
+    ctx.save();ctx.globalAlpha=Math.min(.92,Math.max(0,(t-1.05)/1.75)*.72);ctx.fillStyle='#18221d';ctx.fillRect(0,0,W,H);ctx.restore();
     Object.assign(p,previous);
   }
 

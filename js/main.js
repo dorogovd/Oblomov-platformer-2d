@@ -2150,6 +2150,11 @@
         ctx.fillStyle='rgba(44,55,53,.28)';ctx.beginPath();ctx.ellipse(x+h.w*.5,floorY-2,h.w*.43,3,0,0,Math.PI*2);ctx.fill();
         const porcelain=ctx.createLinearGradient(0,FLOOR-30,0,FLOOR-3);
         porcelain.addColorStop(0,'#fff0d6');porcelain.addColorStop(.5,'#c9d6d0');porcelain.addColorStop(1,'#829b9a');
+        // Крупный фрагмент корпуса вазы помогает прочитать источник осколков, а не принять их за случайные камни.
+        const vaseX=x+h.w*.5;
+        ctx.fillStyle=porcelain;ctx.strokeStyle='#536d6d';ctx.lineWidth=1.8;
+        ctx.beginPath();ctx.moveTo(vaseX-17,FLOOR-3);ctx.lineTo(vaseX-20,FLOOR-14);ctx.lineTo(vaseX-13,FLOOR-23);ctx.lineTo(vaseX-7,FLOOR-15);ctx.lineTo(vaseX-1,FLOOR-27);ctx.lineTo(vaseX+6,FLOOR-16);ctx.lineTo(vaseX+13,FLOOR-22);ctx.lineTo(vaseX+20,FLOOR-12);ctx.lineTo(vaseX+16,FLOOR-3);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle='rgba(69,124,132,.9)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(vaseX-11,FLOOR-9);ctx.quadraticCurveTo(vaseX,FLOOR-16,vaseX+11,FLOOR-8);ctx.stroke();
         const shards=[
           [x+h.w*.12,FLOOR-8,15,20,-.35],[x+h.w*.32,FLOOR-7,18,24,.22],
           [x+h.w*.55,FLOOR-9,16,22,-.18],[x+h.w*.78,FLOOR-7,17,19,.38],

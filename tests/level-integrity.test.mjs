@@ -51,6 +51,11 @@ assert.ok(source.includes("keys.has('KeyF')"), 'Бытовые дела акти
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');
 assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учитывается глобальным обработчиком');
 
+// Opening lines in chapters 2 and 3 use the same character speech bubble as chapter 1.
+assert.ok(source.includes("showCharacterSpeech('player',levelIndex===1"), 'Вступления Обломовки и Выборгской стороны оформляются речевым облачком Обломова');
+assert.ok(!source.includes('showStoryDialogue(levelIndex===1'), 'Вступления глав 2 и 3 больше не используют отдельную верхнюю плашку');
+assert.ok(source.includes("showCharacterSpeech('player','Гороховая… Опять полдня прошло.',4.8)"), 'Вступление Гороховой остаётся эталоном оформления и длительности');
+
 
 // Household task completion must survive save/resume and must not award duplicate coins.
 assert.ok(source.includes('completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id)'), 'Выполненные бытовые дела записываются в сохранение');

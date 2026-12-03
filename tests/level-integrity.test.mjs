@@ -27,3 +27,6 @@ assert.ok(source.includes('ROOM_ZAKHAR_COMPLAINTS'), 'Есть варианты 
 assert.ok(source.includes('requestZakharComplaint();'), 'Жалоба вызывается после игровых событий');
 assert.ok(source.includes('hazard.complaintTriggered'), 'Одна опасность не вызывает повторные жалобы');
 assert.ok(source.includes('enemy.complaintTriggered'), 'Один противник не вызывает повторные жалобы');
+
+assert.ok(source.includes("level?.kind!=='room'||endingSleepState||!pendingRoomComplaint"), 'Жалобы заблокированы во время засыпания на диване');
+assert.ok(source.includes("pendingRoomComplaint=false;characterSpeech=null;"), 'При переходе ко сну очередь и активная жалоба очищаются');

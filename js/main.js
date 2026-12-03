@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=room-complaints-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=room-complaints-sleep-guard-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -904,7 +904,7 @@
   }
   function updateZakharComplaint(dt){
     roomComplaintCooldown=Math.max(0,roomComplaintCooldown-dt);
-    if(level?.kind!=='room'||!pendingRoomComplaint||characterSpeech||roomComplaintCooldown>0)return;
+    if(level?.kind!=='room'||endingSleepState||!pendingRoomComplaint||characterSpeech||roomComplaintCooldown>0)return;
     pendingRoomComplaint=false;
     const line=ROOM_ZAKHAR_COMPLAINTS[roomComplaintIndex%ROOM_ZAKHAR_COMPLAINTS.length];
     roomComplaintIndex++;
@@ -1638,6 +1638,7 @@
           endingSleepState={time:0,duration:2.8};
           p.x=level.goal-126;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
           p.blanketActive=false;keys.clear();jumpQueued=false;storyDialogue='';storyDialogueTimer=0;
+          pendingRoomComplaint=false;characterSpeech=null;
           stopMusic();saveProgress();
         }
       } else if(levelIndex===LEVELS.length-1){

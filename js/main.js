@@ -2136,8 +2136,8 @@
       }
       if(h.vaseState==='falling'){
         h.vaseVy+=980*dt;h.vaseY+=h.vaseVy*dt;h.vaseAngle+=3.8*dt;
-        if(h.vaseY>=FLOOR-34){
-          h.vaseY=FLOOR-34;h.vaseState='breaking';h.breakTimer=.34;playSound('porcelainBreak');
+        if(h.vaseY>=FLOOR-39){
+          h.vaseY=FLOOR-39;h.vaseState='breaking';h.breakTimer=.34;playSound('porcelainBreak');
           const cx=h.x+h.w/2;
           for(let i=0;i<9;i++)particles.push({x:cx+(i-4)*5,y:FLOOR-9,vx:(i-4)*42,vy:-95-Math.abs(i-4)*8,life:.42,max:.42,color:i%2?'#d8e1d7':'#f1e7d2',size:2+(i%3)});
         }
@@ -3633,7 +3633,7 @@
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();
     }
     // Нижняя подсказка. Длинные фразы автоматически переносятся внутри плашки.
-    const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана  ·  Острые осколки фарфора: перепрыгните их' : level.boss && level.boss.active && !level.boss.defeated
+    const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана  ·  Вазы падают при приближении — перепрыгните осколки' : level.boss && level.boss.active && !level.boss.defeated
       ? (level.boss.phase===3
         ? 'БОСС: запрыгните на большую подушку слева, затем на открытый будильник сверху'
         : level.boss.phase===2

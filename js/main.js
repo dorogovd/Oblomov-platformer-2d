@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=room-complaints-sleep-guard-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=vyborg-yard-errands-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -513,7 +513,7 @@
     const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
     const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0,dialogueIndex:0,wasNear:false}:null;
     const furniture=(src.furniture||[]).map(item=>({...item}));
-    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar,furniture};
+    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar,furniture,tasks:(src.tasks||[]).map(task=>({...task,done:false}))};
   }
 
     function resetPlayer() {
@@ -912,6 +912,24 @@
     showCharacterSpeech('player',line,4.2);
   }
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
+
+  // Необязательные бытовые дела Выборгской стороны: каждое даёт одну бонусную монету.
+  function updateCityTasks(p){
+    if(level?.kind!=='city'||!level.tasks?.length||!keys.has('KeyF')||!p.grounded)return;
+    let selected=null,best=Infinity;
+    for(const task of level.tasks){
+      if(task.done)continue;
+      const distance=Math.abs((p.x+p.w/2)-task.x);
+      if(distance<=(task.radius||88)&&distance<best){selected=task;best=distance;}
+    }
+    if(!selected)return;
+    selected.done=true;
+    totalCoins++;levelCoins++;
+    playSound('coin');
+    showToast(selected.doneText||'Бытовое дело выполнено. +1 монета.',2.4);
+    keys.delete('KeyF');
+    saveProgress();
+  }
   function wrapCanvasText(context,text,maxWidth){
     const words=String(text??'').trim().split(/\s+/).filter(Boolean);
     const lines=[];
@@ -1437,6 +1455,7 @@
     progressSaveTimer+=dt;
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
+    updateCityTasks(p);
     if(level.zakhar){
       const z=level.zakhar;
       z.x+=z.dir*z.speed*dt;
@@ -1970,6 +1989,21 @@
         ctx.fillStyle='#4d6147';ctx.fillRect(-1,-3,2,6);ctx.restore();
       }
 
+      // Дальняя усадьба и яблоневый сад: открытая природная архитектура Обломовки.
+      for(const wx of [360,960,2040,2928]){
+        const sx=wx-offset;if(sx<-180||sx>W+180||!clear(wx,92))continue;
+        ctx.save();ctx.translate(sx,0);
+        ctx.fillStyle='rgba(45,57,38,.16)';ctx.beginPath();ctx.ellipse(0,444,62,8,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#75543a';ctx.fillRect(-8,310,16,136);ctx.fillStyle='#52734d';
+        for(const leaf of [[-30,292,34],[0,270,42],[30,294,34],[-20,322,31],[22,322,31]]){ctx.beginPath();ctx.ellipse(leaf[0],leaf[1],leaf[2],leaf[2]*.72,0,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle='#a95d49';for(let i=0;i<5;i++){const ax=-24+(i*13)%50,ay=284+(i%3)*17;ctx.beginPath();ctx.arc(ax,ay,3.2,0,Math.PI*2);ctx.fill();}
+        ctx.strokeStyle='rgba(223,211,157,.65)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,322);ctx.lineTo(-2,430);ctx.stroke();ctx.restore();
+      }
+      // Небольшой деревянный дом усадьбы — дальний план, не игровой коллайдер.
+      {const sx=720-offset;if(sx>-180&&sx<W+180&&clear(720,120)){ctx.save();ctx.translate(sx,0);ctx.fillStyle='rgba(45,49,35,.18)';ctx.beginPath();ctx.ellipse(0,446,116,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b49a70';ctx.fillRect(-92,320,184,126);ctx.strokeStyle='#6b5038';ctx.lineWidth=4;ctx.strokeRect(-92,320,184,126);ctx.fillStyle='#7d4d3b';ctx.beginPath();ctx.moveTo(-112,322);ctx.lineTo(0,246);ctx.lineTo(112,322);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#d5c29a';ctx.fillRect(-66,342,42,38);ctx.fillRect(24,342,42,38);ctx.strokeStyle='#705239';ctx.lineWidth=3;ctx.strokeRect(-66,342,42,38);ctx.strokeRect(24,342,42,38);ctx.fillStyle='#674a34';ctx.fillRect(-15,378,32,68);ctx.fillStyle='#c9a96f';ctx.beginPath();ctx.arc(10,412,2.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9b7952';ctx.fillRect(-100,386,200,7);ctx.restore();}}
+      // Каменные обрывы оврага видны ниже уровня земли и подчёркивают главное испытание.
+      for(const edge of [1128,1692]){const sx=edge-camera;if(sx<-36||sx>W+36)continue;ctx.save();ctx.translate(sx,0);ctx.fillStyle='#75634b';ctx.beginPath();ctx.moveTo(-4,470);ctx.lineTo(24,470);ctx.lineTo(18,490);ctx.lineTo(30,510);ctx.lineTo(12,540);ctx.lineTo(-18,540);ctx.lineTo(-12,510);ctx.closePath();ctx.fill();ctx.fillStyle='#9b8965';ctx.beginPath();ctx.moveTo(-4,470);ctx.lineTo(12,478);ctx.lineTo(2,488);ctx.lineTo(20,501);ctx.lineTo(3,515);ctx.lineTo(-10,498);ctx.closePath();ctx.fill();ctx.strokeStyle='#526b43';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,470);ctx.quadraticCurveTo(-15,460,-23,464);ctx.moveTo(6,472);ctx.quadraticCurveTo(16,458,25,463);ctx.stroke();ctx.restore();}
+
     }else{
       // Чугунные фонари со стеклянными плафонами и орнаментом.
       for(const wx of [336,888,1416,1980,2520,2952]){
@@ -2015,6 +2049,26 @@
         ctx.fillStyle='#d3b479';ctx.beginPath();ctx.arc(-44,194,3,0,Math.PI*2);ctx.arc(44,194,3,0,Math.PI*2);ctx.fill();
         ctx.restore();
       }
+      // Дом, двор и хозяйственная зона Выборгской стороны — три необязательных бытовых дела.
+      for(const task of (level.tasks||[])){
+        const sx=task.x-offset;if(sx<-120||sx>W+120)continue;ctx.save();ctx.translate(sx,0);
+        if(task.type==='woodpile'){
+          ctx.fillStyle='rgba(37,29,22,.20)';ctx.beginPath();ctx.ellipse(0,454,46,6,0,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#6e4a32';ctx.fillRect(-42,382,84,68);ctx.fillStyle='#9a7148';ctx.fillRect(-36,388,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,382,84,68);
+          for(let i=0;i<5;i++){const yy=421+(i%2)*10,xx=-28+(i%2)*7;ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,24,5,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+20,yy,4,4,0,0,Math.PI*2);ctx.fill();}
+        }else if(task.type==='gate'){
+          ctx.fillStyle='#78563a';ctx.fillRect(-58,364,14,106);ctx.fillRect(44,364,14,106);ctx.fillStyle='#b18b58';ctx.fillRect(-62,358,22,8);ctx.fillRect(40,358,22,8);ctx.fillStyle='#5b4030';ctx.fillRect(-44,386,88,74);ctx.strokeStyle='#c09a64';ctx.lineWidth=2;ctx.strokeRect(-44,386,88,74);
+          for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,390,6,66);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,406);ctx.lineTo(44,406);ctx.moveTo(-44,446);ctx.lineTo(44,446);ctx.stroke();ctx.fillStyle='#d5b77e';ctx.beginPath();ctx.arc(34,424,3,0,Math.PI*2);ctx.fill();
+        }else if(task.type==='laundry'){
+          ctx.strokeStyle='#6b4c35';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-62,354);ctx.lineTo(62,354);ctx.stroke();
+          for(let i=0;i<4;i++){const xx=-42+i*27,yy=355+(i%2)*3;ctx.fillStyle=['#e6d9bb','#8d9d91','#a65d50','#d2b67d'][i];ctx.fillRect(xx,yy,20,42);ctx.strokeStyle='rgba(73,58,43,.5)';ctx.lineWidth=1;ctx.strokeRect(xx,yy,20,42);}
+          ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-28,426);ctx.lineTo(28,426);ctx.lineTo(23,460);ctx.lineTo(-23,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.ellipse(0,426,28,7,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-19,434,38,5);
+        }
+        if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,330,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,330);ctx.lineTo(-1,335);ctx.lineTo(7,325);ctx.stroke();}
+        else if(player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<(task.radius||88)){ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,316,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,328);}
+        ctx.restore();
+      }
+
     }
 
     // Передняя полоса оставлена только для сада и мостовой. В комнате паркет
@@ -3903,7 +3957,7 @@
     // On the Russian layout KeyA/KeyD/KeyW/KeyS type ф/в/ц/ы.
     // Do not handle game shortcuts or call preventDefault while typing a result name.
     if(isTextEntryTarget(e.target))return;
-    const relevant=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyA','KeyD','KeyS','KeyW','KeyE','KeyP','Escape'];
+    const relevant=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight','KeyA','KeyD','KeyS','KeyW','KeyE','KeyF','KeyP','Escape'];
     resumeAudioFromGesture();
     if(relevant.includes(e.code))e.preventDefault();
     if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){togglePause();return;}

@@ -3377,7 +3377,7 @@
   function drawRoomFurniture(){
     if(level.kind!=='room'||levelIndex!==0)return;
     // Орнаментальные ковры связывают предметы в единую комнату, а не в коридор.
-    for(const rx of [348,960,1608,2184,2520]){
+    for(const rx of [324,960,1608,2184,2520]){
       const sx=rx-camera;if(sx>W+120||sx<-220)continue;
       ctx.save();ctx.translate(sx,FLOOR-16);
       ctx.fillStyle='rgba(47,31,24,.24)';ctx.beginPath();ctx.ellipse(84,17,92,5,0,0,Math.PI*2);ctx.fill();

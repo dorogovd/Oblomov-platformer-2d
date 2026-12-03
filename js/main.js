@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=vyborg-boundary-fix-20261203-3');
+  const gameDataResponse = await fetch('data/game-data.json?v=gorokhovaya-stage1-20261203-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -69,6 +69,7 @@
   let storyDialogue = '';
   let storyDialogueTimer = 0;
   let storyDialogueDuration = 0;
+  let characterSpeech = null;
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
   const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
@@ -500,8 +501,9 @@
     }
     const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,goal);
     const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
-    const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0}:null;
-    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar};
+    const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0,dialogueIndex:0,wasNear:false}:null;
+    const furniture=(src.furniture||[]).map(item=>({...item}));
+    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar,furniture};
   }
 
     function resetPlayer() {
@@ -513,7 +515,7 @@
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic(); endingSleepState=null;
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0;
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
@@ -523,6 +525,7 @@
   function nextLevel() {
     wakeState=null;
     endingSleepState=null;
+    characterSpeech=null;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
@@ -876,6 +879,9 @@
     storyDialogue=message;
     storyDialogueTimer=duration;
     storyDialogueDuration=duration;
+  }
+  function showCharacterSpeech(speaker,message,duration=4.8){
+    characterSpeech={speaker,message,time:0,duration};
   }
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
   function wrapCanvasText(context,text,maxWidth){
@@ -1380,6 +1386,7 @@
   function update(dt) {
     if(mode!=='playing') return;
     if(storyDialogueTimer>0)storyDialogueTimer=Math.max(0,storyDialogueTimer-dt);
+    if(characterSpeech){characterSpeech.time+=dt;if(characterSpeech.time>=characterSpeech.duration)characterSpeech=null;}
     if(endingSleepState){
       endingSleepState.time+=dt;
       if(endingSleepState.time>=endingSleepState.duration) nextLevel();
@@ -1393,7 +1400,7 @@
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
-        showStoryDialogue('Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.');
+        showCharacterSpeech('player','Гороховая… Опять полдня прошло.',4.8);
       }
       return;
     }
@@ -1407,6 +1414,17 @@
       if(z.x<z.min){z.x=z.min;z.dir=1;}
       if(z.x>z.max){z.x=z.max;z.dir=-1;}
       z.anim=(z.anim||0)+dt*5;
+      const nearZakhar=Math.abs((p.x+p.w/2)-z.x)<112;
+      if(!nearZakhar&&Math.abs((p.x+p.w/2)-z.x)>156)z.wasNear=false;
+      if(nearZakhar&&!z.wasNear&&z.dialogueIndex<3){
+        const lines=[
+          'Барин, извольте подняться. Полдень давно миновал, а дела сами себя не сделают.',
+          'Опять пыль по углам… Сколько ни убирай, она всё возвращается.',
+          'К дивану, барин? Что ж, хоть бы до него дошли своими ногами.'
+        ];
+        showCharacterSpeech('zakhar',lines[z.dialogueIndex],5.2);
+        z.dialogueIndex++;z.wasNear=true;
+      }
     }
     updateBlanketAbility(dt, p);
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
@@ -1602,7 +1620,7 @@
     if(k==='room'){
       // Обои и окна на дальней стене.
       ctx.save();ctx.translate(-camera*.32,0);
-      for(let x=-96;x<level.width+288;x+=288){
+      for(let x=-96;x<level.width+288;x+=720){
         ctx.strokeStyle='rgba(102,77,51,.13)';ctx.lineWidth=2;
         for(let xx=x;xx<x+240;xx+=24){ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,390);ctx.stroke();}
         for(let yy=38;yy<385;yy+=74){
@@ -3254,6 +3272,81 @@
     ctx.fillStyle='#d9c99f';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(phaseNames[boss.phase],480,116,370);
   }
 
+  function drawRoomFurniture(){
+    if(level.kind!=='room'||levelIndex!==0)return;
+    // Орнаментальные ковры связывают предметы в единую комнату, а не в коридор.
+    for(const rx of [246,960,1608,2184,2520]){
+      const sx=rx-camera;if(sx>W+120||sx<-220)continue;
+      ctx.save();ctx.translate(sx,FLOOR-16);
+      ctx.fillStyle='rgba(47,31,24,.24)';ctx.beginPath();ctx.ellipse(84,17,92,5,0,0,Math.PI*2);ctx.fill();
+      roundRect(ctx,0,0,168,12,3,'#633b39','#c39a61');
+      ctx.strokeStyle='#d5b879';ctx.lineWidth=1;
+      ctx.strokeRect(6,2,156,8);ctx.beginPath();ctx.moveTo(84,2);ctx.lineTo(84,10);ctx.moveTo(42,2);ctx.lineTo(42,10);ctx.moveTo(126,2);ctx.lineTo(126,10);ctx.stroke();
+      for(const px of [12,156]){ctx.beginPath();ctx.moveTo(px,2);ctx.lineTo(px-4,-3);ctx.moveTo(px,10);ctx.lineTo(px-4,15);ctx.stroke();}
+      ctx.restore();
+    }
+    for(const item of level.furniture||[]){
+      const sx=item.x-camera,y=item.y,w=item.w,h=FLOOR-y;
+      if(sx+w<-40||sx>W+40)continue;
+      ctx.save();ctx.translate(sx,0);
+      ctx.fillStyle='rgba(37,25,18,.24)';ctx.beginPath();ctx.ellipse(w/2,FLOOR-2,w*.56,7,0,0,Math.PI*2);ctx.fill();
+      const wood=ctx.createLinearGradient(0,y,0,FLOOR);
+      wood.addColorStop(0,'#a77b48');wood.addColorStop(.35,'#68472e');wood.addColorStop(1,'#30231b');
+      const edge='#d0aa6d',dark='#4a3022';
+      if(item.type==='travel-chest'){
+        roundRect(ctx,5,y+10,w-10,h-10,7,wood,edge);
+        ctx.fillStyle='#b38a50';ctx.fillRect(8,y+22,w-16,5);ctx.fillRect(8,FLOOR-14,w-16,4);
+        ctx.strokeStyle='#d5b879';ctx.lineWidth=2;ctx.strokeRect(13,y+15,w-26,h-28);
+        for(const px of [20,w-20]){ctx.fillStyle='#d5b879';ctx.fillRect(px-3,y+15,6,h-28);}
+        roundRect(ctx,w/2-9,y+29,18,16,3,'#b68b4d','#513b28');ctx.fillStyle='#513b28';ctx.beginPath();ctx.arc(w/2,y+36,2,0,Math.PI*2);ctx.fill();
+      }else if(item.type==='bookcase'){
+        roundRect(ctx,5,y+8,w-10,h-8,3,wood,edge);
+        ctx.fillStyle='#3b2b21';ctx.fillRect(13,y+18,w-26,h-28);
+        for(let sy=y+42;sy<FLOOR-8;sy+=29){
+          ctx.fillStyle='#b58c53';ctx.fillRect(12,sy,w-24,4);
+          const colors=['#743e3b','#405b50','#a47a45','#354b4a','#8a5e48','#c09a5e'];
+          for(let i=0;i<Math.floor((w-32)/16);i++){
+            const bh=13+(i%3)*5,bx=17+i*16;
+            ctx.fillStyle=colors[(i+Math.floor(sy))%colors.length];roundRect(ctx,bx,sy-bh,11,bh,1,ctx.fillStyle,'#d4b77a');
+            ctx.fillStyle='rgba(245,221,173,.7)';ctx.fillRect(bx+2,sy-bh+3,7,1);
+          }
+        }
+        ctx.strokeStyle='#d3b276';ctx.lineWidth=2;ctx.strokeRect(10,y+13,w-20,h-22);
+      }else if(item.type==='tea-table'||item.type==='writing-desk'){
+        const inset=item.type==='writing-desk'?12:16;
+        for(const lx of [inset,w-inset-10]){
+          ctx.fillStyle=wood;ctx.beginPath();ctx.moveTo(lx,y+10);ctx.lineTo(lx+10,y+10);ctx.lineTo(lx+7,FLOOR-4);ctx.lineTo(lx+2,FLOOR-4);ctx.closePath();ctx.fill();ctx.strokeStyle=edge;ctx.stroke();
+        }
+        roundRect(ctx,5,y+9,w-10,12,3,'#7b5636',edge);
+        roundRect(ctx,12,y+22,w-24,18,3,'#63432e','#bd955c');
+        ctx.fillStyle='#d2ad70';ctx.fillRect(18,y+25,w-36,2);
+        if(item.type==='writing-desk'){
+          for(const dx of [26,w-42]){roundRect(ctx,dx,y+43,24,17,2,'#765033','#c29a61');ctx.fillStyle='#d5b779';ctx.fillRect(dx+9,y+49,6,2);}
+          ctx.fillStyle='#e3d3b0';ctx.fillRect(w/2-20,y+4,40,4);
+          ctx.fillStyle='#6b4432';ctx.fillRect(w/2-12,y-8,24,8);
+          ctx.fillStyle='#d5b779';ctx.beginPath();ctx.arc(w/2,y-9,3,0,Math.PI*2);ctx.fill();
+        }else{
+          roundRect(ctx,w/2-22,y-8,44,8,2,'#e1d3b8','#aa8a5b');
+          ctx.fillStyle='#7d4a3e';ctx.fillRect(w/2-12,y-6,24,5);
+        }
+      }else if(item.type==='ottoman'){
+        roundRect(ctx,8,y+17,w-16,h-17,7,wood,edge);
+        const cushion=ctx.createLinearGradient(0,y,0,y+26);cushion.addColorStop(0,'#a15e54');cushion.addColorStop(1,'#59333a');
+        roundRect(ctx,2,y,w-4,24,9,cushion,'#d8b77c');
+        ctx.strokeStyle='rgba(242,211,160,.65)';ctx.lineWidth=1.2;
+        for(let px=24;px<w-12;px+=28){ctx.beginPath();ctx.moveTo(px,y+5);ctx.quadraticCurveTo(px+5,y+13,px,y+20);ctx.stroke();}
+      }else if(item.type==='sideboard'){
+        roundRect(ctx,5,y+9,w-10,h-9,4,wood,edge);
+        roundRect(ctx,13,y+23,w-26,23,2,'#62432d','#c39a61');
+        for(let dx of [15,w/2+3]){roundRect(ctx,dx,y+52,w/2-20,h-62,3,'#62432d','#bd965d');ctx.strokeStyle='#d5b879';ctx.lineWidth=1;ctx.strokeRect(dx+6,y+58,w/2-32,h-74);ctx.fillStyle='#d8b87a';ctx.beginPath();ctx.arc(dx+w/4-10,y+70,2.5,0,Math.PI*2);ctx.fill();}
+      }
+      // Крышка/столешница совпадает с физической платформой: это и есть маршрут прыжка.
+      roundRect(ctx,0,y,w,12,3,'#b58a52',edge);
+      ctx.strokeStyle='rgba(255,226,169,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(8,y+3);ctx.lineTo(w-8,y+3);ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawRoomSofa(){
     if(levelIndex!==0)return;
     const x=level.goal-174-camera,y=FLOOR-58;
@@ -3296,6 +3389,33 @@
     ctx.fillStyle='#c9c0ad';ctx.beginPath();ctx.moveTo(-8,-61);ctx.quadraticCurveTo(0,-48,8,-61);ctx.quadraticCurveTo(5,-48,0,-49);ctx.quadraticCurveTo(-7,-49,-8,-61);ctx.fill();
     ctx.fillStyle='#46362d';ctx.beginPath();ctx.arc(4,-68,1.3,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#9e8059';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,-51);ctx.lineTo(10,-51);ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCharacterSpeech(){
+    if(!characterSpeech||!player)return;
+    const speech=characterSpeech;
+    let anchorX,anchorY;
+    if(speech.speaker==='zakhar'&&level.zakhar){
+      anchorX=level.zakhar.x-camera;anchorY=FLOOR-88;
+    }else{
+      anchorX=player.x+player.w/2-camera;anchorY=player.y-8;
+    }
+    ctx.save();ctx.font='italic 13px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+    const lines=wrapCanvasText(ctx,speech.message,238);
+    const widest=Math.max(...lines.map(line=>ctx.measureText(line).width));
+    const boxW=Math.min(278,Math.max(156,widest+28)),lineH=17,boxH=20+lines.length*lineH;
+    const boxX=Math.max(10,Math.min(W-boxW-10,anchorX-boxW/2));
+    const boxY=Math.max(78,Math.min(H-boxH-16,anchorY-boxH-18));
+    const alpha=Math.min(1,speech.time/.12,(speech.duration-speech.time)/.35);
+    ctx.globalAlpha=Math.max(0,alpha);
+    ctx.fillStyle='#f0e2c5';ctx.strokeStyle='#9b7545';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(Math.max(boxX+16,Math.min(boxX+boxW-16,anchorX-7)),boxY+boxH);
+    ctx.lineTo(anchorX,Math.min(H-4,boxY+boxH+12));
+    ctx.lineTo(Math.max(boxX+16,Math.min(boxX+boxW-16,anchorX+7)),boxY+boxH);ctx.closePath();ctx.fill();ctx.stroke();
+    roundRect(ctx,boxX,boxY,boxW,boxH,7,'#f0e2c5','#9b7545');
+    ctx.fillStyle='#4b392b';ctx.font='italic 13px Georgia';
+    lines.forEach((line,i)=>ctx.fillText(line,boxX+boxW/2,boxY+13+lineH*(i+.5),boxW-18));
     ctx.restore();
   }
 
@@ -3521,6 +3641,7 @@
     drawPlatforms();
     drawBedroomBed();
     drawRoomSofa();
+    drawRoomFurniture();
     if (!(level.boss && level.boss.active)) {
       drawHazards();
       for(const coin of level.coins)drawCoin(coin);
@@ -3530,6 +3651,7 @@
     drawBoss();
     drawGoal();
     if(endingSleepState)drawSleepingOnSofa();else drawPlayer();
+    drawCharacterSpeech();
     for(const part of particles){ctx.globalAlpha=Math.max(0,part.life/part.max);ctx.fillStyle=part.color;ctx.beginPath();ctx.arc(part.x-camera,part.y,part.size,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
     drawHud();
     drawBossHud();

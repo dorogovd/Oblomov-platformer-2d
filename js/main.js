@@ -1661,8 +1661,8 @@
     } else {
       // Санкт-Петербург конца XIX века: доходные дома, мансарды и исторические доминанты.
       ctx.save();ctx.translate(-camera*.27,0);
-      const facades=['#b78e72','#c4a47f','#9da99c','#c09a83','#aa9b79','#b5a58d'];
-      const roofs=['#454a47','#50463e','#625448','#3f4948'];
+      const facades=['#9b6653','#b17a61','#8f7770','#aa7960','#98745c','#b08b70'];
+      const roofs=['#3f4543','#4a403a','#55483f','#394342'];
       ctx.fillStyle='rgba(59,63,57,.22)';
       for(let i=0;i<14;i++){
         const rx=i*282-50,rh=112+(i%4)*18;
@@ -1887,7 +1887,7 @@
         ctx.strokeStyle='#d7b779';ctx.lineWidth=2;ctx.stroke();
         for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(-56+i*18,269);ctx.lineTo(-56+i*18,293);ctx.stroke();}
         ctx.fillStyle='#e6d6b5';roundRect(ctx,-39,243,78,17,2,ctx.fillStyle,'#77583b');
-        ctx.fillStyle='#6f4935';ctx.font='bold 8px Georgia';ctx.textAlign='center';ctx.fillText(['КНИГИ','АТЕЛЬЕ','ЛАВКА'][Math.floor(wx/530)%3],0,255);
+        ctx.fillStyle='#6f4935';ctx.font='bold 8px Georgia';ctx.textAlign='center';ctx.fillText(['МАСТЕРСКАЯ','ЛИТЕЙНАЯ','СКЛАД'][Math.floor(wx/530)%3],0,255);
         ctx.fillStyle='#554338';ctx.fillRect(-53,299,106,65);
         ctx.fillStyle='#9fb5ad';ctx.fillRect(-46,306,92,50);
         ctx.strokeStyle='#d4b77c';ctx.lineWidth=2;ctx.strokeRect(-46,306,92,50);

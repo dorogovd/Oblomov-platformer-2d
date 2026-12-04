@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const data = JSON.parse(fs.readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
 const worlds = data.levels;
 assert.equal(worlds.length, 3, 'Ожидаются три основных мира');
@@ -26,6 +27,11 @@ assert.equal(heroSprite.toString('ascii', 0, 4), 'RIFF', 'Спрайт Обло�
 assert.equal(heroSprite.toString('ascii', 8, 12), 'WEBP', 'Спрайт Обломова действительно закодирован как WebP');
 assert.ok(source.includes("oblomovRunImage.src = 'assets/images/oblomov-run-4f.webp'"), 'Игровой персонаж загружает иллюстрированный атлас из локальных ресурсов');
 assert.ok(source.includes('frame*80,0,80,80'), 'Анимация Обломова использует четыре кадра спрайт-листа');
+const headerSprite = fs.readFileSync(new URL('../assets/images/oblomov-header-sofa.webp', import.meta.url));
+assert.equal(headerSprite.toString('ascii', 0, 4), 'RIFF', 'Иллюстрация шапки имеет корректный контейнер WebP');
+assert.equal(headerSprite.toString('ascii', 8, 12), 'WEBP', 'Иллюстрация шапки действительно закодирована как WebP');
+assert.ok(html.includes('assets/images/oblomov-header-sofa.webp'), 'В шапке подключена новая иллюстрация спящего Обломова');
+
 
 
 

@@ -4,6 +4,7 @@ const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const data = JSON.parse(fs.readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
 const worlds = data.levels;
+assert.ok(!worlds[0].coins.some(([x,y]) => x === 2580 && y === 422), 'На диване в финале Гороховой нет монеты');
 assert.equal(worlds.length, 3, 'Ожидаются три основных мира');
 assert.equal(new Set(worlds.map(w => w.kind)).size, 3, 'У каждого мира свой тип окружения');
 for (const world of worlds) {

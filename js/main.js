@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=vyborg-yard-errands-20261203-1');
+  const gameDataResponse = await fetch('data/game-data.json?v=world-quests-20261205-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -920,23 +920,29 @@
   }
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
 
-  // Необязательные бытовые дела Выборгской стороны: каждое даёт одну бонусную монету.
-  function updateCityTasks(p){
-    if(level?.kind!=='city'||!level.tasks?.length||!keys.has('KeyF')||!p.grounded)return;
+  // Контекстные задания: воспоминания Обломовки и физические преграды городского двора.
+  function taskRequirementsMet(task){
+    return !task.requires||task.requires.every(id=>level.tasks.some(item=>item.id===id&&item.done));
+  }
+  function updateWorldTasks(p){
+    if(!level?.tasks?.length||!keys.has('KeyF')||!p.grounded)return;
     let selected=null,best=Infinity;
     for(const task of level.tasks){
-      if(task.done)continue;
+      if(task.done||!taskRequirementsMet(task))continue;
       const distance=Math.abs((p.x+p.w/2)-task.x);
       if(distance<=(task.radius||88)&&distance<best){selected=task;best=distance;}
     }
     if(!selected)return;
     selected.done=true;
-    totalCoins++;levelCoins++;
+    const reward=Math.max(0,Number(selected.reward??1)||0);
+    totalCoins+=reward;levelCoins+=reward;
     playSound('coin');
-    showToast(selected.doneText||'Бытовое дело выполнено. +1 монета.',2.4);
+    showToast(selected.doneText||'Дело выполнено. +'+reward+' монета.',2.6);
     keys.delete('KeyF');
     saveProgress();
   }
+  function updateCityTasks(p){if(level?.kind==='city')updateWorldTasks(p);}
+  function updateGardenTasks(p){if(level?.kind==='garden')updateWorldTasks(p);}
   function wrapCanvasText(context,text,maxWidth){
     const words=String(text??'').trim().split(/\s+/).filter(Boolean);
     const lines=[];
@@ -1463,6 +1469,7 @@
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
     updateCityTasks(p);
+    updateGardenTasks(p);
     if(level.zakhar){
       const z=level.zakhar;
       z.x+=z.dir*z.speed*dt;
@@ -1514,6 +1521,7 @@
     const running=!blanketLocked && (keys.has('ShiftLeft')||keys.has('ShiftRight'));
     const jumpPressed=!blanketLocked && jumpQueued;
     jumpQueued=false;
+    const horizontalStartX=p.x;
 
     if(!blanketLocked && crouch && p.grounded && !p.crouching){p.y += STAND_H-CROUCH_H; p.h=CROUCH_H; p.crouching=true;}
     if(!blanketLocked && !crouch && p.crouching){p.y -= STAND_H-CROUCH_H; p.h=STAND_H; p.crouching=false;}
@@ -1545,6 +1553,19 @@
       if (level.boss && !level.boss.active && p.x + p.w >= level.boss.triggerX) {
         beginBossArena(level.boss, p);
         return;
+      }
+    }
+    // Незавершённые хозяйственные дела становятся физическими преградами.
+    // Их можно перепрыгнуть, а после взаимодействия F проход остаётся свободным.
+    if(level.kind==='city'&&!blanketLocked){
+      for(const task of (level.tasks||[])){
+        if(task.done||!task.blocking)continue;
+        const obstacle={x:task.x-(task.obstacleWidth||72)/2,y:FLOOR-(task.obstacleHeight||48),w:task.obstacleWidth||72,h:task.obstacleHeight||48};
+        if(rects(p,obstacle)&&p.y+p.h>obstacle.y+10){
+          if(horizontalStartX+p.w<=obstacle.x+2)p.x=obstacle.x-p.w;
+          else if(horizontalStartX>=obstacle.x+obstacle.w-2)p.x=obstacle.x+obstacle.w;
+          p.vx=0;
+        }
       }
     }
     const oldBottom=p.y+p.h;
@@ -1996,6 +2017,36 @@
         ctx.fillStyle='#4d6147';ctx.fillRect(-1,-3,2,6);ctx.restore();
       }
 
+      // Три узнаваемых места детства и семейный ларец — интерактивные точки исследования.
+      for(const task of (level.tasks||[])){
+        const sx=task.x-offset;if(sx<-100||sx>W+100)continue;
+        const available=taskRequirementsMet(task);
+        const near=player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<=(task.radius||96);
+        ctx.save();ctx.translate(sx,0);
+        if(task.type==='memory_apple'){
+          ctx.strokeStyle='#65452d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,445);ctx.quadraticCurveTo(-8,424,2,410);ctx.stroke();
+          ctx.fillStyle='#66804d';ctx.beginPath();ctx.ellipse(-9,421,11,5,-.4,0,Math.PI*2);ctx.ellipse(10,412,12,5,.4,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#ad4e3d';ctx.beginPath();ctx.arc(2,430,10,0,Math.PI*2);ctx.arc(12,430,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e7c77f';ctx.fillRect(5,416,3,7);
+        }else if(task.type==='memory_basin'){
+          ctx.fillStyle='rgba(35,47,35,.18)';ctx.beginPath();ctx.ellipse(0,450,34,6,0,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#8c8b70';ctx.beginPath();ctx.moveTo(-28,430);ctx.lineTo(-23,414);ctx.quadraticCurveTo(0,405,23,414);ctx.lineTo(28,430);ctx.closePath();ctx.fill();
+          ctx.strokeStyle='#c1ad79';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#718b7a';ctx.beginPath();ctx.ellipse(0,416,21,5,0,0,Math.PI*2);ctx.fill();
+        }else if(task.type==='memory_home'){
+          ctx.fillStyle='#78583d';ctx.fillRect(-23,416,46,34);ctx.fillStyle='#a65f49';ctx.beginPath();ctx.moveTo(-30,418);ctx.lineTo(0,393);ctx.lineTo(30,418);ctx.closePath();ctx.fill();
+          ctx.fillStyle='#e2d0a6';ctx.fillRect(-15,424,11,12);ctx.fillRect(5,424,11,12);ctx.fillStyle='#4d3b2b';ctx.fillRect(-4,431,9,19);ctx.strokeStyle='#d5b77e';ctx.lineWidth=2;ctx.strokeRect(-23,416,46,34);
+        }else if(task.type==='memory_cache'){
+          const chest=ctx.createLinearGradient(0,414,0,454);chest.addColorStop(0,available?'#9b7044':'#66543e');chest.addColorStop(1,'#493528');
+          roundRect(ctx,-27,416,54,34,5,chest,available?'#e1c17d':'#9a8056');ctx.fillStyle=available?'#d8b36c':'#8c7855';ctx.fillRect(-24,428,48,4);
+          ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,428,10,12,2,ctx.fillStyle,'#513b29');
+          if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,421,7,Math.PI,0);ctx.stroke();}
+          else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,431,43,0,Math.PI*2);ctx.fill();}
+        }
+        if(task.done){ctx.fillStyle='rgba(42,72,50,.94)';ctx.beginPath();ctx.arc(0,384,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,384);ctx.lineTo(-1,389);ctx.lineTo(6,379);ctx.stroke();}
+        else if(near&&available){ctx.fillStyle='rgba(36,48,39,.94)';roundRect(ctx,-17,365,34,25,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,378);}
+        else if(near&&!available){ctx.fillStyle='rgba(36,48,39,.88)';roundRect(ctx,-34,360,68,25,5,ctx.fillStyle,'#b99b68');ctx.fillStyle='#f5e6c6';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('3 ВОСПОМИНАНИЯ',0,373);}
+        ctx.restore();
+      }
+
       // Дальняя усадьба и яблоневый сад: открытая природная архитектура Обломовки.
       for(const wx of [360,960,2040,2928]){
         const sx=wx-offset;if(sx<-180||sx>W+180||!clear(wx,92))continue;
@@ -2061,15 +2112,22 @@
         const sx=task.x-offset;if(sx<-120||sx>W+120)continue;ctx.save();ctx.translate(sx,0);
         if(task.type==='woodpile'){
           ctx.fillStyle='rgba(37,29,22,.20)';ctx.beginPath();ctx.ellipse(0,454,46,6,0,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#6e4a32';ctx.fillRect(-42,382,84,68);ctx.fillStyle='#9a7148';ctx.fillRect(-36,388,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,382,84,68);
-          for(let i=0;i<5;i++){const yy=421+(i%2)*10,xx=-28+(i%2)*7;ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,24,5,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+20,yy,4,4,0,0,Math.PI*2);ctx.fill();}
+          if(!task.done){
+            ctx.fillStyle='#6e4a32';ctx.fillRect(-42,382,84,68);ctx.fillStyle='#9a7148';ctx.fillRect(-36,388,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,382,84,68);
+            for(let i=0;i<5;i++){const yy=421+(i%2)*10,xx=-28+(i%2)*7;ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,24,5,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+20,yy,4,4,0,0,Math.PI*2);ctx.fill();}
+          }else{ctx.fillStyle='#765338';for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(-12+i*12,441,17,5,.04,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0ad78';ctx.stroke();}}
         }else if(task.type==='gate'){
-          ctx.fillStyle='#78563a';ctx.fillRect(-58,364,14,106);ctx.fillRect(44,364,14,106);ctx.fillStyle='#b18b58';ctx.fillRect(-62,358,22,8);ctx.fillRect(40,358,22,8);ctx.fillStyle='#5b4030';ctx.fillRect(-44,386,88,74);ctx.strokeStyle='#c09a64';ctx.lineWidth=2;ctx.strokeRect(-44,386,88,74);
-          for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,390,6,66);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,406);ctx.lineTo(44,406);ctx.moveTo(-44,446);ctx.lineTo(44,446);ctx.stroke();ctx.fillStyle='#d5b77e';ctx.beginPath();ctx.arc(34,424,3,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#78563a';ctx.fillRect(-58,364,14,106);ctx.fillRect(44,364,14,106);ctx.fillStyle='#b18b58';ctx.fillRect(-62,358,22,8);ctx.fillRect(40,358,22,8);
+          if(!task.done){
+            ctx.fillStyle='#5b4030';ctx.fillRect(-44,386,88,74);ctx.strokeStyle='#c09a64';ctx.lineWidth=2;ctx.strokeRect(-44,386,88,74);
+            for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,390,6,66);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,406);ctx.lineTo(44,406);ctx.moveTo(-44,446);ctx.lineTo(44,446);ctx.stroke();
+          }else{ctx.save();ctx.translate(-51,392);ctx.rotate(-.82);ctx.fillStyle='#76563b';ctx.fillRect(0,0,88,10);ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.strokeRect(0,0,88,10);for(let i=0;i<7;i++){ctx.fillStyle='#9a704a';ctx.fillRect(5+i*12,1,6,8);}ctx.restore();}
+          ctx.fillStyle='#d5b77e';ctx.beginPath();ctx.arc(task.done?-45:34,424,3,0,Math.PI*2);ctx.fill();
         }else if(task.type==='laundry'){
           ctx.strokeStyle='#6b4c35';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-62,354);ctx.lineTo(62,354);ctx.stroke();
           for(let i=0;i<4;i++){const xx=-42+i*27,yy=355+(i%2)*3;ctx.fillStyle=['#e6d9bb','#8d9d91','#a65d50','#d2b67d'][i];ctx.fillRect(xx,yy,20,42);ctx.strokeStyle='rgba(73,58,43,.5)';ctx.lineWidth=1;ctx.strokeRect(xx,yy,20,42);}
-          ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-28,426);ctx.lineTo(28,426);ctx.lineTo(23,460);ctx.lineTo(-23,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.ellipse(0,426,28,7,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-19,434,38,5);
+          if(!task.done){ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-28,426);ctx.lineTo(28,426);ctx.lineTo(23,460);ctx.lineTo(-23,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.ellipse(0,426,28,7,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-19,434,38,5);}
+          else{ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(40,426);ctx.lineTo(70,426);ctx.lineTo(67,452);ctx.lineTo(43,452);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=2;ctx.stroke();}
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,330,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,330);ctx.lineTo(-1,335);ctx.lineTo(7,325);ctx.stroke();}
         else if(player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<(task.radius||88)){ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,316,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,328);}
@@ -3796,7 +3854,11 @@
         : level.boss.phase===2
           ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! КРАСНАЯ РАМКА — ХИТБОКС, КАСАНИЕ ОПАСНО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
           : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
-      : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
+      : level.kind==='garden'
+        ? 'ОБЛОМОВКА: найдите три места детства и нажмите F рядом с каждым · Все воспоминания откроют семейный ларец'
+        : level.kind==='city'
+          ? 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и корзины — преграды исчезнут, проходы освободятся'
+          : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
     const hintFont=level.boss && level.boss.active && !level.boss.defeated?'bold 10px Arial':'11px Arial';
     ctx.font=hintFont;
     const hintLines=wrapCanvasText(ctx,hint,884);

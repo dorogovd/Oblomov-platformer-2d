@@ -96,13 +96,21 @@ assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires,
 assert.equal(garden.tasks.find(task => task.id === 'memory_cache').reward,5,'Семейный ларец даёт пять монет после выполнения условий');
 const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
 assert.equal(upperMemory.x, 1500, 'Каменная чаша находится по центру верхней платформы');
-assert.match(source,/task\.type==='memory_basin'\?20:0/, 'Каменная чаша опущена до поверхности верхней платформы');
-assert.equal(upperMemory.platformY, 350, 'Одно воспоминание размещено на верхней рискованной ветке оврага');
-assert.match(source,/const verticalDistance=Math\.abs\(\(p\.y\+p\.h\)-Number\(task\.platformY\?\?FLOOR\)\);[\s\S]*?verticalDistance<=36/,
-  'Воспоминание нельзя активировать с другой высоты карты');
-assert.match(source,/Math\.abs\(\(player\.y\+player\.h\)-Number\(task\.platformY\?\?FLOOR\)\)<=36/,
-  'Подсказка F появляется только на высоте самого объекта');
-assert.ok(garden.platforms.some(platform => platform.x <= upperMemory.x && platform.x + platform.w >= upperMemory.x + 38 && platform.y === upperMemory.platformY), 'Воспоминание на верхней ветке имеет опору для взаимодействия');
+assert.equal(upperMemory.platformY, 350, 'Каменная чаша привязана к верхней ветке оврага');
+assert.equal(garden.tasks.find(task => task.id === 'memory_apple').platformY, 470, 'Яблоневый сад привязан к основной поверхности');
+const homeMemory = garden.tasks.find(task => task.id === 'memory_home');
+assert.equal(homeMemory.x, 2382, 'Родной дом расположен в центре дальней платформы');
+assert.equal(homeMemory.platformY, 362, 'Родной дом привязан к высоте своей приподнятой платформы');
+for (const memory of [garden.tasks.find(task => task.id === 'memory_apple'), upperMemory, homeMemory]) {
+  assert.ok(garden.platforms.some(platform => platform.x <= memory.x && platform.x + platform.w >= memory.x && platform.y === memory.platformY),
+    memory.id + ': интерактивное воспоминание стоит на своей платформе');
+  assert.equal(memory.radius, 72, memory.id + ': радиус взаимодействия ограничен областью рядом с объектом');
+}
+assert.match(source,/function isTaskNearPlayer\(task,p\)[\s\S]*?horizontalDistance<\=\(task\.radius\|\|72\)[\s\S]*?verticalDistance<\=30/,
+  'Единая проверка близости учитывает точную горизонтальную и вертикальную позицию героя');
+assert.match(source,/const sx=task\.x-camera;/, 'Воспоминания рисуются в мировых координатах с полным смещением камеры, а не в параллаксе');
+assert.match(source,/const near=isTaskNearPlayer\(task,player\);/, 'Подсказка F использует ту же зону близости, что и активация');
+assert.match(source,/ЯБЛОНЕВЫЙ САД[\s\S]*?КАМЕННАЯ ЧАША[\s\S]*?РОДНОЙ ДОМ/, 'Три воспоминания получают понятные визуальные подписи');
 assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
 assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависимые задания проверяют необходимые условия');
 

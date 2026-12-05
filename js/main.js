@@ -925,14 +925,20 @@
   function taskRequirementsMet(task){
     return !task.requires||task.requires.every(id=>level.tasks.some(item=>item.id===id&&item.done));
   }
+  // Одна и та же мировая зона используется и для подсказки, и для фактического нажатия F.
+  function isTaskNearPlayer(task,p){
+    if(!p||!p.grounded)return false;
+    const horizontalDistance=Math.abs((p.x+p.w/2)-task.x);
+    const verticalDistance=Math.abs((p.y+p.h)-Number(task.platformY??FLOOR));
+    return horizontalDistance<=(task.radius||72)&&verticalDistance<=30;
+  }
   function updateWorldTasks(p){
     if(!level?.tasks?.length||!keys.has('KeyF')||!p.grounded)return;
     let selected=null,best=Infinity;
     for(const task of level.tasks){
       if(task.done||!taskRequirementsMet(task))continue;
       const distance=Math.abs((p.x+p.w/2)-task.x);
-      const verticalDistance=Math.abs((p.y+p.h)-Number(task.platformY??FLOOR));
-      if(distance<=(task.radius||88)&&verticalDistance<=36&&distance<best){selected=task;best=distance;}
+      if(isTaskNearPlayer(task,p)&&distance<best){selected=task;best=distance;}
     }
     if(!selected)return;
     selected.done=true;
@@ -2022,12 +2028,15 @@
         ctx.fillStyle='#4d6147';ctx.fillRect(-1,-3,2,6);ctx.restore();
       }
 
-      // Три узнаваемых места детства и семейный ларец — интерактивные точки исследования.
+      // Интерактивные воспоминания принадлежат игровому миру, а не дальнему параллаксному фону.
+      // Поэтому их экранная координата всегда рассчитывается через полное смещение камеры.
       for(const task of (level.tasks||[])){
-        const sx=task.x-offset;if(sx<-100||sx>W+100)continue;
+        const sx=task.x-camera;if(sx<-100||sx>W+100)continue;
         const available=taskRequirementsMet(task);
-        const near=player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<=(task.radius||96)&&Math.abs((player.y+player.h)-Number(task.platformY??FLOOR))<=36;
-        ctx.save();ctx.translate(sx,Number(task.platformY||FLOOR)-FLOOR+(task.type==='memory_basin'?20:0));
+        const near=isTaskNearPlayer(task,player);
+        const taskBaseY=Number(task.platformY??FLOOR)-FLOOR+(task.type==='memory_basin'?20:0);
+        const labelVisible=player&&Math.abs((player.x+player.w/2)-task.x)<=260&&Math.abs((player.y+player.h)-Number(task.platformY??FLOOR))<=110;
+        ctx.save();ctx.translate(sx,taskBaseY);
         if(task.type==='memory_apple'){
           ctx.strokeStyle='#65452d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,445);ctx.quadraticCurveTo(-8,424,2,410);ctx.stroke();
           ctx.fillStyle='#66804d';ctx.beginPath();ctx.ellipse(-9,421,11,5,-.4,0,Math.PI*2);ctx.ellipse(10,412,12,5,.4,0,Math.PI*2);ctx.fill();
@@ -2045,6 +2054,13 @@
           ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,428,10,12,2,ctx.fillStyle,'#513b29');
           if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,421,7,Math.PI,0);ctx.stroke();}
           else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,431,43,0,Math.PI*2);ctx.fill();}
+        }
+        const landmarkLabel=task.type==='memory_apple'?'ЯБЛОНЕВЫЙ САД':task.type==='memory_basin'?'КАМЕННАЯ ЧАША':task.type==='memory_home'?'РОДНОЙ ДОМ':'СЕМЕЙНЫЙ ЛАРЕЦ';
+        if(labelVisible&&task.type!=='memory_cache'){
+          ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+          const labelWidth=ctx.measureText(landmarkLabel).width+14;
+          roundRect(ctx,-labelWidth/2,346,labelWidth,17,4,'rgba(35,48,39,.92)','#d1b77f');
+          ctx.fillStyle='#f4e7c9';ctx.fillText(landmarkLabel,0,354);
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.94)';ctx.beginPath();ctx.arc(0,384,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,384);ctx.lineTo(-1,389);ctx.lineTo(6,379);ctx.stroke();}
         else if(near&&available){ctx.fillStyle='rgba(36,48,39,.94)';roundRect(ctx,-17,365,34,25,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,378);}
@@ -3860,7 +3876,7 @@
           ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! КРАСНАЯ РАМКА — ХИТБОКС, КАСАНИЕ ОПАСНО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
           : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
       : level.kind==='garden'
-        ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: найдите места детства и нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
+        ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: яблоневый сад · каменная чаша у оврага · родной дом на дальней площадке. Нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
         : level.kind==='city'
           ? (()=>{const done=level.tasks.filter(task=>task.blocking&&task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и корзины · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
           : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';

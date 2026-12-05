@@ -672,7 +672,7 @@
         }
       ],
       "blanketLesson": {
-        "triggerX": 2510,
+        "triggerX": 2304,
         "visitors": [
           {
             "x": 2808,
@@ -699,7 +699,7 @@
             "visitorRole": "tarantyev"
           }
         ],
-        "fallbackSpawnX": 2568
+        "fallbackSpawnX": 2304
       }
     },
     {

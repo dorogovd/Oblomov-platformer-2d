@@ -86,10 +86,12 @@ try {
   await page.waitForTimeout(100);
   assert.ok(!(await page.locator('#overlay').evaluate(el=>el.classList.contains('hidden'))),
     'Сенсорная кнопка паузы открывает меню передышки');
-  await page.locator('#touchPause').click();
+  assert.ok((await page.locator('#mainAction').innerText()).toLocaleLowerCase('ru-RU').includes('продолжить'),
+    'Меню передышки предлагает продолжить игру');
+  await page.locator('#mainAction').click();
   await page.waitForTimeout(100);
   assert.ok(await page.locator('#overlay').evaluate(el=>el.classList.contains('hidden')),
-    'Повторное нажатие сенсорной кнопки возвращает в игру');
+    'Кнопка «Продолжить» возвращает в игру после сенсорной паузы');
   const touchRight = page.locator('.touch-btn[data-key="ArrowRight"]');
   const touchBounds = await touchRight.boundingBox();
   await page.mouse.move(touchBounds.x + touchBounds.width / 2,touchBounds.y + touchBounds.height / 2);

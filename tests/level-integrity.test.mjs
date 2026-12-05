@@ -54,7 +54,7 @@ assert.equal(room.width, 4260, 'Гороховая расширена для с�
 assert.doesNotMatch(html,/F.{0,50}бытовое дело \(Выборгская сторона\)/, 'Контекстная клавиша F удалена из постоянной легенды управления');
 assert.equal(room.goal, 4140, 'Диван отодвинут от последней вазы примерно втрое');
 const lastVase=room.hazards.find(h=>h.x===2184);
-assert.ok(lastVase&&room.goal-174-(lastVase.x+lastVase.w)>=lastVase.w*23.75,'Между последней вазой и краем дивана оставлено около трёх прежних расстояний');
+assert.ok(lastVase&&room.goal-174-(lastVase.x+lastVase.w)===1710,'Между последней вазой и краем дивана оставлено ровно втрое больше прежнего свободного расстояния');
 assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 1752), 'Длинная площадка урока начинается сразу за учебной ямой');
 assert.equal(room.blanketLesson.triggerX,2510,'Точка обучения находится на площадке за ямой');
 assert.equal(room.blanketLesson.fallbackSpawnX,2640,'Если игрок не укрылся, гости появляются незадолго до дивана');

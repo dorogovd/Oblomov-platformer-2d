@@ -87,7 +87,9 @@ try {
       documentWidth:document.documentElement.scrollWidth,
       bodyWidth:document.body.scrollWidth,
       touchVisible:getComputedStyle(document.querySelector('.touch-controls')).display !== 'none',
-      pauseVisible:getComputedStyle(document.querySelector('#touchPause')).display !== 'none'
+      pauseVisible:getComputedStyle(document.querySelector('#touchPause')).display !== 'none',
+      touchBounds:Array.from(document.querySelectorAll('.touch-btn')).map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right};}),
+      pauseBounds:(()=>{const r=document.querySelector('#touchPause').getBoundingClientRect();return {left:r.left,right:r.right};})()
     }));
     assert.ok(layout.documentWidth <= viewport.width + 1 && layout.bodyWidth <= viewport.width + 1,
       'Интерфейс не создаёт горизонтальную прокрутку при ширине ' + viewport.width + 'px');
@@ -95,6 +97,12 @@ try {
       'Сенсорная панель корректно переключается при ширине ' + viewport.width + 'px');
     assert.equal(layout.pauseVisible,viewport.width <= 680,
       'Кнопка паузы корректно переключается при ширине ' + viewport.width + 'px');
+    if (layout.touchVisible) {
+      assert.ok(layout.touchBounds.every(bounds=>bounds.left >= -1 && bounds.right <= viewport.width + 1),
+        'Все сенсорные кнопки остаются внутри экрана при ширине ' + viewport.width + 'px');
+      assert.ok(layout.pauseBounds.left >= -1 && layout.pauseBounds.right <= viewport.width + 1,
+        'Кнопка паузы остаётся внутри экрана при ширине ' + viewport.width + 'px');
+    }
   }
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');

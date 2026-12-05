@@ -656,23 +656,23 @@
           {
             "x": 2532,
             "min": 2508,
-            "max": 2556,
+            "max": 2916,
             "speed": 82,
             "visitorName": "Тарантьев",
             "visitorRole": "tarantyev"
           },
           {
             "x": 2640,
-            "min": 2616,
-            "max": 2664,
+            "min": 2508,
+            "max": 2916,
             "speed": 94,
             "visitorName": "Волков",
             "visitorRole": "volkov"
           },
           {
             "x": 2748,
-            "min": 2724,
-            "max": 2772,
+            "min": 2508,
+            "max": 2916,
             "speed": 88,
             "visitorName": "Судьбинский",
             "visitorRole": "sudbinsky"

@@ -51,11 +51,13 @@ assert.match(roomFurnitureRenderer[0], /for\s*\(const rx of \[960,1608\]\)/, 'В
 assert.doesNotMatch(roomFurnitureRenderer[0], /2520/, 'Декоративный ковёр не размещается у финального дивана');
 const room = worlds[0];
 assert.equal(room.width, 3120, 'Перед диваном добавлено пространство для обучения одеялу');
+assert.doesNotMatch(html,/F[\\s\\S]{0,40}бытовое дело \\(Выборгская сторона\\)/, 'Контекстная клавиша F удалена из постоянной легенды управления');
 assert.equal(room.goal, 3000, 'Финальный диван сдвинут вместе с расширением комнаты');
 assert.ok(room.platforms.some(p => p.x === 2424 && p.y === 470 && p.w === 684), 'Пол перед диваном непрерывен на всём участке обучения');
 assert.equal(room.blanketLesson.visitors.length, 3, 'В обучении участвуют три гостя из первой части романа');
 assert.deepEqual(room.blanketLesson.visitors.map(v => v.visitorName), ['Тарантьев','Волков','Судьбинский'], 'Гости соответствуют персонажам романа');
-assert.ok(room.blanketLesson.visitors.every(v => v.min < v.x && v.x < v.max && v.speed > 0), 'Все три гостя патрулируют отдельные участки перед диваном');
+assert.ok(room.blanketLesson.visitors.every(v => v.min < v.x && v.x < v.max && v.speed > 0), 'Все три гостя патрулируют перед диваном');
+assert.ok(room.blanketLesson.visitors.every(v => v.min === 2508 && v.max === 2916), 'Гости сходятся к Обломову по общей дорожке и могут столкнуться с укрытием по очереди');
 assert.match(source,/if\(index===0&&src\.blanketLesson\)[\s\S]*?tutorialVisitor:true/, 'Три гостя добавляются в игровую сцену первой главы');
 assert.match(source,/if \(p\.blanketHits < 3\)/, 'Одеяло выдерживает три отдельных столкновения');
 assert.match(source,/ПАРАД ГОСТЕЙ: удерживайте E/, 'Перед встречей с гостями показывается обучение одеялу');

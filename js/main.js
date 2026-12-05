@@ -2824,7 +2824,7 @@
       }else if(e.visitorRole==='volkov'){
         ctx.fillStyle='#c3a56e';ctx.fillRect(7,-3,5,14);
         ctx.strokeStyle='#b7a16f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-12,-2);ctx.lineTo(-19,-11);ctx.stroke();
-      }else{
+      }else if(e.visitorRole==='sudbinsky'){
         ctx.fillStyle='#7a5a3d';ctx.fillRect(9,8,13,12);ctx.strokeStyle='#d1b27b';ctx.lineWidth=1;ctx.strokeRect(9,8,13,12);
       }
       ctx.fillStyle='#d9b795';ctx.beginPath();ctx.arc(0,-18,11,0,Math.PI*2);ctx.fill();

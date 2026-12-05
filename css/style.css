@@ -67,7 +67,9 @@
     .game-frame { padding:4px; }
     .underbar { padding:9px 2px 0; }
     .credit { text-align:left; }
-    .touch-controls { display:flex; }
+    .touch-controls { display:flex; flex-wrap:wrap; row-gap:8px; }
+    .touch-group { flex-wrap:wrap; }
+    .touch-group:last-child { margin-left:auto; }
     .modal { padding:20px 17px; }
   }
 

@@ -12,6 +12,10 @@ for (const world of worlds) {
   for (const h of world.hazards) assert.ok(h.x >= 0 && h.w > 0 && h.x + h.w <= world.width, world.name + ': опасность в пределах мира');
   assert.ok(world.enemies.length > 0, world.name + ': есть противники');
 }
+const roomFurnitureRenderer = source.match(/function drawRoomFurniture\(\)\s*\{[\s\S]*?\n  \}\n\n  function drawRoomSofa/);
+assert.ok(roomFurnitureRenderer, 'Отрисовка мебели и ковров первой комнаты доступна для проверки');
+assert.match(roomFurnitureRenderer[0], /for\s*\(const rx of \[960,1608\]\)/, 'В гостиной остаются два ковра, но ковёр у финального дивана удалён');
+assert.doesNotMatch(roomFurnitureRenderer[0], /2520/, 'Декоративный ковёр не размещается у финального дивана');
 const room = worlds[0];
 for (const item of room.furniture) {
   assert.ok(room.platforms.some(p => p.y === 470 && p.x <= item.x && p.x + p.w >= item.x + item.w), item.name + ': основание полностью над непрерывным полом');

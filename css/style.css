@@ -420,3 +420,10 @@
 @media (max-width:380px) {
   .author-credit { font-size:10px; }
 }
+
+
+/* Mobile-only pause control shares the persistent header control styling. */
+.touch-pause { display:none; }
+@media (max-width:680px) {
+  .touch-pause { display:grid; }
+}

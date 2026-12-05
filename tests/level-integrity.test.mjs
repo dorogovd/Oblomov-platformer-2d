@@ -55,6 +55,7 @@ assert.doesNotMatch(html,/F.{0,50}бытовое дело \(Выборгская
 assert.equal(room.goal, 3000, 'Финальный диван сдвинут вместе с расширением комнаты');
 assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 612), 'Площадка урока начинается сразу за учебной ямой');
 assert.equal(room.blanketLesson.triggerX,2510,'Точка обучения находится на площадке за ямой');
+assert.equal(room.blanketLesson.fallbackSpawnX,2640,'Если игрок не укрылся, гости появляются незадолго до дивана');
 const lessonPit=room.platforms.filter(p=>p.y===470).find(p=>p.x===1980);
 const lessonGround=room.platforms.find(p=>p.y===470&&p.x===2496);
 assert.ok(lessonPit&&lessonGround&&lessonGround.x-(lessonPit.x+lessonPit.w)===120,'За Обломовым оставлена яма шириной 120 px — гости могут провалиться');
@@ -64,7 +65,10 @@ assert.deepEqual(room.blanketLesson.visitors.map(v => v.visitorName), ['Волк
 assert.deepEqual(room.blanketLesson.visitors.map(v=>v.x),[2604,2700,2808],'Гости выходят по очереди с площадки за Обломовым');
 assert.ok(room.blanketLesson.visitors.every(v=>v.speed>0),'У каждого гостя задана скорость движения к Обломову');
 assert.match(source,/tutorialVisitor:true,falling:false,vy:0,fellIntoPit:false/, 'Гости создаются как отдельные учебные противники с физикой падения');
-assert.match(source,/visitorsSpawned=true;[\s\S]*?visitor\.spawned=true;visitor\.alive=true/, 'Гости появляются только после активации одеяла');
+assert.match(source,/protectedStart\|\|forcedStart/, 'Гости появляются после укрытия либо принудительно перед диваном');
+assert.match(source,/forcedStart=p\.x>=Number\(lesson\.fallbackSpawnX/, 'Без укрытия гости выходят при достижении точки перед диваном');
+assert.match(source,/if\(!protectedStart\)visitor\.x=p\.x\+p\.w\+48\+i\*62/, 'При пропуске обучения гости появляются непосредственно перед Обломовым');
+assert.match(source,/Вы не укрылись! Гости настигли Обломова/, 'Игрок получает предупреждение о нападении, если пропустил приём');
 assert.match(source,/enemy\.tutorialVisitor&&p\.blanketActive[\s\S]*?handleBlanketContact\(enemy,hitbox\)/, 'Гости проходят сквозь активное одеяло, не отскакивая');
 assert.match(source,/if\(!supported\)enemy\.falling=true[\s\S]*?enemy\.fellIntoPit=true/, 'Гости падают в яму при потере опоры');
 assert.match(source,/function drawBlanketLessonPrompt\([\s\S]*?СНАЧАЛА НАКРОЙТЕСЬ ОДЕЯЛОМ[\s\S]*?Удерживайте E/, 'Во время урока видна постоянная инструкция укрыться одеялом');

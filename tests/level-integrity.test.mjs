@@ -144,7 +144,7 @@ for (const task of city.tasks) {
 }
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleWidth, 88, 'Коллизия калитки совпадает с шириной створки');
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, 'Коллизия калитки совпадает с высокой закрытой створкой');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, 'Коллизия бельевой корзины имеет заданную ширину');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 84, 'Коллизия бельевой перегородки перекрывает ширину прохода');
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240, 'Коллизия бельевой перегородки учитывает приподнятую платформу');
 assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
 const cityTaskRendererStart = source.indexOf('// Дом, двор и хозяйственная зона Выборгской стороны');

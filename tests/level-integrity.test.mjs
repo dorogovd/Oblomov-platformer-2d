@@ -119,6 +119,15 @@ assert.ok(source.includes(" : 'Выборгская сторона шумит м
 assert.ok(source.includes('function drawCharacterSpeech(){'), 'Все реплики персонажей проходят через единый визуальный рендерер');
 
 
+// Safe-ground respawn behaves as a rolling checkpoint: the last safe position is remembered,
+// searched backwards when the player is hurt, and used for the actual respawn.
+assert.match(source,/if\(p\.grounded && isSafeRespawnX\(p\.x\)\) p\.safeX=p\.x;/,
+  'Последняя безопасная точка обновляется только на земле вне опасностей');
+assert.match(source,/function findSafeRespawnX\(\)[\s\S]*?Number\.isFinite\(player\.safeX\) \? player\.safeX/,
+  'Поиск точки возрождения использует последнюю безопасную позицию');
+assert.match(source,/const respawnX = findSafeRespawnX\(\)[\s\S]*?player\.safeX=respawnX[\s\S]*?saveProgress\(\)/,
+  'После потери жизни герой возвращается к безопасной точке и прогресс сохраняется');
+
 // Household task completion must survive save/resume and must not award duplicate coins.
 assert.ok(source.includes('completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id)'), 'Выполненные бытовые дела записываются в сохранение');
 assert.ok(source.includes('new Set(Array.isArray(saved.completedTasks) ? saved.completedTasks : [])'), 'Старые сохранения безопасно читаются без списка бытовых дел');

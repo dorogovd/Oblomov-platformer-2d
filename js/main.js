@@ -2137,7 +2137,7 @@
       }
       // Дом, двор и хозяйственная зона Выборгской стороны — три необязательных бытовых дела.
       for(const task of (level.tasks||[])){
-        const sx=task.x-offset;if(sx<-120||sx>W+120)continue;ctx.save();ctx.translate(sx,0);
+        const sx=task.x-camera;if(sx<-120||sx>W+120)continue;ctx.save();ctx.translate(sx,0);
         if(task.type==='woodpile'){
           ctx.fillStyle='rgba(37,29,22,.20)';ctx.beginPath();ctx.ellipse(0,454,46,6,0,0,Math.PI*2);ctx.fill();
           if(!task.done){

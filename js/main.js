@@ -931,7 +931,8 @@
     for(const task of level.tasks){
       if(task.done||!taskRequirementsMet(task))continue;
       const distance=Math.abs((p.x+p.w/2)-task.x);
-      if(distance<=(task.radius||88)&&distance<best){selected=task;best=distance;}
+      const verticalDistance=Math.abs((p.y+p.h)-Number(task.platformY??FLOOR));
+      if(distance<=(task.radius||88)&&verticalDistance<=36&&distance<best){selected=task;best=distance;}
     }
     if(!selected)return;
     selected.done=true;
@@ -2025,7 +2026,7 @@
       for(const task of (level.tasks||[])){
         const sx=task.x-offset;if(sx<-100||sx>W+100)continue;
         const available=taskRequirementsMet(task);
-        const near=player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<=(task.radius||96);
+        const near=player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<=(task.radius||96)&&Math.abs((player.y+player.h)-Number(task.platformY??FLOOR))<=36;
         ctx.save();ctx.translate(sx,Number(task.platformY||FLOOR)-FLOOR+(task.type==='memory_basin'?20:0));
         if(task.type==='memory_apple'){
           ctx.strokeStyle='#65452d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,445);ctx.quadraticCurveTo(-8,424,2,410);ctx.stroke();

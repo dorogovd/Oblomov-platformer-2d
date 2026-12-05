@@ -5,6 +5,7 @@ const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const data = JSON.parse(fs.readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
 const worlds = data.levels;
 assert.ok(!worlds[0].coins.some(([x,y]) => x === 2580 && y === 422), 'На диване в финале Гороховой нет монеты');
+assert.ok(!worlds[1].coins.some(([x,y]) => x === 3360 && y === 422), 'За финальной дверью Обломовки нет монеты');
 assert.equal(worlds.length, 3, 'Ожидаются три основных мира');
 assert.equal(new Set(worlds.map(w => w.kind)).size, 3, 'У каждого мира свой тип окружения');
 for (const world of worlds) {
@@ -15,6 +16,12 @@ for (const world of worlds) {
   for (const [x,y] of world.coins) {
     assert.ok(Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= world.width && y >= 0 && y <= 540,
       world.name + ': монета находится в пределах игрового поля');
+    assert.ok(x < world.goal - 36,
+      world.name + ': монеты не размещаются внутри или за финальным выходом');
+  }
+  for (const task of (world.tasks || [])) {
+    assert.ok(task.x < world.goal - 36,
+      world.name + ': интерактивные объекты не размещаются внутри или за финальным выходом');
   }
   for (const h of world.hazards) {
     assert.ok(h.x >= 0 && h.w > 0 && h.x + h.w <= world.width, world.name + ': опасность в пределах мира');

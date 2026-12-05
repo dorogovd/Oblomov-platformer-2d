@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=guest-spacing-20261205-4');
+  const gameDataResponse = await fetch('data/game-data.json?v=guest-spacing-20261205-5');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -1539,9 +1539,8 @@
         for(let i=0;i<level.enemies.filter(enemy=>enemy.tutorialVisitor).length;i++){
           const visitor=level.enemies.filter(enemy=>enemy.tutorialVisitor)[i];
           visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;
-          // Если игрок пропустил подсказку, гости выходят прямо перед ним:
-          // столкновение становится реальной угрозой, а не событием позади.
-          if(!protectedStart)visitor.x=p.x+p.w+48+i*62;
+          // При любом варианте запуска гости появляются у дивана,
+          // сохраняя дистанцию для реакции; не телепортируем их к Обломову.
         }
         showToast(protectedStart
           ?'Гости идут! Одеяло укроет вас, а они упадут в яму.'

@@ -13,12 +13,22 @@ page.on('response', response => {
 });
 
 try {
+  await page.addInitScript(() => localStorage.setItem('oblomov_platformer_leaderboard_v1',JSON.stringify([
+    {name:'Игрок с меньшим счётом',score:1200,coins:2,timeSeconds:180,difficulty:'easy'},
+    {name:'Лучший игрок',score:2400,coins:8,timeSeconds:150,difficulty:'medium'}
+  ])));
   await page.goto('http://127.0.0.1:4173/', {waitUntil:'networkidle'});
   await page.locator('#game').waitFor();
   const canvas = await page.locator('#game').evaluate(el => ({width:el.width,height:el.height}));
   assert.deepEqual(canvas,{width:960,height:540},'Игровое поле имеет ожидаемое разрешение 16:9');
   assert.ok(await page.locator('#mainAction').isVisible(),'Главное меню и кнопка старта доступны');
   assert.ok((await page.locator('#modal').innerText()).includes('Обломов'),'Главное меню содержит название игры');
+  await page.locator('#secondaryActionOne').click();
+  await page.locator('#leaderboardBody tr').first().waitFor();
+  assert.ok((await page.locator('#leaderboardBody tr').first().innerText()).includes('Лучший игрок'),
+    'Таблица рекордов показывает записи в порядке убывания очков');
+  await page.locator('#mainAction').click();
+  await page.waitForTimeout(80);
 
   await page.locator('#difficultySelect').selectOption('easy');
   assert.ok((await page.locator('#difficultyDescription').innerText()).includes('5 жизней'),

@@ -2152,14 +2152,24 @@
             for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,342,6,114);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,370);ctx.lineTo(44,370);ctx.moveTo(-44,420);ctx.lineTo(44,420);ctx.moveTo(-44,448);ctx.lineTo(44,448);ctx.stroke();
           }else{ctx.save();ctx.translate(-51,392);ctx.rotate(-.82);ctx.fillStyle='#76563b';ctx.fillRect(0,0,88,10);ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.strokeRect(0,0,88,10);for(let i=0;i<7;i++){ctx.fillStyle='#9a704a';ctx.fillRect(5+i*12,1,6,8);}ctx.restore();}
           ctx.fillStyle='#d5b77e';ctx.beginPath();ctx.arc(task.done?-45:34,424,3,0,Math.PI*2);ctx.fill();
-        }else if(task.type==='laundry'){
-          ctx.strokeStyle='#6b4c35';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-48,232);ctx.lineTo(48,232);ctx.stroke();
-          for(let i=0;i<4;i++){const xx=-42+i*27,yy=236+(i%2)*4;ctx.fillStyle=['#e6d9bb','#8d9d91','#a65d50','#d2b67d'][i];ctx.fillRect(xx,yy,22,116);ctx.strokeStyle='rgba(73,58,43,.5)';ctx.lineWidth=1;ctx.strokeRect(xx,yy,22,116);ctx.fillStyle='rgba(255,244,218,.35)';ctx.fillRect(xx+4,yy+8,3,92);}
-          if(!task.done){ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-42,326);ctx.lineTo(42,326);ctx.lineTo(34,460);ctx.lineTo(-34,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=4;ctx.stroke();ctx.beginPath();ctx.ellipse(0,326,42,9,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-30,344,60,8);ctx.fillRect(-26,370,52,7);}
-          else{ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(40,426);ctx.lineTo(70,426);ctx.lineTo(67,452);ctx.lineTo(43,452);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=2;ctx.stroke();}
+        }else if(task.type==='cow'){
+          // Акулина доит корову во дворе Пшеницыной — часть III, глава IX.
+          // Это небольшой интерактивный ориентир, а не физическая преграда.
+          ctx.fillStyle='rgba(47,39,31,.18)';ctx.beginPath();ctx.ellipse(0,462,48,7,0,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#eee3ce';ctx.beginPath();ctx.ellipse(-3,431,37,22,-.04,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#786653';ctx.lineWidth=2;ctx.stroke();
+          ctx.fillStyle='#51443a';ctx.beginPath();ctx.ellipse(-20,425,13,10,-.4,0,Math.PI*2);ctx.ellipse(5,440,12,8,.35,0,Math.PI*2);ctx.ellipse(15,419,9,7,.2,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#eee3ce';ctx.beginPath();ctx.ellipse(29,418,14,15,-.15,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#786653';ctx.stroke();
+          ctx.fillStyle='#d5b39a';ctx.beginPath();ctx.ellipse(37,424,9,6,0,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#51443a';ctx.beginPath();ctx.arc(26,411,2.4,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#8c7659';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(20,405);ctx.lineTo(17,398);ctx.moveTo(34,405);ctx.lineTo(38,399);ctx.stroke();
+          ctx.strokeStyle='#51443a';ctx.lineWidth=5;for(const lx of [-25,-8,12,23]){ctx.beginPath();ctx.moveTo(lx,445);ctx.lineTo(lx-2,466);ctx.stroke();}
+          ctx.strokeStyle='#51443a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-38,425);ctx.quadraticCurveTo(-49,418,-47,410);ctx.stroke();
+          ctx.fillStyle='#b9a17c';ctx.fillRect(-48,448,18,17);ctx.fillStyle='#d8c49f';ctx.fillRect(-50,445,22,5);ctx.strokeStyle='#806b4e';ctx.lineWidth=1.5;ctx.strokeRect(-48,448,18,17);
+          if(task.done){ctx.fillStyle='#e2d4b8';ctx.beginPath();ctx.ellipse(-39,446,8,2,0,0,Math.PI*2);ctx.fill();}
         }
-        if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,330,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,330);ctx.lineTo(-1,335);ctx.lineTo(7,325);ctx.stroke();}
-        else if(isTaskNearPlayer(task,player)){ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,316,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,328);}
+        const taskMarkerY=task.type==='cow'?386:330;
+        if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,taskMarkerY,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,taskMarkerY);ctx.lineTo(-1,taskMarkerY+5);ctx.lineTo(7,taskMarkerY-5);ctx.stroke();}
+        else if(isTaskNearPlayer(task,player)){const promptY=task.type==='cow'?372:316;ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,promptY,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,promptY+12);}
         ctx.restore();
       }
 
@@ -3886,7 +3896,7 @@
       : level.kind==='garden'
         ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: яблоневый сад · сеновал и голубятня · родной дом. Нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
         : level.kind==='city'
-          ? (()=>{const done=level.tasks.filter(task=>task.blocking&&task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и корзины · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
+          ? (()=>{const done=level.tasks.filter(task=>task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и коровы · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
           : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
     const hintFont=level.boss && level.boss.active && !level.boss.defeated?'bold 10px Arial':'11px Arial';
     ctx.font=hintFont;

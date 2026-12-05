@@ -130,22 +130,24 @@ assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === task.platfor
 assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleWidth, 84, 'Коллизия поленницы совпадает с видимой шириной');
 assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleHeight, 144, 'Поленница перекрывает высоту прыжка с земли');
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, 'Закрытая калитка перекрывает высоту прыжка с земли');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240, 'Бельевая перегородка перекрывает прыжок даже с приподнятой платформы');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 84, 'Бельевая перегородка перекрывает ширину прохода');
 const maxJumpHeight = 625 ** 2 / (2 * 1640);
-for (const task of city.tasks) {
+for (const task of city.tasks.filter(task => task.blocking)) {
   const obstacleLeft = task.x - task.obstacleWidth / 2;
   const nearestHighPlatform = city.platforms.filter(p => p.x < task.x && p.x + p.w > obstacleLeft - 24)
     .reduce((highest, p) => Math.min(highest, p.y), 470);
   const minimumFeetY = nearestHighPlatform - maxJumpHeight;
   const obstacleTop = 470 - task.obstacleHeight;
-  assert.ok(minimumFeetY > obstacleTop + 10,
-    task.id + ': коллизия остаётся на пути героя даже в верхней точке прыжка с ближайшей платформы');
+  assert.ok(minimumFeetY > obstacleTop + 10, task.id + ': препятствие нельзя перепрыгнуть с ближайшей платформы');
 }
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleWidth, 88, 'Коллизия калитки совпадает с шириной створки');
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, 'Коллизия калитки совпадает с высокой закрытой створкой');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 84, 'Коллизия бельевой перегородки перекрывает ширину прохода');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240, 'Коллизия бельевой перегородки учитывает приподнятую платформу');
+const cowTask = city.tasks.find(task => task.type === 'cow');
+assert.ok(cowTask, 'Третье дело связано с Акулиной и коровой из романа');
+assert.equal(cowTask.blocking, false, 'Корова не перекрывает маршрут');
+assert.equal(cowTask.x, 2670, 'Коровье место находится на свободном участке двора');
+assert.ok(!('obstacleHeight' in cowTask) && !('obstacleWidth' in cowTask), 'У коровы нет искусственной коллизии препятствия');
+assert.match(source,/task\.type==='cow'[\s\S]*?Акулина доит корову во дворе Пшеницыной/, 'Для нового задания нарисована корова');
+assert.ok(!source.includes("task.type==='laundry'"), 'Старый рендер бельевой корзины удалён');
 assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
 const cityTaskRendererStart = source.indexOf('// Дом, двор и хозяйственная зона Выборгской стороны');
 const cityTaskRendererEnd = source.indexOf('// Передняя полоса оставлена только для сада и мостовой', cityTaskRendererStart);
@@ -155,7 +157,8 @@ assert.ok(!cityTaskRenderer.includes('task.x-offset'), 'Городские за�
 
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
 assert.match(city.intro, /нажмите F/i, 'Вступление объясняет управление бытовыми делами');
-assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');
+assert.ok(city.tasks.filter(task => task.blocking).every(task => task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Блокирующие дела создают физические преграды');
+assert.equal(city.tasks.filter(task => task.blocking).length, 2, 'Дело у коровы не блокирует маршрут');
 assert.ok(city.tasks.every(task => task.reward === 1), 'Каждое бытовое дело даёт одну бонусную монету');
 assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');
 assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика выполнения бытовых дел');

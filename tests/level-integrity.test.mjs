@@ -54,6 +54,9 @@ assert.ok(garden.enemies.length <= 2, 'В Обломовке меньше про
 assert.match(garden.intro, /овраг/i, 'Вступление объясняет главное испытание Обломовки');
 assert.equal(garden.tasks.filter(task => task.type.startsWith('memory_') && task.type !== 'memory_cache').length, 3, 'В Обломовке есть три самостоятельных воспоминания');
 assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires, ['memory_apple','memory_basin','memory_home'], 'Семейный ларец открывается только после трёх воспоминаний');
+const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
+assert.equal(upperMemory.platformY, 350, 'Одно воспоминание размещено на верхней рискованной ветке оврага');
+assert.ok(garden.platforms.some(platform => platform.x <= upperMemory.x && platform.x + platform.w >= upperMemory.x + 38 && platform.y === upperMemory.platformY), 'Воспоминание на верхней ветке имеет опору для взаимодействия');
 assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
 assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависимые задания проверяют необходимые условия');
 

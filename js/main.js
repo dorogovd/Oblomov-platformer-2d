@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=vase-spacing-20261205-2');
+  const gameDataResponse = await fetch('data/game-data.json?v=vase-spacing-20261205-3');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -431,7 +431,8 @@
           if(c.x<180||(kind==='room'&&levelIndex===0&&c.x<300))continue;
           const h={...raw,x:c.x,y,w:width,h:height},v=hazardVisualBounds(h,kind);
           if(raised.some(p=>rects(h,p)))continue;
-          if(kind==='room'&&furniture.some(item=>rects(expandRect(v,8),{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
+          const finalVaseOnSideboard=levelIndex===0&&raw.x===2184;
+          if(kind==='room'&&!finalVaseOnSideboard&&furniture.some(item=>rects(expandRect(v,8),{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
           if(visualPass===0&&raised.some(p=>rects(v,p)))continue;
           if(placed.some(p=>rects(expandRect(v,12),hazardVisualBounds(p,kind))))continue;
           if(goal&&rects(expandRect(v,12),{x:goal-72,y:314,w:144,h:156}))continue;

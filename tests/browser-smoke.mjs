@@ -26,6 +26,18 @@ try {
   assert.ok(overlayHidden,'После нажатия «Начать» игра переходит к первой сцене');
   assert.ok(spriteResponses.includes(200),'Браузер успешно загрузил локальный спрайт Обломова');
 
+  // Pause and resume must preserve the live game session and return to the same scene.
+  await page.keyboard.press('p');
+  await page.waitForTimeout(120);
+  assert.ok(await page.locator('#modalTitle').innerText().then(text => text.includes('Обломов задумался')),
+    'Клавиша P открывает меню паузы');
+  assert.ok(!(await page.locator('#overlay').evaluate(el => el.classList.contains('hidden'))),
+    'Во время паузы игровое меню поверх сцены открыто');
+  await page.keyboard.press('p');
+  await page.waitForTimeout(120);
+  assert.ok(await page.locator('#overlay').evaluate(el => el.classList.contains('hidden')),
+    'Повторное нажатие P возвращает в текущую игровую сцену');
+
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');
   await page.screenshot({path:'/tmp/oblomov-browser-smoke.png',fullPage:true});

@@ -537,7 +537,7 @@
 
     function resetPlayer() {
     player = {x:55,y:FLOOR-STAND_H,w:38,h:STAND_H,vx:0,vy:0,grounded:true,face:1,crouching:false,invuln:0,bossRecoilT:0,runDust:0,anim:0,collectAnim:0,hurtAnim:0,safeX:55,
-      blanketActive:false,blanketHits:0,blanketCooldown:0,blanketMustRelease:false,blanketBreakAnim:0,blanketContacts:new Map(),blanketAnchorX:null};
+      blanketActive:false,blanketUnlocked:false,blanketHits:0,blanketCooldown:0,blanketMustRelease:false,blanketBreakAnim:0,blanketContacts:new Map(),blanketAnchorX:null};
   }
 
   function startGame() {
@@ -1052,6 +1052,10 @@
   function updateBlanketAbility(dt, p) {
     if (!p) return;
     const held = keys.has('KeyE');
+    if (!p.blanketUnlocked) {
+      p.blanketActive=false;p.blanketHits=0;p.blanketCooldown=0;p.blanketMustRelease=held;p.blanketAnchorX=null;
+      return;
+    }
     const previousCooldown = p.blanketCooldown || 0;
     if (p.blanketCooldown > 0) {
       p.blanketCooldown = Math.max(0, p.blanketCooldown - dt);
@@ -1102,7 +1106,7 @@
     }
     if (!p.blanketActive) return false;
     p.blanketContacts.set(source, {at:elapsed, box:{...collisionBox}});
-    if (p.blanketHits < 3) {
+    if (p.blanketHits < 2) {
       p.blanketHits++;
       p.blanketFlash = .32;
       playSound('blanketAbsorb');
@@ -1117,7 +1121,7 @@
       }
       return true;
     }
-    // Четвёртое новое касание только срывает укрытие: сам контакт не наносит урон
+    // Третье новое касание срывает укрытие: сам контакт не наносит урон
     // и не отнимает жизнь. Этот же проход монстра остаётся поглощённым.
     finishBlanketActivation(p, 'blanketBreak', true);
     p.blanketHits = 0;
@@ -1497,7 +1501,8 @@
     if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.started&&p.x>=level.blanketLesson.triggerX){
       level.blanketLesson.started=true;
       // Гарантируем полный заряд учебного приёма: ранние встречи с мышами и паутиной не должны испортить урок.
-      player.blanketHits=0;player.blanketCooldown=0;player.blanketMustRelease=false;player.blanketContacts.clear();
+      player.blanketUnlocked=true;
+      player.blanketHits=0;player.blanketCooldown=0;player.blanketMustRelease=keys.has('KeyE');player.blanketContacts.clear();
       showToast('ПАРАД ГОСТЕЙ: удерживайте E — одеяло защитит от трёх столкновений.',4.2);
     }
     updateCityTasks(p);
@@ -3874,9 +3879,10 @@
     const cooling=player.blanketCooldown>0;
     const waitingRelease=player.blanketMustRelease && !cooling;
     const active=player.blanketActive;
-    const blanketAtLimit=(player.blanketHits||0)>=3;
-    const panelFill=blanketAtLimit?'rgba(112,66,43,.97)':active?'rgba(75,111,88,.96)':cooling?'rgba(91,58,51,.94)':waitingRelease?'rgba(76,72,56,.94)':'rgba(46,75,60,.94)';
-    const panelStroke=blanketAtLimit?'#f0a36d':active?'#e4c57e':cooling?'#d47d67':waitingRelease?'#bea76f':'#a9c49a';
+    const blanketAtLimit=(player.blanketHits||0)>=2;
+    const blanketLocked=!player.blanketUnlocked;
+    const panelFill=blanketLocked?'rgba(67,66,59,.96)':blanketAtLimit?'rgba(112,66,43,.97)':active?'rgba(75,111,88,.96)':cooling?'rgba(91,58,51,.94)':waitingRelease?'rgba(76,72,56,.94)':'rgba(46,75,60,.94)';
+    const panelStroke=blanketLocked?'#9b927b':blanketAtLimit?'#f0a36d':active?'#e4c57e':cooling?'#d47d67':waitingRelease?'#bea76f':'#a9c49a';
     roundRect(ctx,bx,by,bw,bh,7,panelFill,panelStroke);
     // Иконка меняет сам рисунок вместе с состоянием способности.
     // Готово — сложенное одеяло; активно — маленький кокон; перезарядка — одеяло с часами.
@@ -3890,14 +3896,14 @@
       ctx.fillStyle='#f8e9c9';ctx.beginPath();ctx.arc(-3,-5,1.35,0,Math.PI*2);ctx.arc(3,-5,1.35,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='rgba(235,214,174,.85)';ctx.lineWidth=1;
       ctx.beginPath();ctx.moveTo(-7,4);ctx.quadraticCurveTo(0,8,7,4);ctx.stroke();
-      const remaining=Math.max(0,3-player.blanketHits);
-      for(let i=0;i<3;i++){
+      const remaining=Math.max(0,2-player.blanketHits);
+      for(let i=0;i<2;i++){
         ctx.fillStyle=i<remaining?'#f7d58a':'rgba(55,43,32,.75)';
         ctx.beginPath();ctx.arc(-5+i*10,13,2.1,0,Math.PI*2);ctx.fill();
       }
       if(blanketAtLimit){ctx.strokeStyle='#ffb16d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-2,-5);ctx.lineTo(-5,0);ctx.lineTo(4,5);ctx.stroke();}
     } else {
-      ctx.fillStyle=cooling?'#59605a':waitingRelease?'#8a8064':'#c6b184';
+      ctx.fillStyle=blanketLocked?'#77766d':cooling?'#59605a':waitingRelease?'#8a8064':'#c6b184';
       ctx.strokeStyle=cooling?'#ad9588':'#f1dfb8';ctx.lineWidth=1.5;
       ctx.beginPath();ctx.moveTo(-11,-4);ctx.quadraticCurveTo(-6,-13,2,-9);ctx.quadraticCurveTo(12,-5,10,5);ctx.quadraticCurveTo(2,12,-9,7);ctx.closePath();ctx.fill();ctx.stroke();
       ctx.strokeStyle=cooling?'#8d948c':'#6b806b';ctx.lineWidth=1.2;
@@ -3921,7 +3927,7 @@
         ctx.beginPath();ctx.moveTo(-5,-9);ctx.lineTo(1,-2);ctx.lineTo(-2,3);ctx.lineTo(6,9);ctx.stroke();
       } else {
         const remaining=Math.max(0,3-player.blanketHits);
-        for(let i=0;i<3;i++){
+        for(let i=0;i<2;i++){
           ctx.fillStyle=i<remaining?'#f7d58a':'rgba(86,68,48,.58)';
           ctx.beginPath();ctx.arc(-5+i*10,12,2.2,0,Math.PI*2);ctx.fill();
         }
@@ -3929,9 +3935,10 @@
     }
     ctx.restore();
     ctx.textAlign='left';ctx.textBaseline='middle';
-    const remainingTouches=Math.max(0,3-player.blanketHits);
+    const remainingTouches=Math.max(0,2-player.blanketHits);
     const touchWord=remainingTouches===1?'КАСАНИЕ':remainingTouches===0?'КАСАНИЙ':'КАСАНИЯ';
-    if(cooling){ctx.fillStyle='#ffe0d3';ctx.font='bold 10px Arial';ctx.fillText('ПЕРЕЗАРЯДКА',bx+38,by+11);ctx.font='bold 13px Arial';ctx.fillText(Math.ceil(player.blanketCooldown)+' с',bx+38,by+25);}
+    if(blanketLocked){ctx.fillStyle='#e2ddcc';ctx.font='bold 10px Arial';ctx.fillText('ОДЕЯЛО НЕ ИЗУЧЕНО',bx+38,by+11);ctx.font='9px Arial';ctx.fillText('ОСВОИТЕ ПРИЁМ В ПЕРВОМ МИРЕ',bx+38,by+25);}
+    else if(cooling){ctx.fillStyle='#ffe0d3';ctx.font='bold 10px Arial';ctx.fillText('ПЕРЕЗАРЯДКА',bx+38,by+11);ctx.font='bold 13px Arial';ctx.fillText(Math.ceil(player.blanketCooldown)+' с',bx+38,by+25);}
     else if(waitingRelease){ctx.fillStyle='#f0dfb8';ctx.font='bold 10px Arial';ctx.fillText('ГОТОВО',bx+38,by+11);ctx.font='bold 11px Arial';ctx.fillText('ОТПУСТИТЕ E',bx+38,by+25);}
     else if(blanketAtLimit && active){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('УКРЫТИЕ НА ПРЕДЕЛЕ',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}
     else if(blanketAtLimit){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('ЗАЩИТА ИЗРАСХОДОВАНА',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}

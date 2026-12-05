@@ -60,7 +60,11 @@ assert.ok(room.blanketLesson.visitors.every(v => v.min < v.x && v.x < v.max && v
 assert.ok(room.blanketLesson.visitors.every(v => v.min === 2508 && v.max === 2916), 'Гости сходятся к Обломову по общей дорожке и могут столкнуться с укрытием по очереди');
 assert.match(source,/if\(index===0&&src\.blanketLesson\)[\s\S]*?tutorialVisitor:true/, 'Три гостя добавляются в игровую сцену первой главы');
 assert.match(source,/blanketLesson:src\.blanketLesson\?\{\.\.\.src\.blanketLesson,started:false,completed:false/, 'Состояние урока сбрасывается при новом запуске главы');
-assert.match(source,/if \(p\.blanketHits < 3\)/, 'Одеяло выдерживает три отдельных столкновения');
+assert.match(source,/if \(p\.blanketHits < 2\)/, 'Одеяло поглощает только два столкновения, третье срывает укрытие');
+assert.match(source,/blanketUnlocked:false/, 'Способность недоступна в начале игры');
+assert.match(source,/if \(!p\.blanketUnlocked\) \{[\s\S]*?return;/, 'До обучения способность заблокирована');
+assert.match(source,/player\.blanketUnlocked=true/, 'Способность открывается при начале учебного эпизода');
+assert.match(source,/ОДЕЯЛО НЕ ИЗУЧЕНО/, 'HUD показывает, что способность ещё не освоена');
 assert.match(source,/ПАРАД ГОСТЕЙ: удерживайте E/, 'Перед встречей с гостями показывается обучение одеялу');
 assert.match(source,/ГОСТИ НА ПОРОГЕ: удерживайте E/, 'Подсказка обучения остаётся в нижней строке');
 assert.match(source,/e\.type==='visitor'[\s\S]*?e\.visitorRole==='tarantyev'[\s\S]*?e\.visitorRole==='volkov'[\s\S]*?e\.visitorRole==='sudbinsky'/, 'У трёх литературных гостей разные визуальные детали');

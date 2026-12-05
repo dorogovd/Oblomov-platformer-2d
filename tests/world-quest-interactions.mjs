@@ -13,8 +13,8 @@ async function openWorld(page,levelIndex){
 try{
   const garden=await browser.newPage({viewport:{width:1280,height:900}});
   await openWorld(garden,1);
-  await garden.keyboard.down('Shift');await garden.keyboard.down('ArrowRight');await garden.waitForTimeout(850);
-  await garden.keyboard.up('ArrowRight');await garden.keyboard.up('Shift');await garden.keyboard.press('KeyF');await garden.waitForTimeout(180);
+  await garden.keyboard.down('Shift');await garden.keyboard.down('ArrowRight');await garden.waitForTimeout(550);
+  await garden.keyboard.up('ArrowRight');await garden.keyboard.up('Shift');await garden.keyboard.press('f');await garden.waitForTimeout(180);
   const gardenSave=await garden.evaluate(()=>JSON.parse(localStorage.getItem('oblomov_platformer_save_v1')));
   assert.ok(gardenSave.completedTasks.includes('memory_apple'),'F сохраняет найденное воспоминание Обломовки');
   assert.equal(gardenSave.totalCoins,1,'Воспоминание даёт одну монету');await garden.close();

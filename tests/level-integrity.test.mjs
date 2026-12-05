@@ -117,10 +117,10 @@ assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учиты�
 
 // In world 1, the sofa starts at goal - 174px. Trigger the ending when the
 // player's leading edge reaches that front edge, and stop him there before lying down.
-assert.match(source,/const sofaStartX=level\.goal-174;[\s\S]*?if\(levelIndex===0 && p\.x\+p\.w>=sofaStartX\)[\s\S]*?p\.x=sofaStartX-p\.w;/,
-  'Обломов начинает укладываться у переднего края дивана и останавливается у него');
-assert.match(source,/const x=level\.goal-174-camera,y=FLOOR-58;/,
-  'Точка запуска финальной сцены привязана к фактическому началу нарисованного дивана');
+assert.match(source,/const sofaCenterX=level\\.goal-82;[\\s\\S]*?if\\(levelIndex===0 && p\\.x\\+p\\.w\\/2>=sofaCenterX\\)[\\s\\S]*?p\\.x=sofaCenterX-p\\.w\\/2;/,
+  'Обломов начинает укладываться, когда центр героя достигает середины дивана');
+assert.match(source,/const x=level\\.goal-174-camera,y=FLOOR-58;/,
+  'Геометрия дивана используется как основа для расчёта его середины');
 assert.match(source,/const p=player,cx=level\.goal-86,cy=FLOOR-48,t=endingSleepState\.time;/,
   'Анимация укладывания остаётся центрированной на диване');
 

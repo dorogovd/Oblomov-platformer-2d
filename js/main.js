@@ -523,9 +523,9 @@
       // условно превращён в комический парад гостей, чтобы обучить укрытию.
       for(const [i,visitor] of src.blanketLesson.visitors.entries()){
         const w=48,h=72,x=snapGridX(visitor.x);
-        enemies.push({...visitor,type:'visitor',x,y:FLOOR-h,w,h,speed:visitor.speed,dir:-1,alive:true,
+        enemies.push({...visitor,type:'visitor',x,y:FLOOR-h,w,h,speed:visitor.speed,dir:-1,alive:false,spawned:false,
           phase:i*1.35,anim:0,homeX:x,patrolMin:snapGridX(visitor.min),patrolMax:snapGridX(visitor.max),
-          baseY:FLOOR-h,tutorialVisitor:true,bounced:false});
+          baseY:FLOOR-h,tutorialVisitor:true,falling:false,vy:0,fellIntoPit:false});
       }
     }
     const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,goal);
@@ -1112,10 +1112,9 @@
       playSound('blanketAbsorb');
       addParticles(p.x+p.w/2,p.y+p.h/2,'#d9c18a',9);
       if(source.tutorialVisitor){
-        source.bounced=true;
-        source.dir=1;
-        source.x=Math.min(source.patrolMax,source.x+18);
-        showToast(source.visitorName+' отступил от одеяла!',1.15);
+        // Учебные гости не отскакивают: их движение продолжается сквозь кокон.
+        source.passedBlanket=true;
+        showToast(source.visitorName+' прошёл мимо — прямо к яме!',1.15);
       }else{
         showToast('Одеяло выдержало касание '+p.blanketHits+' / 3',1.05);
       }
@@ -1529,6 +1528,13 @@
       }
     }
     updateBlanketAbility(dt, p);
+    if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned&&p.blanketActive){
+      level.blanketLesson.visitorsSpawned=true;
+      for(const visitor of level.enemies.filter(enemy=>enemy.tutorialVisitor)){
+        visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;
+      }
+      showToast('Гости идут! Не снимайте одеяло — они пройдут мимо и угодят в яму.',2.8);
+    }
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
     if (bossTransition) {
       const boss = level.boss;
@@ -1636,16 +1642,29 @@
 
     // Обычные противники встречаются до арены; бой с боссом проходит один на один.
     if (!(level.boss && level.boss.active)) for(const enemy of level.enemies){
-      if(!enemy.alive)continue;
+      if(!enemy.alive||(enemy.tutorialVisitor&&!enemy.spawned))continue;
       if(enemy.type==='spider'){
         // Пауки спускаются на паутине сверху и слегка раскачиваются.
         enemy.x=enemy.homeX+Math.sin(elapsed*1.55+enemy.phase)*7;
         enemy.y=enemy.ceilingY+34+(0.5+0.5*Math.sin(elapsed*1.35+enemy.phase))*enemy.hangLength;
       }else{
         enemy.x+=enemy.dir*enemy.speed*dt;
-        const rightBound=enemy.patrolMax??enemy.max;
-        if(enemy.x<enemy.patrolMin){enemy.x=enemy.patrolMin;enemy.dir=1;}
-        if(enemy.x>rightBound){enemy.x=rightBound;enemy.dir=-1;}
+        if(enemy.tutorialVisitor){
+          const supported=level.platforms.some(platform=>platform.y===FLOOR&&enemy.x+enemy.w/2>=platform.x&&enemy.x+enemy.w/2<=platform.x+platform.w);
+          if(!supported)enemy.falling=true;
+          if(enemy.falling){
+            enemy.vy=(enemy.vy||0)+1640*dt;
+            enemy.y+=enemy.vy*dt;
+            if(enemy.y>FLOOR+86){
+              enemy.alive=false;enemy.fellIntoPit=true;
+              addParticles(enemy.x+enemy.w/2,FLOOR-4,'#a58a69',10);
+            }
+          }
+        }else{
+          const rightBound=enemy.patrolMax??enemy.max;
+          if(enemy.x<enemy.patrolMin){enemy.x=enemy.patrolMin;enemy.dir=1;}
+          if(enemy.x>rightBound){enemy.x=rightBound;enemy.dir=-1;}
+        }
         if(enemy.type==='bee')enemy.y=385+Math.sin(elapsed*3+enemy.phase)*21;
         if(enemy.type==='dust')enemy.y=enemy.baseY+Math.sin(elapsed*2.2+enemy.phase)*enemy.flyAmplitude;
         if(enemy.type==='mouse')enemy.y=FLOOR-enemy.h+Math.abs(Math.sin(elapsed*11+enemy.phase))*1.8;
@@ -1655,7 +1674,11 @@
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
+        if(enemy.tutorialVisitor&&p.blanketActive){
+          // Гости проходят сквозь укрытие: одеяло защищает Обломова,
+          // а визитёры продолжают путь к яме за его спиной.
+          handleBlanketContact(enemy,hitbox);
+        }else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -1704,7 +1727,7 @@
 
     if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.completed){
       const visitors=level.enemies.filter(enemy=>enemy.tutorialVisitor);
-      if(visitors.length===3&&visitors.every(enemy=>enemy.bounced||!enemy.alive)){
+      if(level.blanketLesson.visitorsSpawned&&visitors.length===3&&visitors.every(enemy=>enemy.fellIntoPit||!enemy.alive)){
         level.blanketLesson.completed=true;
         showToast('Гости отступили. Теперь вы знаете, как укрываться одеялом!',2.6);
       }
@@ -2664,7 +2687,7 @@
   }
 
   function drawEnemy(e){
-    if(!e.alive)return;
+    if(!e.alive||(e.tutorialVisitor&&!e.spawned))return;
     const x=e.x-camera,y=e.y,step=Math.sin(elapsed*10+e.phase);
     ctx.save();ctx.translate(x+e.w/2,y+e.h/2);if(e.dir<0)ctx.scale(-1,1);
     if(e.type==='dust'){
@@ -3864,6 +3887,26 @@
     ctx.fillStyle='rgba(244,213,133,.18)';ctx.beginPath();ctx.ellipse(x,FLOOR+12,48,12,0,0,Math.PI*2);ctx.fill();
   }
 
+  function drawBlanketLessonPrompt(){
+    const lesson=level&&level.blanketLesson;
+    if(levelIndex!==0||!lesson||!lesson.started||lesson.completed)return;
+    const active=player.blanketActive;
+    const spawned=lesson.visitorsSpawned;
+    const title=spawned?'НЕ СНИМАЙТЕ УКРЫТИЕ':'СНАЧАЛА НАКРОЙТЕСЬ ОДЕЯЛОМ';
+    const message=spawned
+      ?'Трое гостей пройдут сквозь одеяло и упадут в яму за вами.'
+      :'Удерживайте E, чтобы укрыться. Трое гостей появятся только после активации одеяла.';
+    ctx.save();
+    const x=170,y=82,w=620,h=active?66:78;
+    roundRect(ctx,x,y,w,h,9,'rgba(39,51,42,.96)','#d5b77b');
+    ctx.fillStyle='#e7c98e';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(title,W/2,y+20);
+    ctx.fillStyle='#f4ead5';ctx.font='13px Georgia';
+    const lines=wrapCanvasText(ctx,message,560);
+    lines.forEach((line,i)=>ctx.fillText(line,W/2,y+43+i*17));
+    ctx.restore();
+  }
+
   function drawHud(){
     // Верхняя строка статуса.
     roundRect(ctx,16,14,928,49,8,'rgba(27,42,35,.82)','rgba(238,220,174,.22)');
@@ -3964,7 +4007,9 @@
         : level.kind==='city'
           ? (()=>{const done=level.tasks.filter(task=>task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и коровы · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
           : (levelIndex===0&&level.blanketLesson&&!level.blanketLesson.completed
-          ? 'ГОСТИ НА ПОРОГЕ: удерживайте E, чтобы укрыться одеялом. Оно выдержит три столкновения.'
+          ? (level.blanketLesson.visitorsSpawned
+             ? 'ГОСТИ ПРОХОДЯТ МИМО: не снимайте одеяло — они упадут в яму.'
+             : 'ОБУЧЕНИЕ: удерживайте E, чтобы накрыться одеялом. Гости появятся после активации.')
           : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника');
     const hintFont=level.boss && level.boss.active && !level.boss.defeated?'bold 10px Arial':'11px Arial';
     ctx.font=hintFont;
@@ -4083,6 +4128,7 @@
     drawCharacterSpeech();
     for(const part of particles){ctx.globalAlpha=Math.max(0,part.life/part.max);ctx.fillStyle=part.color;ctx.beginPath();ctx.arc(part.x-camera,part.y,part.size,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
     drawHud();
+    drawBlanketLessonPrompt();
     drawBossHud();
     if(storyDialogueTimer>0&&storyDialogue){
       ctx.save();

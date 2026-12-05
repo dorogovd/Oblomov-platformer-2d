@@ -94,7 +94,41 @@ try {
   await page.screenshot({path:'/tmp/oblomov-browser-smoke.png',fullPage:true});
 
   assert.deepEqual(pageErrors,[],'В браузере нет необработанных JavaScript-ошибок');
-  console.log('Browser smoke: menu, game start, hero sprite and mobile controls passed');
+  await page.close();
+
+  // Malformed saves must fall back to a clean new game instead of breaking startup.
+  const corruptSavePage = await browser.newPage({viewport:{width:1280,height:900}});
+  const recoveryErrors = [];
+  corruptSavePage.on('pageerror',error=>recoveryErrors.push(error.message));
+  await corruptSavePage.addInitScript(()=>localStorage.setItem('oblomov_platformer_save_v1','{broken json'));
+  await corruptSavePage.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+  assert.ok((await corruptSavePage.locator('#modalTitle').innerText()).includes('Пора просыпаться'),
+    'Повреждённое сохранение не мешает открыть новое прохождение');
+  await corruptSavePage.locator('#mainAction').click();
+  await corruptSavePage.waitForTimeout(220);
+  assert.equal(await corruptSavePage.evaluate(()=>localStorage.getItem('oblomov_platformer_save_v1')),null,
+    'Начало новой игры очищает повреждённое сохранение');
+  assert.deepEqual(recoveryErrors,[],'Повреждённое сохранение не вызывает JavaScript-ошибок');
+  await corruptSavePage.close();
+
+  // Unknown difficulty identifiers in older or edited saves safely fall back to Medium.
+  const legacySavePage = await browser.newPage({viewport:{width:1280,height:900}});
+  const legacyErrors = [];
+  legacySavePage.on('pageerror',error=>legacyErrors.push(error.message));
+  await legacySavePage.addInitScript(()=>localStorage.setItem('oblomov_platformer_save_v1',JSON.stringify({
+    levelIndex:1,totalCoins:4,levelCoins:1,enemyStomps:0,elapsed:90,lives:3,difficultyId:'nightmare'
+  })));
+  await legacySavePage.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+  assert.equal(await legacySavePage.locator('#difficultySelect').inputValue(),'medium',
+    'Неизвестная сложность в сохранении заменяется нормальной');
+  await legacySavePage.locator('#mainAction').click();
+  await legacySavePage.waitForTimeout(220);
+  assert.ok(await legacySavePage.locator('#overlay').evaluate(el=>el.classList.contains('hidden')),
+    'Старое сохранение без completedTasks успешно продолжает игру');
+  assert.deepEqual(legacyErrors,[],'Совместимое старое сохранение не вызывает JavaScript-ошибок');
+  await legacySavePage.close();
+
+  console.log('Browser smoke: menu, save/resume, audio, leaderboard, mobile controls and save recovery passed');
 } finally {
   await browser.close();
 }

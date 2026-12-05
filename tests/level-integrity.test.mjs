@@ -91,6 +91,10 @@ const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
 assert.equal(upperMemory.x, 1500, 'Каменная чаша находится по центру верхней платформы');
 assert.match(source,/task\.type==='memory_basin'\?20:0/, 'Каменная чаша опущена до поверхности верхней платформы');
 assert.equal(upperMemory.platformY, 350, 'Одно воспоминание размещено на верхней рискованной ветке оврага');
+assert.match(source,/const verticalDistance=Math\.abs\(\(p\.y\+p\.h\)-Number\(task\.platformY\?\?FLOOR\)\);[\s\S]*?verticalDistance<=36/,
+  'Воспоминание нельзя активировать с другой высоты карты');
+assert.match(source,/Math\.abs\(\(player\.y\+player\.h\)-Number\(task\.platformY\?\?FLOOR\)\)<=36/,
+  'Подсказка F появляется только на высоте самого объекта');
 assert.ok(garden.platforms.some(platform => platform.x <= upperMemory.x && platform.x + platform.w >= upperMemory.x + 38 && platform.y === upperMemory.platformY), 'Воспоминание на верхней ветке имеет опору для взаимодействия');
 assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
 assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависимые задания проверяют необходимые условия');

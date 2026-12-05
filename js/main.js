@@ -2023,7 +2023,7 @@
         const sx=task.x-offset;if(sx<-100||sx>W+100)continue;
         const available=taskRequirementsMet(task);
         const near=player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<=(task.radius||96);
-        ctx.save();ctx.translate(sx,Number(task.platformY||FLOOR)-FLOOR);
+        ctx.save();ctx.translate(sx,Number(task.platformY||FLOOR)-FLOOR+(task.type==='memory_basin'?20:0));
         if(task.type==='memory_apple'){
           ctx.strokeStyle='#65452d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,445);ctx.quadraticCurveTo(-8,424,2,410);ctx.stroke();
           ctx.fillStyle='#66804d';ctx.beginPath();ctx.ellipse(-9,421,11,5,-.4,0,Math.PI*2);ctx.ellipse(10,412,12,5,.4,0,Math.PI*2);ctx.fill();

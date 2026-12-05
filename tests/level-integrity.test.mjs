@@ -115,14 +115,14 @@ assert.ok(source.includes("Хозяйственные дела: '+done+'/3"), 'H
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');
 assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учитывается глобальным обработчиком');
 
-// In world 1, the sofa starts at goal - 174px. Trigger the ending when the
-// player's leading edge reaches that front edge, and stop him there before lying down.
-assert.match(source,/const sofaCenterX=level\\.goal-82;[\\s\\S]*?if\\(levelIndex===0 && p\\.x\\+p\\.w\\/2>=sofaCenterX\\)[\\s\\S]*?p\\.x=sofaCenterX-p\\.w\\/2;/,
+// The first-world ending is triggered at the geometric midpoint of the sofa.
+// The player's center reaches the seat center; the sleep animation uses that same point.
+assert.match(source,/const sofaCenterX=level\.goal-82;[\s\S]*?if\(levelIndex===0 && p\.x\+p\.w\/2>=sofaCenterX\)[\s\S]*?p\.x=sofaCenterX-p\.w\/2;/,
   'Обломов начинает укладываться, когда центр героя достигает середины дивана');
-assert.match(source,/const x=level\\.goal-174-camera,y=FLOOR-58;/,
+assert.match(source,/const x=level\.goal-174-camera,y=FLOOR-58;/,
   'Геометрия дивана используется как основа для расчёта его середины');
-assert.match(source,/const p=player,cx=level\.goal-86,cy=FLOOR-48,t=endingSleepState\.time;/,
-  'Анимация укладывания остаётся центрированной на диване');
+assert.match(source,/const p=player,cx=level\.goal-82,cy=FLOOR-48,t=endingSleepState\.time;/,
+  'Анимация укладывания центрирована на середине дивана');
 
 // Opening lines in chapters 2 and 3 use the same character speech bubble as chapter 1.
 assert.ok(source.includes("showCharacterSpeech('player',levelIndex===1"), 'Вступления Обломовки и Выборгской стороны оформляются речевым облачком Обломова');

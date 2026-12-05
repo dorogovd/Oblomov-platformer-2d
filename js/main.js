@@ -517,6 +517,17 @@
       const scale=src.kind==='city'?Math.max(.85,1+(settings.enemyMultiplier-.85)*.35):1;
       enemies.push({...base,x:c.x,y,w,h,speed:(base.speed||0)*scale,dir:i%2?-1:1,alive:true,phase:i*1.7,homeX:c.x,patrolMin:c.patrolMin,patrolMax:c.patrolMax,baseY:y,ceilingY:snapGridY(base.ceilingY??74),hangLength:snapGridSize(base.hangLength??156),flyAmplitude:snapGridSize(base.flyAmplitude??36)});
     }
+    if(index===0&&src.blanketLesson){
+      // Игровая сценка-переосмысление визитов из первой части романа.
+      // Тарантьев, Волков и Судьбинский не сражаются в книге: здесь их напор
+      // условно превращён в комический парад гостей, чтобы обучить укрытию.
+      for(const [i,visitor] of src.blanketLesson.visitors.entries()){
+        const w=48,h=72,x=snapGridX(visitor.x);
+        enemies.push({...visitor,type:'visitor',x,y:FLOOR-h,w,h,speed:visitor.speed,dir:-1,alive:true,
+          phase:i*1.35,anim:0,homeX:x,patrolMin:snapGridX(visitor.min),patrolMax:snapGridX(visitor.max),
+          baseY:FLOOR-h,tutorialVisitor:true,bounced:false});
+      }
+    }
     const coins=placeCoinsSafely(src.coins,platforms,hazards,enemies,src.kind,goal);
     const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
     const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0,dialogueIndex:0,wasNear:false}:null;
@@ -1091,12 +1102,19 @@
     }
     if (!p.blanketActive) return false;
     p.blanketContacts.set(source, {at:elapsed, box:{...collisionBox}});
-    if (p.blanketHits < 2) {
+    if (p.blanketHits < 3) {
       p.blanketHits++;
       p.blanketFlash = .32;
       playSound('blanketAbsorb');
       addParticles(p.x+p.w/2,p.y+p.h/2,'#d9c18a',9);
-      showToast('Одеяло выдержало касание '+p.blanketHits+' / 2', 1.05);
+      if(source.tutorialVisitor){
+        source.bounced=true;
+        source.dir=1;
+        source.x=Math.min(source.patrolMax,source.x+18);
+        showToast(source.visitorName+' отступил от одеяла!',1.15);
+      }else{
+        showToast('Одеяло выдержало касание '+p.blanketHits+' / 3',1.05);
+      }
       return true;
     }
     // Третье новое касание только срывает укрытие: сам контакт не наносит урон
@@ -1476,6 +1494,10 @@
     progressSaveTimer+=dt;
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
+    if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.started&&p.x>=level.blanketLesson.triggerX){
+      level.blanketLesson.started=true;
+      showToast('ПАРАД ГОСТЕЙ: удерживайте E — одеяло защитит от трёх столкновений.',4.2);
+    }
     updateCityTasks(p);
     updateGardenTasks(p);
     if(level.zakhar){
@@ -1670,6 +1692,14 @@
       for (const [source, contact] of p.blanketContacts) {
         const lastAt = contact && Number.isFinite(contact.at) ? contact.at : elapsed;
         if (!contact || elapsed - lastAt > .25) p.blanketContacts.delete(source);
+      }
+    }
+
+    if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.completed){
+      const visitors=level.enemies.filter(enemy=>enemy.tutorialVisitor);
+      if(visitors.length===3&&visitors.every(enemy=>enemy.bounced||!enemy.alive)){
+        level.blanketLesson.completed=true;
+        showToast('Гости отступили. Теперь вы знаете, как укрываться одеялом!',2.6);
       }
     }
 
@@ -2544,7 +2574,7 @@
         }
 
         // Two tendrils swing down with pointed thorns at their ends.
-        for(let i=0;i<2;i++){
+        for(let i=0;i<3;i++){
           const vineX=x+(i===0?13:h.w-13);
           const vineSwing=Math.sin(elapsed*6.8+i*2.7+h.x*.019)*4;
           const endY=h.y+h.h-2+Math.sin(elapsed*8+i*2)*1.2;
@@ -2776,6 +2806,33 @@
       ctx.strokeStyle='#d1a767';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,-1);ctx.quadraticCurveTo(2,-8,21,2);ctx.moveTo(-8,8);ctx.quadraticCurveTo(7,-2,39,7);ctx.stroke();
       ctx.strokeStyle='#765236';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-34,-43);ctx.quadraticCurveTo(-8,-28,17,3);ctx.moveTo(-34,-43);ctx.quadraticCurveTo(6,-18,39,8);ctx.stroke();
 
+    }else if(e.type==='visitor'){
+      // Комические силуэты гостей с Гороховой; одежда и аксессуары различают персонажей.
+      const coat=e.visitorRole==='tarantyev'?'#76503b':e.visitorRole==='volkov'?'#344b4c':'#46534b';
+      const hat=e.visitorRole==='volkov'?'#292d2a':'#342b25';
+      const stride=Math.sin(e.anim)*3.2;
+      ctx.fillStyle='rgba(34,28,23,.22)';ctx.beginPath();ctx.ellipse(0,34,21,4,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#302922';ctx.lineWidth=4;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-7,20);ctx.lineTo(-8+stride,32);ctx.moveTo(7,20);ctx.lineTo(8-stride,32);ctx.stroke();
+      ctx.fillStyle=coat;ctx.beginPath();ctx.moveTo(-14,-7);ctx.lineTo(13,-7);ctx.lineTo(17,23);ctx.lineTo(-17,23);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#d2b37b';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(0,20);ctx.stroke();
+      if(e.visitorRole==='tarantyev'){
+        ctx.fillStyle='#b48b60';ctx.fillRect(-18,-4,36,6);
+        ctx.strokeStyle='#5a3b2b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-21,13);ctx.moveTo(12,0);ctx.lineTo(20,12);ctx.stroke();
+      }else if(e.visitorRole==='volkov'){
+        ctx.fillStyle='#c3a56e';ctx.fillRect(7,-3,5,14);
+        ctx.strokeStyle='#b7a16f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-12,-2);ctx.lineTo(-19,-11);ctx.stroke();
+      }else{
+        ctx.fillStyle='#7a5a3d';ctx.fillRect(9,8,13,12);ctx.strokeStyle='#d1b27b';ctx.lineWidth=1;ctx.strokeRect(9,8,13,12);
+      }
+      ctx.fillStyle='#d9b795';ctx.beginPath();ctx.arc(0,-18,11,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#49372c';ctx.beginPath();ctx.arc(-2,-22,10,Math.PI,Math.PI*2);ctx.fill();
+      ctx.fillStyle=hat;
+      if(e.visitorRole==='volkov'){ctx.fillRect(-13,-31,26,4);ctx.fillRect(-8,-42,16,12);}
+      else{ctx.fillRect(-12,-30,24,4);ctx.fillRect(-8,-39,16,10);}
+      ctx.fillStyle='#302923';ctx.beginPath();ctx.arc(4,-18,1.3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ead8b8';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
+      ctx.fillText(String(e.visitorName||'ГОСТЬ').toUpperCase(),0,-47);
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
       ctx.fillStyle='#333f3b';roundRect(ctx,-14,-8,28,29,5,ctx.fillStyle,'#202a26');
@@ -3815,7 +3872,7 @@
     const cooling=player.blanketCooldown>0;
     const waitingRelease=player.blanketMustRelease && !cooling;
     const active=player.blanketActive;
-    const blanketAtLimit=(player.blanketHits||0)>=2;
+    const blanketAtLimit=(player.blanketHits||0)>=3;
     const panelFill=blanketAtLimit?'rgba(112,66,43,.97)':active?'rgba(75,111,88,.96)':cooling?'rgba(91,58,51,.94)':waitingRelease?'rgba(76,72,56,.94)':'rgba(46,75,60,.94)';
     const panelStroke=blanketAtLimit?'#f0a36d':active?'#e4c57e':cooling?'#d47d67':waitingRelease?'#bea76f':'#a9c49a';
     roundRect(ctx,bx,by,bw,bh,7,panelFill,panelStroke);
@@ -3831,7 +3888,7 @@
       ctx.fillStyle='#f8e9c9';ctx.beginPath();ctx.arc(-3,-5,1.35,0,Math.PI*2);ctx.arc(3,-5,1.35,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='rgba(235,214,174,.85)';ctx.lineWidth=1;
       ctx.beginPath();ctx.moveTo(-7,4);ctx.quadraticCurveTo(0,8,7,4);ctx.stroke();
-      const remaining=Math.max(0,2-player.blanketHits);
+      const remaining=Math.max(0,3-player.blanketHits);
       for(let i=0;i<2;i++){
         ctx.fillStyle=i<remaining?'#f7d58a':'rgba(55,43,32,.75)';
         ctx.beginPath();ctx.arc(-5+i*10,13,2.1,0,Math.PI*2);ctx.fill();
@@ -3870,14 +3927,14 @@
     }
     ctx.restore();
     ctx.textAlign='left';ctx.textBaseline='middle';
-    const remainingTouches=Math.max(0,2-player.blanketHits);
+    const remainingTouches=Math.max(0,3-player.blanketHits);
     const touchWord=remainingTouches===1?'КАСАНИЕ':remainingTouches===0?'КАСАНИЙ':'КАСАНИЯ';
     if(cooling){ctx.fillStyle='#ffe0d3';ctx.font='bold 10px Arial';ctx.fillText('ПЕРЕЗАРЯДКА',bx+38,by+11);ctx.font='bold 13px Arial';ctx.fillText(Math.ceil(player.blanketCooldown)+' с',bx+38,by+25);}
     else if(waitingRelease){ctx.fillStyle='#f0dfb8';ctx.font='bold 10px Arial';ctx.fillText('ГОТОВО',bx+38,by+11);ctx.font='bold 11px Arial';ctx.fillText('ОТПУСТИТЕ E',bx+38,by+25);}
     else if(blanketAtLimit && active){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('УКРЫТИЕ НА ПРЕДЕЛЕ',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}
     else if(blanketAtLimit){ctx.fillStyle='#ffe0c4';ctx.font='bold 10px Arial';ctx.fillText('ЗАЩИТА ИЗРАСХОДОВАНА',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СЛЕДУЮЩЕЕ КАСАНИЕ СОРВЁТ',bx+38,by+25);}
     else if(active){ctx.fillStyle='#fff0c7';ctx.font='bold 10px Arial';ctx.fillText('УКРЫТИЕ АКТИВНО',bx+38,by+11);ctx.font='bold 9px Arial';ctx.fillText('СТОЙТЕ НА МЕСТЕ · ОСТ.: '+remainingTouches,bx+38,by+25);}
-    else {ctx.fillStyle='#e7eedc';ctx.font='bold 10px Arial';ctx.fillText('ОДЕЯЛО ГОТОВО · [E]',bx+38,by+11);ctx.font='10px Arial';ctx.fillText(remainingTouches===2?'УДЕРЖИВАЙТЕ ДЛЯ ЗАЩИТЫ':'ОСТАЛОСЬ: '+remainingTouches+' '+touchWord,bx+38,by+25);}
+    else {ctx.fillStyle='#e7eedc';ctx.font='bold 10px Arial';ctx.fillText('ОДЕЯЛО ГОТОВО · [E]',bx+38,by+11);ctx.font='10px Arial';ctx.fillText(remainingTouches===3?'УДЕРЖИВАЙТЕ ДЛЯ ЗАЩИТЫ':'ОСТАЛОСЬ: '+remainingTouches+' '+touchWord,bx+38,by+25);}
     ctx.textBaseline='alphabetic';
     ctx.fillStyle='#c9c4a9';ctx.font='9px Arial';ctx.textAlign='right';ctx.fillText((DIFFICULTIES[difficultyId]||DIFFICULTIES.medium).name.toUpperCase(),805,28);
     ctx.fillStyle='#d5d0ba';ctx.font='10px Arial';ctx.textAlign='left';ctx.fillText('ЖИЗНИ',827,28);
@@ -3897,7 +3954,9 @@
         ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: яблоневый сад · сеновал и голубятня · родной дом. Нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
         : level.kind==='city'
           ? (()=>{const done=level.tasks.filter(task=>task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и коровы · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
-          : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';
+          : (levelIndex===0&&level.blanketLesson&&!level.blanketLesson.completed
+          ? 'ГОСТИ НА ПОРОГЕ: удерживайте E, чтобы укрыться одеялом. Оно выдержит три столкновения.'
+          : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника');
     const hintFont=level.boss && level.boss.active && !level.boss.defeated?'bold 10px Arial':'11px Arial';
     ctx.font=hintFont;
     const hintLines=wrapCanvasText(ctx,hint,884);

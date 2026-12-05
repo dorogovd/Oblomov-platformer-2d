@@ -654,14 +654,6 @@
         "triggerX": 2440,
         "visitors": [
           {
-            "x": 2532,
-            "min": 2508,
-            "max": 2916,
-            "speed": 82,
-            "visitorName": "Тарантьев",
-            "visitorRole": "tarantyev"
-          },
-          {
             "x": 2640,
             "min": 2508,
             "max": 2916,
@@ -676,6 +668,14 @@
             "speed": 88,
             "visitorName": "Судьбинский",
             "visitorRole": "sudbinsky"
+          },
+          {
+            "x": 2532,
+            "min": 2508,
+            "max": 2916,
+            "speed": 82,
+            "visitorName": "Тарантьев",
+            "visitorRole": "tarantyev"
           }
         ]
       }

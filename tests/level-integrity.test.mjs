@@ -55,7 +55,7 @@ assert.doesNotMatch(html,/F.{0,50}бытовое дело \(Выборгская
 assert.equal(room.goal, 3000, 'Финальный диван сдвинут вместе с расширением комнаты');
 assert.ok(room.platforms.some(p => p.x === 2424 && p.y === 470 && p.w === 684), 'Пол перед диваном непрерывен на всём участке обучения');
 assert.equal(room.blanketLesson.visitors.length, 3, 'В обучении участвуют три гостя из первой части романа');
-assert.deepEqual(room.blanketLesson.visitors.map(v => v.visitorName), ['Тарантьев','Волков','Судьбинский'], 'Гости соответствуют персонажам романа');
+assert.deepEqual(room.blanketLesson.visitors.map(v => v.visitorName), ['Волков','Судьбинский','Тарантьев'], 'Гости соответствуют персонажам романа');
 assert.ok(room.blanketLesson.visitors.every(v => v.min < v.x && v.x < v.max && v.speed > 0), 'Все три гостя патрулируют перед диваном');
 assert.ok(room.blanketLesson.visitors.every(v => v.min === 2508 && v.max === 2916), 'Гости сходятся к Обломову по общей дорожке и могут столкнуться с укрытием по очереди');
 assert.match(source,/if\(index===0&&src\.blanketLesson\)[\s\S]*?tutorialVisitor:true/, 'Три гостя добавляются в игровую сцену первой главы');

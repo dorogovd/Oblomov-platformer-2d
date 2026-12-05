@@ -52,6 +52,10 @@ assert.ok(gardenGaps.some(gap => gap >= 500), 'В Обломовке есть б
 assert.ok(garden.platforms.some(p => p.x >= 1100 && p.x < 1400 && p.y < 422), 'У оврага есть верхний альтернативный маршрут');
 assert.ok(garden.enemies.length <= 2, 'В Обломовке меньше противников, чем в городском мире');
 assert.match(garden.intro, /овраг/i, 'Вступление объясняет главное испытание Обломовки');
+assert.equal(garden.tasks.filter(task => task.type.startsWith('memory_') && task.type !== 'memory_cache').length, 3, 'В Обломовке есть три самостоятельных воспоминания');
+assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires, ['memory_apple','memory_basin','memory_home'], 'Семейный ларец открывается только после трёх воспоминаний');
+assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
+assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависимые задания проверяют необходимые условия');
 
 const city = worlds[2];
 assert.equal(city.tasks.length, 3, 'В Выборгской стороне есть три бытовых дела');
@@ -59,6 +63,8 @@ assert.equal(new Set(city.tasks.map(task => task.id)).size, city.tasks.length, '
 assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.radius > 0), 'Бытовые дела находятся в пределах уровня');
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
 assert.match(city.intro, /нажмите F/i, 'Вступление объясняет управление бытовыми делами');
+assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');
+assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');
 assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика выполнения бытовых дел');
 assert.ok(source.includes("keys.has('KeyF')"), 'Бытовые дела активируются отдельной клавишей');
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');

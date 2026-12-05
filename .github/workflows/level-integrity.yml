@@ -20,6 +20,8 @@ jobs:
         run: node --check js/main.js
       - name: Validate level data and gameplay invariants
         run: node tests/level-integrity.test.mjs
+      - name: Simulate platform reachability with runtime physics
+        run: node tests/physics-reachability.test.mjs
       - name: Install browser test dependencies
         run: npm install --no-save playwright
       - name: Install Chromium

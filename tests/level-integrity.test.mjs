@@ -87,6 +87,8 @@ assert.ok(garden.tasks.filter(task => task.type.startsWith('memory_') && task.ty
 assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires, ['memory_apple','memory_basin','memory_home'], 'Семейный ларец открывается только после трёх воспоминаний');
 assert.equal(garden.tasks.find(task => task.id === 'memory_cache').reward,5,'Семейный ларец даёт пять монет после выполнения условий');
 const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
+assert.equal(upperMemory.x, 1500, 'Каменная чаша находится по центру верхней платформы');
+assert.match(source,/task\.type==='memory_basin'\?20:0/, 'Каменная чаша опущена до поверхности верхней платформы');
 assert.equal(upperMemory.platformY, 350, 'Одно воспоминание размещено на верхней рискованной ветке оврага');
 assert.ok(garden.platforms.some(platform => platform.x <= upperMemory.x && platform.x + platform.w >= upperMemory.x + 38 && platform.y === upperMemory.platformY), 'Воспоминание на верхней ветке имеет опору для взаимодействия');
 assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
@@ -94,6 +96,10 @@ assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависим
 
 const city = worlds[2];
 assert.equal(city.tasks.length, 3, 'В Выборгской стороне есть три бытовых дела');
+const cityGate = city.tasks.find(task => task.id === 'gate');
+assert.equal(cityGate.x, 1536, 'Калитка центрирована на участке дворового прохода');
+assert.equal(cityGate.obstacleWidth, 88, 'Коллизия калитки совпадает с шириной видимой створки');
+assert.equal(cityGate.obstacleHeight, 84, 'Коллизия калитки совпадает с высотой видимой створки до земли');
 assert.equal(new Set(city.tasks.map(task => task.id)).size, city.tasks.length, 'У бытовых дел уникальные идентификаторы');
 assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.radius > 0), 'Бытовые дела находятся в пределах уровня');
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');

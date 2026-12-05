@@ -115,6 +115,15 @@ assert.ok(source.includes("Хозяйственные дела: '+done+'/3"), 'H
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');
 assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учитывается глобальным обработчиком');
 
+// In world 1, the sofa starts at goal - 174px. Trigger the ending when the
+// player's leading edge reaches that front edge, and stop him there before lying down.
+assert.match(source,/const sofaStartX=level\.goal-174;[\s\S]*?if\(levelIndex===0 && p\.x\+p\.w>=sofaStartX\)[\s\S]*?p\.x=sofaStartX-p\.w;/,
+  'Обломов начинает укладываться у переднего края дивана и останавливается у него');
+assert.match(source,/const x=level\.goal-174-camera,y=FLOOR-58;/,
+  'Точка запуска финальной сцены привязана к фактическому началу нарисованного дивана');
+assert.match(source,/const p=player,cx=level\.goal-86,cy=FLOOR-48,t=endingSleepState\.time;/,
+  'Анимация укладывания остаётся центрированной на диване');
+
 // Opening lines in chapters 2 and 3 use the same character speech bubble as chapter 1.
 assert.ok(source.includes("showCharacterSpeech('player',levelIndex===1"), 'Вступления Обломовки и Выборгской стороны оформляются речевым облачком Обломова');
 assert.ok(!source.includes('showStoryDialogue(levelIndex===1'), 'Вступления глав 2 и 3 больше не используют отдельную верхнюю плашку');

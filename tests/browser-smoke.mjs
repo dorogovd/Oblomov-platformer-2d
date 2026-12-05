@@ -81,6 +81,15 @@ try {
 
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');
+  assert.ok(await page.locator('#touchPause').isVisible(),'На мобильной ширине доступна отдельная кнопка паузы');
+  await page.locator('#touchPause').click();
+  await page.waitForTimeout(100);
+  assert.ok(!(await page.locator('#overlay').evaluate(el=>el.classList.contains('hidden'))),
+    'Сенсорная кнопка паузы открывает меню передышки');
+  await page.locator('#touchPause').click();
+  await page.waitForTimeout(100);
+  assert.ok(await page.locator('#overlay').evaluate(el=>el.classList.contains('hidden')),
+    'Повторное нажатие сенсорной кнопки возвращает в игру');
   const touchRight = page.locator('.touch-btn[data-key="ArrowRight"]');
   const touchBounds = await touchRight.boundingBox();
   await page.mouse.move(touchBounds.x + touchBounds.width / 2,touchBounds.y + touchBounds.height / 2);

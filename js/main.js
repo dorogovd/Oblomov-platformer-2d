@@ -1528,12 +1528,24 @@
       }
     }
     updateBlanketAbility(dt, p);
-    if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned&&p.blanketActive){
-      level.blanketLesson.visitorsSpawned=true;
-      for(const visitor of level.enemies.filter(enemy=>enemy.tutorialVisitor)){
-        visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;
+    if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned){
+      const lesson=level.blanketLesson;
+      const protectedStart=p.blanketActive;
+      const forcedStart=p.x>=Number(lesson.fallbackSpawnX??(level.goal-360));
+      if(protectedStart||forcedStart){
+        lesson.visitorsSpawned=true;
+        lesson.protectedStart=protectedStart;
+        for(let i=0;i<level.enemies.filter(enemy=>enemy.tutorialVisitor).length;i++){
+          const visitor=level.enemies.filter(enemy=>enemy.tutorialVisitor)[i];
+          visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;
+          // Если игрок пропустил подсказку, гости выходят прямо перед ним:
+          // столкновение становится реальной угрозой, а не событием позади.
+          if(!protectedStart)visitor.x=p.x+p.w+48+i*62;
+        }
+        showToast(protectedStart
+          ?'Гости идут! Одеяло укроет вас, а они упадут в яму.'
+          :'Вы не укрылись! Гости настигли Обломова — берегитесь!',3.0);
       }
-      showToast('Гости идут! Не снимайте одеяло — они пройдут мимо и угодят в яму.',2.8);
     }
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
     if (bossTransition) {
@@ -3892,10 +3904,14 @@
     if(levelIndex!==0||!lesson||!lesson.started||lesson.completed)return;
     const active=player.blanketActive;
     const spawned=lesson.visitorsSpawned;
-    const title=spawned?'НЕ СНИМАЙТЕ УКРЫТИЕ':'СНАЧАЛА НАКРОЙТЕСЬ ОДЕЯЛОМ';
+    const title=spawned
+      ?(lesson.protectedStart?'НЕ СНИМАЙТЕ УКРЫТИЕ':'ГОСТИ НАСТИГЛИ ОБЛОМОВА')
+      :'СНАЧАЛА НАКРОЙТЕСЬ ОДЕЯЛОМ';
     const message=spawned
-      ?'Трое гостей пройдут сквозь одеяло и упадут в яму за вами.'
-      :'Удерживайте E, чтобы укрыться. Трое гостей появятся только после активации одеяла.';
+      ?(lesson.protectedStart
+        ?'Гости пройдут сквозь одеяло и упадут в яму за вами.'
+        :'Вы пропустили приём: гости атакуют и могут отнять здоровье.')
+      :'Удерживайте E, чтобы укрыться. Если не успеете, гости появятся перед диваном и атакуют.';
     ctx.save();
     const x=170,y=82,w=620,h=active?66:78;
     roundRect(ctx,x,y,w,h,9,'rgba(39,51,42,.96)','#d5b77b');

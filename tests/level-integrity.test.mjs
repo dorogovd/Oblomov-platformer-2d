@@ -134,6 +134,12 @@ assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 84, 'К
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, 'Коллизия бельевой корзины имеет заданную ширину');
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 46, 'Коллизия бельевой корзины имеет заданную высоту');
 assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
+const cityTaskRendererStart = source.indexOf('// Дом, двор и хозяйственная зона Выборгской стороны');
+const cityTaskRendererEnd = source.indexOf('// Передняя полоса оставлена только для сада и мостовой', cityTaskRendererStart);
+const cityTaskRenderer = source.slice(cityTaskRendererStart, cityTaskRendererEnd);
+assert.match(cityTaskRenderer,/const sx=task\.x-camera;/, 'Городские задания рисуются с полным смещением камеры в мировых координатах');
+assert.ok(!cityTaskRenderer.includes('task.x-offset'), 'Городские задания не используют параллаксное смещение дальнего фона');
+
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
 assert.match(city.intro, /нажмите F/i, 'Вступление объясняет управление бытовыми делами');
 assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');

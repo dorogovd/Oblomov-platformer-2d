@@ -1562,8 +1562,8 @@
         if(task.done||!task.blocking)continue;
         const obstacle={x:task.x-(task.obstacleWidth||72)/2,y:FLOOR-(task.obstacleHeight||48),w:task.obstacleWidth||72,h:task.obstacleHeight||48};
         if(rects(p,obstacle)&&p.y+p.h>obstacle.y+10){
-          if(horizontalStartX+p.w<=obstacle.x+2)p.x=obstacle.x-p.w;
-          else if(horizontalStartX>=obstacle.x+obstacle.w-2)p.x=obstacle.x+obstacle.w;
+          if(p.vx>0&&horizontalStartX+p.w/2<=task.x)p.x=obstacle.x-p.w;
+          else if(p.vx<0&&horizontalStartX+p.w/2>=task.x)p.x=obstacle.x+obstacle.w;
           p.vx=0;
         }
       }

@@ -50,10 +50,12 @@ assert.ok(roomFurnitureRenderer, 'Отрисовка мебели и ковро�
 assert.match(roomFurnitureRenderer[0], /for\s*\(const rx of \[960,1608\]\)/, 'В гостиной остаются два ковра, но ковёр у финального дивана удалён');
 assert.doesNotMatch(roomFurnitureRenderer[0], /2520/, 'Декоративный ковёр не размещается у финального дивана');
 const room = worlds[0];
-assert.equal(room.width, 3120, 'Перед диваном добавлено пространство для обучения одеялу');
+assert.equal(room.width, 4260, 'Гороховая расширена для свободной зоны обучения перед диваном');
 assert.doesNotMatch(html,/F.{0,50}бытовое дело \(Выборгская сторона\)/, 'Контекстная клавиша F удалена из постоянной легенды управления');
-assert.equal(room.goal, 3000, 'Финальный диван сдвинут вместе с расширением комнаты');
-assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 612), 'Площадка урока начинается сразу за учебной ямой');
+assert.equal(room.goal, 4140, 'Диван отодвинут от последней вазы примерно втрое');
+const lastVase=room.hazards.find(h=>h.x===2184);
+assert.ok(lastVase&&room.goal-174-(lastVase.x+lastVase.w)>=lastVase.w*23.75,'Между последней вазой и краем дивана оставлено около трёх прежних расстояний');
+assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 1752), 'Длинная площадка урока начинается сразу за учебной ямой');
 assert.equal(room.blanketLesson.triggerX,2510,'Точка обучения находится на площадке за ямой');
 assert.equal(room.blanketLesson.fallbackSpawnX,2640,'Если игрок не укрылся, гости появляются незадолго до дивана');
 const lessonPit=room.platforms.filter(p=>p.y===470).find(p=>p.x===1980);

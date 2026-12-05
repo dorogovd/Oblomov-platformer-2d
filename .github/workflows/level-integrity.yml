@@ -38,6 +38,8 @@ jobs:
           exit 1
       - name: Run Chromium browser smoke test
         run: node tests/browser-smoke.mjs
+      - name: Run browser scene matrix for all worlds and difficulties
+        run: node tests/browser-world-matrix.mjs
       - name: Upload browser screenshot
         if: always()
         uses: actions/upload-artifact@v4

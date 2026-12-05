@@ -94,14 +94,16 @@ assert.ok(garden.tasks.filter(task => task.type.startsWith('memory_') && task.ty
   'Каждое воспоминание даёт одну монету');
 assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires, ['memory_apple','memory_basin','memory_home'], 'Семейный ларец открывается только после трёх воспоминаний');
 assert.equal(garden.tasks.find(task => task.id === 'memory_cache').reward,5,'Семейный ларец даёт пять монет после выполнения условий');
-const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
-assert.equal(upperMemory.x, 1500, 'Каменная чаша находится по центру верхней платформы');
-assert.equal(upperMemory.platformY, 350, 'Каменная чаша привязана к верхней ветке оврага');
+const loftMemory = garden.tasks.find(task => task.id === 'memory_basin');
+assert.equal(loftMemory.type, 'memory_dovecote', 'Вместо выдуманной каменной чаши используется описанный в романе сеновал и голубятня');
+assert.equal(loftMemory.x, 840, 'Сеновал и голубятня расположены на приподнятой площадке рядом с началом усадьбы');
+assert.equal(loftMemory.platformY, 362, 'Сеновал и голубятня стоят на поверхности своей приподнятой платформы');
+assert.equal(loftMemory.title, 'Вспомнить сеновал и голубятню', 'Название воспоминания прямо называет объекты из «Сна Обломова»');
 assert.equal(garden.tasks.find(task => task.id === 'memory_apple').platformY, 470, 'Яблоневый сад привязан к основной поверхности');
 const homeMemory = garden.tasks.find(task => task.id === 'memory_home');
 assert.equal(homeMemory.x, 2382, 'Родной дом расположен в центре дальней платформы');
 assert.equal(homeMemory.platformY, 362, 'Родной дом привязан к высоте своей приподнятой платформы');
-for (const memory of [garden.tasks.find(task => task.id === 'memory_apple'), upperMemory, homeMemory]) {
+for (const memory of [garden.tasks.find(task => task.id === 'memory_apple'), loftMemory, homeMemory]) {
   assert.ok(garden.platforms.some(platform => platform.x <= memory.x && platform.x + platform.w >= memory.x && platform.y === memory.platformY),
     memory.id + ': интерактивное воспоминание стоит на своей платформе');
   assert.equal(memory.radius, 72, memory.id + ': радиус взаимодействия ограничен областью рядом с объектом');
@@ -110,7 +112,7 @@ assert.match(source,/function isTaskNearPlayer\(task,p\)[\s\S]*?horizontalDistan
   'Единая проверка близости учитывает точную горизонтальную и вертикальную позицию героя');
 assert.match(source,/const sx=task\.x-camera;/, 'Воспоминания рисуются в мировых координатах с полным смещением камеры, а не в параллаксе');
 assert.match(source,/const near=isTaskNearPlayer\(task,player\);/, 'Подсказка F использует ту же зону близости, что и активация');
-assert.match(source,/ЯБЛОНЕВЫЙ САД[\s\S]*?КАМЕННАЯ ЧАША[\s\S]*?РОДНОЙ ДОМ/, 'Три воспоминания получают понятные визуальные подписи');
+assert.match(source,/ЯБЛОНЕВЫЙ САД[\s\S]*?СЕНОВАЛ И ГОЛУБЯТНЯ[\s\S]*?РОДНОЙ ДОМ/, 'Три воспоминания получают понятные визуальные подписи');
 assert.ok(source.includes('function updateGardenTasks(p)'), 'Воспоминания Обломовки имеют отдельную игровую логику');
 assert.ok(source.includes('function taskRequirementsMet(task)'), 'Зависимые задания проверяют необходимые условия');
 
@@ -122,6 +124,16 @@ assert.equal(cityGate.obstacleWidth, 88, 'Коллизия калитки сов
 assert.equal(cityGate.obstacleHeight, 84, 'Коллизия калитки совпадает с высотой видимой створки до земли');
 assert.equal(new Set(city.tasks.map(task => task.id)).size, city.tasks.length, 'У бытовых дел уникальные идентификаторы');
 assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.radius > 0), 'Бытовые дела находятся в пределах уровня');
+assert.ok(city.tasks.every(task => task.platformY === 470), 'Все три бытовых дела Выборгской стороны привязаны к уровню основного двора');
+assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === task.platformY && p.x <= task.x && p.x + p.w >= task.x)),
+  'Каждое бытовое дело находится над реальным непрерывным участком пола');
+assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleWidth, 84, 'Коллизия поленницы совпадает с видимой шириной');
+assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleHeight, 88, 'Коллизия поленницы начинается на уровне её видимого верха и доходит до пола');
+assert.equal(city.tasks.find(task => task.id === 'gate').obstacleWidth, 88, 'Коллизия калитки совпадает с шириной створки');
+assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 84, 'Коллизия калитки совпадает с высотой створки');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, 'Коллизия бельевой корзины имеет заданную ширину');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 46, 'Коллизия бельевой корзины имеет заданную высоту');
+assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
 assert.match(city.intro, /нажав F/i, 'Вступление объясняет управление бытовыми делами');
 assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');

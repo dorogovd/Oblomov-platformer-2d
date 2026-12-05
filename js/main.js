@@ -1680,16 +1680,19 @@
       camera+=(target-camera)*Math.min(1,dt*7);
     }
 
-    if(p.x+p.w>level.goal){
-      if(levelIndex===0){
-        if(!endingSleepState){
-          endingSleepState={time:0,duration:2.8};
-          p.x=level.goal-126;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
+    // В первой главе финальная сцена начинается у переднего края дивана,
+    // а не у условного конца уровня: герой подходит к дивану и сразу ложится.
+    const sofaStartX=level.goal-174;
+    if(levelIndex===0 && p.x+p.w>=sofaStartX){
+      if(!endingSleepState){
+        endingSleepState={time:0,duration:2.8};
+        p.x=sofaStartX-p.w;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
           p.blanketActive=false;keys.clear();jumpQueued=false;storyDialogue='';storyDialogueTimer=0;
           pendingRoomComplaint=false;characterSpeech=null;
           stopMusic();saveProgress();
         }
-      } else if(levelIndex===LEVELS.length-1){
+    } else if(p.x+p.w>level.goal){
+      if(levelIndex===LEVELS.length-1){
         if (level.boss && level.boss.defeated) { mode='won'; showEnd(true); }
         else { p.x = level.goal - p.w - 6; p.vx = 0; showToast('Дверь заперта. Сначала победите Великую Обломовщину!', 2.2); }
       } else {

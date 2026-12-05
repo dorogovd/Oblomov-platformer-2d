@@ -1496,6 +1496,8 @@
     const p=player;
     if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.started&&p.x>=level.blanketLesson.triggerX){
       level.blanketLesson.started=true;
+      // Гарантируем полный заряд учебного приёма: ранние встречи с мышами и паутиной не должны испортить урок.
+      player.blanketHits=0;player.blanketCooldown=0;player.blanketMustRelease=false;player.blanketContacts.clear();
       showToast('ПАРАД ГОСТЕЙ: удерживайте E — одеяло защитит от трёх столкновений.',4.2);
     }
     updateCityTasks(p);
@@ -2174,7 +2176,7 @@
           if(!task.done){
             ctx.fillStyle='#6e4a32';ctx.fillRect(-42,326,84,124);ctx.fillStyle='#9a7148';ctx.fillRect(-36,332,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,326,84,124);
             for(let i=0;i<8;i++){const yy=342+i*14,xx=(i%2?7:-7);ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,32,7,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+27,yy,5,5,0,0,Math.PI*2);ctx.fill();}
-          }else{ctx.fillStyle='#765338';for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(-12+i*12,441,17,5,.04,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0ad78';ctx.stroke();}}
+          }else{ctx.fillStyle='#765338';for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(-12+i*12,441,17,5,.04,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0ad78';ctx.stroke();}}
         }else if(task.type==='gate'){
           ctx.fillStyle='#78563a';ctx.fillRect(-58,326,14,144);ctx.fillRect(44,326,14,144);ctx.fillStyle='#b18b58';ctx.fillRect(-62,320,22,8);ctx.fillRect(40,320,22,8);
           if(!task.done){
@@ -3889,7 +3891,7 @@
       ctx.strokeStyle='rgba(235,214,174,.85)';ctx.lineWidth=1;
       ctx.beginPath();ctx.moveTo(-7,4);ctx.quadraticCurveTo(0,8,7,4);ctx.stroke();
       const remaining=Math.max(0,3-player.blanketHits);
-      for(let i=0;i<2;i++){
+      for(let i=0;i<3;i++){
         ctx.fillStyle=i<remaining?'#f7d58a':'rgba(55,43,32,.75)';
         ctx.beginPath();ctx.arc(-5+i*10,13,2.1,0,Math.PI*2);ctx.fill();
       }
@@ -3918,8 +3920,8 @@
         ctx.strokeStyle='#ef9b67';ctx.lineWidth=2.2;
         ctx.beginPath();ctx.moveTo(-5,-9);ctx.lineTo(1,-2);ctx.lineTo(-2,3);ctx.lineTo(6,9);ctx.stroke();
       } else {
-        const remaining=Math.max(0,2-player.blanketHits);
-        for(let i=0;i<2;i++){
+        const remaining=Math.max(0,3-player.blanketHits);
+        for(let i=0;i<3;i++){
           ctx.fillStyle=i<remaining?'#f7d58a':'rgba(86,68,48,.58)';
           ctx.beginPath();ctx.arc(-5+i*10,12,2.2,0,Math.PI*2);ctx.fill();
         }

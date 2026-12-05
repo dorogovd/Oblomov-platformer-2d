@@ -121,7 +121,7 @@ assert.equal(city.tasks.length, 3, 'В Выборгской стороне ес�
 const cityGate = city.tasks.find(task => task.id === 'gate');
 assert.equal(cityGate.x, 1536, 'Калитка центрирована на участке дворового прохода');
 assert.equal(cityGate.obstacleWidth, 88, 'Коллизия калитки совпадает с шириной видимой створки');
-assert.equal(cityGate.obstacleHeight, 84, 'Коллизия калитки совпадает с высотой видимой створки до земли');
+assert.equal(cityGate.obstacleHeight, 144, 'Коллизия калитки выше максимального прыжка героя');
 assert.equal(new Set(city.tasks.map(task => task.id)).size, city.tasks.length, 'У бытовых дел уникальные идентификаторы');
 assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.radius > 0), 'Бытовые дела находятся в пределах уровня');
 assert.ok(city.tasks.every(task => task.platformY === 470), 'Все три бытовых дела Выборгской стороны привязаны к уровню основного двора');
@@ -143,9 +143,9 @@ for (const task of city.tasks) {
     task.id + ': коллизия остаётся на пути героя даже в верхней точке прыжка с ближайшей платформы');
 }
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleWidth, 88, 'Коллизия калитки совпадает с шириной створки');
-assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 84, 'Коллизия калитки совпадает с высотой створки');
+assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, 'Коллизия калитки совпадает с высокой закрытой створкой');
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, 'Коллизия бельевой корзины имеет заданную ширину');
-assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 46, 'Коллизия бельевой корзины имеет заданную высоту');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240, 'Коллизия бельевой перегородки учитывает приподнятую платформу');
 assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
 const cityTaskRendererStart = source.indexOf('// Дом, двор и хозяйственная зона Выборгской стороны');
 const cityTaskRendererEnd = source.indexOf('// Передняя полоса оставлена только для сада и мостовой', cityTaskRendererStart);

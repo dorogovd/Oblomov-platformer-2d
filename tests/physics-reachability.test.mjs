@@ -41,10 +41,10 @@ function makeRuntimePlatforms(world, settings) {
 
 // Discrete simulation follows the same order as the game loop:
 // horizontal movement, gravity, vertical movement, then one-way platform landing.
-function firstLanding(from, startX, direction, platforms, worldWidth) {
+function firstLanding(from, startX, direction, platforms, worldWidth, jump = true) {
   let x = startX;
   let y = from.y - PLAYER_HEIGHT;
-  let vy = -JUMP_SPEED;
+  let vy = jump ? -JUMP_SPEED : 0;
   let oldBottom = y + PLAYER_HEIGHT;
 
   for (let frame = 0; frame < MAX_FRAMES; frame++) {
@@ -75,9 +75,20 @@ function buildReachability(world, settings) {
   for (const from of platforms) {
     for (let startX = from.x; startX <= from.x + from.w - PLAYER_WIDTH; startX += GRID) {
       for (const direction of [-1, 1]) {
-        const landing = firstLanding(from, startX, direction, platforms, world.width);
+        const landing = firstLanding(from, startX, direction, platforms, world.width, true);
         if (landing && landing !== from) edges.get(from).add(landing);
       }
+    }
+    // A lower platform can be reached by walking off an edge and dropping.
+    // The game allows the player to leave a ledge without jumping, so the
+    // reachability graph must model this transition as well.
+    const edgeStarts = [
+      {x: from.x + from.w - 3, direction: 1},
+      {x: from.x + 3 - PLAYER_WIDTH, direction: -1}
+    ];
+    for (const edge of edgeStarts) {
+      const landing = firstLanding(from, edge.x, edge.direction, platforms, world.width, false);
+      if (landing && landing !== from) edges.get(from).add(landing);
     }
   }
 
@@ -86,27 +97,6 @@ function buildReachability(world, settings) {
   const goal = floors.find(platform => platform.x <= world.goal && platform.x + platform.w >= world.goal);
   assert.ok(start, world.name + ': стартовая точка находится над полом');
   assert.ok(goal, world.name + ': цель находится над полом');
-
-  function walk(seed, reverse = false) {
-    const visited = new Set([seed]);
-    const queue = [seed];
-    for (let index = 0; index < queue.length; index++) {
-      const current = queue[index];
-      for (const [candidate, targets] of edges) {
-        const linked = reverse ? targets.has(current) : targets.has(candidate);
-        if (!reverse && targets.has(candidate)) continue;
-        if (reverse && !linked) continue;
-        if (!reverse && candidate === current) continue;
-        if (!reverse && !targets.has(candidate)) continue;
-        if (reverse && visited.has(candidate)) continue;
-        if (!reverse && visited.has(candidate)) continue;
-        if (!reverse && !edges.get(current).has(candidate)) continue;
-        visited.add(candidate);
-        queue.push(candidate);
-      }
-    }
-    return visited;
-  }
 
   // Explicit BFS keeps directionality: reaching a branch and leaving it are separate checks.
   function bfs(seed, reverse = false) {

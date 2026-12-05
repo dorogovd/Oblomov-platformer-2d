@@ -56,6 +56,7 @@ assert.equal(room.goal, 3270, 'Диван находится на естеств
 const lastVase=room.hazards.find(h=>h.x===2184);
 assert.ok(lastVase&&room.goal-174-(lastVase.x+lastVase.w)===840,'Между последней вазой и краем дивана оставлено 840 px для обучения одеялу');
 for(const difficulty of ['easy','medium','hard','oblomov']) assert.ok(room.hazardsByDifficulty[difficulty].some(h=>h.x===2184),'Последняя ваза присутствует на Гороховой на сложности '+difficulty);
+assert.match(source,/const finalVaseOnSideboard=levelIndex===0&&raw\.x===2184;[\s\S]*?kind==='room'&&!finalVaseOnSideboard/, 'Последняя ваза не переносится с комода из-за проверки свободного места для осколков');
 assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 876), 'Площадка урока продлена до скорректированной границы комнаты');
 assert.equal(room.blanketLesson.triggerX,2510,'Точка обучения находится на площадке за ямой');
 assert.equal(room.blanketLesson.fallbackSpawnX,2640,'Если игрок не укрылся, гости появляются незадолго до дивана');

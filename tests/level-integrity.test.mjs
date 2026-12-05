@@ -134,7 +134,8 @@ assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240,
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 84, 'Бельевая перегородка перекрывает ширину прохода');
 const maxJumpHeight = 625 ** 2 / (2 * 1640);
 for (const task of city.tasks) {
-  const nearestHighPlatform = city.platforms.filter(p => p.x <= task.x + 120 && p.x + p.w >= task.x - 120)
+  const obstacleLeft = task.x - task.obstacleWidth / 2;
+  const nearestHighPlatform = city.platforms.filter(p => p.x < task.x && p.x + p.w > obstacleLeft - 24)
     .reduce((highest, p) => Math.min(highest, p.y), 470);
   const minimumFeetY = nearestHighPlatform - maxJumpHeight;
   const obstacleTop = 470 - task.obstacleHeight;

@@ -135,7 +135,7 @@ assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, '
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 46, 'Коллизия бельевой корзины имеет заданную высоту');
 assert.match(source,/else if\(isTaskNearPlayer\(task,player\)\)/, 'Подсказка F для городских заданий использует ту же проверку близости, что и активация');
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
-assert.match(city.intro, /нажав F/i, 'Вступление объясняет управление бытовыми делами');
+assert.match(city.intro, /нажмите F/i, 'Вступление объясняет управление бытовыми делами');
 assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');
 assert.ok(city.tasks.every(task => task.reward === 1), 'Каждое бытовое дело даёт одну бонусную монету');
 assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');

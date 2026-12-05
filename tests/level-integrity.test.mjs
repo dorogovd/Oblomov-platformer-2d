@@ -144,7 +144,8 @@ assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, '�
 const cowTask = city.tasks.find(task => task.type === 'cow');
 assert.ok(cowTask, 'Третье дело связано с Акулиной и коровой из романа');
 assert.equal(cowTask.blocking, false, 'Корова не перекрывает маршрут');
-assert.equal(cowTask.x, 2670, 'Коровье место находится на свободном участке двора');
+assert.equal(cowTask.x, 2184, 'Коровье место находится на свободном участке двора');
+assert.ok(!city.platforms.some(p => p.y < cowTask.platformY && p.x < cowTask.x + 48 && p.x + p.w > cowTask.x - 48), 'Над коровой нет приподнятой платформы, мешающей подойти к заданию');
 assert.ok(!('obstacleHeight' in cowTask) && !('obstacleWidth' in cowTask), 'У коровы нет искусственной коллизии препятствия');
 assert.match(source,/task\.type==='cow'[\s\S]*?Акулина доит корову во дворе Пшеницыной/, 'Для нового задания нарисована корова');
 assert.ok(!source.includes("task.type==='laundry'"), 'Старый рендер бельевой корзины удалён');

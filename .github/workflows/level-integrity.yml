@@ -40,6 +40,8 @@ jobs:
         run: node tests/browser-smoke.mjs
       - name: Run browser scene matrix for all worlds and difficulties
         run: node tests/browser-world-matrix.mjs
+      - name: Verify world-specific quest interactions
+        run: node tests/world-quest-interactions.mjs
       - name: Upload browser screenshot
         if: always()
         uses: actions/upload-artifact@v4

@@ -3578,9 +3578,9 @@
 
   function drawRoomFurniture(){
     if(level.kind!=='room'||levelIndex!==0)return;
-    // Небольшие овальные ковры с медальоном вместо тонких прямоугольных полос.
-    // Ковёр ставится только на свободный участок пола и не пересекает мебель/опасности.
-    for(const rx of [960,1608,2520]){
+    // Небольшие овальные ковры с медальоном остаются на свободных участках гостиной.
+    // У финального дивана ковра нет: он визуально загромождал место отдыха и финальную сцену.
+    for(const rx of [960,1608]){
       const rug={x:rx,y:FLOOR-29,w:144,h:26};
       if(level.furniture.some(item=>rects(rug,{x:item.x,y:item.y,w:item.w,h:FLOOR-item.y})))continue;
       if(level.hazards.some(h=>rects(rug,hazardVisualBounds(h,'room'))))continue;

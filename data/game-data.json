@@ -1017,7 +1017,7 @@
         {
           "id": "memory_basin",
           "type": "memory_basin",
-          "x": 1440,
+          "x": 1500,
           "radius": 96,
           "reward": 1,
           "title": "Остановиться у старой каменной чаши",
@@ -1401,13 +1401,13 @@
         {
           "id": "gate",
           "type": "gate",
-          "x": 1512,
+          "x": 1536,
           "radius": 88,
           "title": "Открыть калитку во двор",
           "doneText": "Калитка открыта — проход во двор свободен. +1 монета.",
           "blocking": true,
-          "obstacleWidth": 92,
-          "obstacleHeight": 74,
+          "obstacleWidth": 88,
+          "obstacleHeight": 84,
           "reward": 1
         },
         {

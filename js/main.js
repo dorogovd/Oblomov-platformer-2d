@@ -38,6 +38,7 @@
   const leaderboardBody = document.getElementById('leaderboardBody');
   const musicToggle = document.getElementById('musicToggle');
   const effectsToggle = document.getElementById('effectsToggle');
+  const touchPause = document.getElementById('touchPause');
 
   const W = 960, H = 540;
   const FLOOR = 470;
@@ -4105,6 +4106,7 @@
   }
 
   saveResultButton.addEventListener('click',saveRunResult);
+  touchPause.addEventListener('click',togglePause);
   musicToggle.addEventListener('click',()=>{
     musicEnabled=!musicEnabled;
     saveAudioSettings();updateAudioControls();

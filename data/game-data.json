@@ -338,9 +338,9 @@
           "h": 72
         },
         {
-          "x": 2424,
+          "x": 2496,
           "y": 470,
-          "w": 684,
+          "w": 612,
           "h": 72
         },
         {
@@ -651,28 +651,28 @@
         }
       ],
       "blanketLesson": {
-        "triggerX": 2440,
+        "triggerX": 2510,
         "visitors": [
           {
-            "x": 2640,
-            "min": 2508,
-            "max": 2916,
+            "x": 2604,
+            "min": 2604,
+            "max": 2604,
             "speed": 94,
             "visitorName": "Волков",
             "visitorRole": "volkov"
           },
           {
-            "x": 2748,
-            "min": 2508,
-            "max": 2916,
+            "x": 2700,
+            "min": 2700,
+            "max": 2700,
             "speed": 88,
             "visitorName": "Судьбинский",
             "visitorRole": "sudbinsky"
           },
           {
-            "x": 2532,
-            "min": 2508,
-            "max": 2916,
+            "x": 2808,
+            "min": 2808,
+            "max": 2808,
             "speed": 82,
             "visitorName": "Тарантьев",
             "visitorRole": "tarantyev"

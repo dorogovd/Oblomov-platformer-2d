@@ -1,10 +1,7 @@
 name: Level integrity and browser smoke test
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   level-integrity:

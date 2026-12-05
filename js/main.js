@@ -532,7 +532,7 @@
     const boss=index===LEVELS.length-1?createFinalBoss():null;if(boss)boss.triggerX=goal;
     const zakhar=src.zakhar?{...src.zakhar,dir:1,anim:0,dialogueIndex:0,wasNear:false}:null;
     const furniture=(src.furniture||[]).map(item=>({...item}));
-    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar,furniture,tasks:(src.tasks||[]).map(task=>({...task,done:false}))};
+    return {...src,width:snapGridX(src.width),goal,platforms,coins,enemies,hazards,boss,zakhar,furniture,blanketLesson:src.blanketLesson?{...src.blanketLesson,started:false,completed:false,visitors:src.blanketLesson.visitors.map(visitor=>({...visitor}))}:null,tasks:(src.tasks||[]).map(task=>({...task,done:false}))};
   }
 
     function resetPlayer() {

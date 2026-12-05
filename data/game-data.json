@@ -1008,7 +1008,7 @@
         {
           "id": "memory_apple",
           "type": "memory_apple",
-          "x": 360,
+          "x": 252,
           "radius": 96,
           "reward": 1,
           "title": "Вспомнить яблоневый сад",
@@ -1026,7 +1026,7 @@
         {
           "id": "memory_home",
           "type": "memory_home",
-          "x": 2016,
+          "x": 2304,
           "radius": 96,
           "reward": 1,
           "title": "Вспомнить родной дом",

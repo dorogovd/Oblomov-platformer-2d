@@ -1680,13 +1680,13 @@
       camera+=(target-camera)*Math.min(1,dt*7);
     }
 
-    // В первой главе финальная сцена начинается у переднего края дивана,
-    // а не у условного конца уровня: герой подходит к дивану и сразу ложится.
-    const sofaStartX=level.goal-174;
-    if(levelIndex===0 && p.x+p.w>=sofaStartX){
+    // В первой главе финальная сцена начинается в центре дивана:
+    // Обломов подходит к середине сиденья и останавливается перед укладыванием.
+    const sofaCenterX=level.goal-82;
+    if(levelIndex===0 && p.x+p.w/2>=sofaCenterX){
       if(!endingSleepState){
         endingSleepState={time:0,duration:2.8};
-        p.x=sofaStartX-p.w;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
+        p.x=sofaCenterX-p.w/2;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
           p.blanketActive=false;keys.clear();jumpQueued=false;storyDialogue='';storyDialogueTimer=0;
           pendingRoomComplaint=false;characterSpeech=null;
           stopMusic();saveProgress();
@@ -3679,7 +3679,7 @@
 
   function drawSleepingOnSofa(){
     if(!endingSleepState)return;
-    const p=player,cx=level.goal-86,cy=FLOOR-48,t=endingSleepState.time;
+    const p=player,cx=level.goal-82,cy=FLOOR-48,t=endingSleepState.time;
     const previous={x:p.x,y:p.y,h:p.h,vx:p.vx,vy:p.vy,grounded:p.grounded,crouching:p.crouching,face:p.face,invuln:p.invuln,blanketActive:p.blanketActive,anim:p.anim,collectAnim:p.collectAnim,hurtAnim:p.hurtAnim};
     p.x=cx-p.w/2;p.y=cy-p.h/2;p.h=STAND_H;p.vx=0;p.vy=0;p.grounded=false;p.crouching=false;p.face=1;p.invuln=0;p.blanketActive=false;p.anim=0;p.collectAnim=0;p.hurtAnim=0;
     const lieProgress=easeWake(Math.min(1,Math.max(0,(t-.2)/.95)));

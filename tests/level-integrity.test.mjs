@@ -62,7 +62,7 @@ assert.equal(city.tasks.length, 3, 'В Выборгской стороне ес�
 assert.equal(new Set(city.tasks.map(task => task.id)).size, city.tasks.length, 'У бытовых дел уникальные идентификаторы');
 assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.radius > 0), 'Бытовые дела находятся в пределах уровня');
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
-assert.match(city.intro, /нажмите F/i, 'Вступление объясняет управление бытовыми делами');
+assert.match(city.intro, /нажав F/i, 'Вступление объясняет управление бытовыми делами');
 assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');
 assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');
 assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика выполнения бытовых дел');

@@ -128,7 +128,19 @@ assert.ok(city.tasks.every(task => task.platformY === 470), 'Все три бы�
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === task.platformY && p.x <= task.x && p.x + p.w >= task.x)),
   'Каждое бытовое дело находится над реальным непрерывным участком пола');
 assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleWidth, 84, 'Коллизия поленницы совпадает с видимой шириной');
-assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleHeight, 88, 'Коллизия поленницы начинается на уровне её видимого верха и доходит до пола');
+assert.equal(city.tasks.find(task => task.id === 'woodpile').obstacleHeight, 144, 'Поленница перекрывает высоту прыжка с земли');
+assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 144, 'Закрытая калитка перекрывает высоту прыжка с земли');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleHeight, 240, 'Бельевая перегородка перекрывает прыжок даже с приподнятой платформы');
+assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 84, 'Бельевая перегородка перекрывает ширину прохода');
+const maxJumpHeight = 625 ** 2 / (2 * 1640);
+for (const task of city.tasks) {
+  const nearestHighPlatform = city.platforms.filter(p => p.x <= task.x + 120 && p.x + p.w >= task.x - 120)
+    .reduce((highest, p) => Math.min(highest, p.y), 470);
+  const minimumFeetY = nearestHighPlatform - maxJumpHeight;
+  const obstacleTop = 470 - task.obstacleHeight;
+  assert.ok(minimumFeetY > obstacleTop + 10,
+    task.id + ': коллизия остаётся на пути героя даже в верхней точке прыжка с ближайшей платформы');
+}
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleWidth, 88, 'Коллизия калитки совпадает с шириной створки');
 assert.equal(city.tasks.find(task => task.id === 'gate').obstacleHeight, 84, 'Коллизия калитки совпадает с высотой створки');
 assert.equal(city.tasks.find(task => task.id === 'laundry').obstacleWidth, 68, 'Коллизия бельевой корзины имеет заданную ширину');

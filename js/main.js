@@ -1563,8 +1563,9 @@
         return;
       }
     }
-    // Незавершённые хозяйственные дела становятся физическими преградами.
-    // Их можно перепрыгнуть, а после взаимодействия F проход остаётся свободным.
+    // Незавершённые хозяйственные дела становятся высокими физическими преградами.
+    // Высота коллизии превышает максимальный прыжок с ближайших доступных платформ;
+    // после взаимодействия F препятствие исчезает и проход освобождается.
     if(level.kind==='city'&&!blanketLocked){
       for(const task of (level.tasks||[])){
         if(task.done||!task.blocking)continue;
@@ -2141,20 +2142,20 @@
         if(task.type==='woodpile'){
           ctx.fillStyle='rgba(37,29,22,.20)';ctx.beginPath();ctx.ellipse(0,454,46,6,0,0,Math.PI*2);ctx.fill();
           if(!task.done){
-            ctx.fillStyle='#6e4a32';ctx.fillRect(-42,382,84,68);ctx.fillStyle='#9a7148';ctx.fillRect(-36,388,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,382,84,68);
-            for(let i=0;i<5;i++){const yy=421+(i%2)*10,xx=-28+(i%2)*7;ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,24,5,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+20,yy,4,4,0,0,Math.PI*2);ctx.fill();}
+            ctx.fillStyle='#6e4a32';ctx.fillRect(-42,326,84,124);ctx.fillStyle='#9a7148';ctx.fillRect(-36,332,72,8);ctx.strokeStyle='#4b3527';ctx.lineWidth=2;ctx.strokeRect(-42,326,84,124);
+            for(let i=0;i<8;i++){const yy=342+i*14,xx=(i%2?7:-7);ctx.fillStyle=i%2?'#9b7048':'#bd9160';ctx.beginPath();ctx.ellipse(xx,yy,32,7,.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#593d2b';ctx.stroke();ctx.fillStyle='#e0bd85';ctx.beginPath();ctx.ellipse(xx+27,yy,5,5,0,0,Math.PI*2);ctx.fill();}
           }else{ctx.fillStyle='#765338';for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(-12+i*12,441,17,5,.04,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0ad78';ctx.stroke();}}
         }else if(task.type==='gate'){
-          ctx.fillStyle='#78563a';ctx.fillRect(-58,364,14,106);ctx.fillRect(44,364,14,106);ctx.fillStyle='#b18b58';ctx.fillRect(-62,358,22,8);ctx.fillRect(40,358,22,8);
+          ctx.fillStyle='#78563a';ctx.fillRect(-58,326,14,144);ctx.fillRect(44,326,14,144);ctx.fillStyle='#b18b58';ctx.fillRect(-62,320,22,8);ctx.fillRect(40,320,22,8);
           if(!task.done){
-            ctx.fillStyle='#5b4030';ctx.fillRect(-44,386,88,74);ctx.strokeStyle='#c09a64';ctx.lineWidth=2;ctx.strokeRect(-44,386,88,74);
-            for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,390,6,66);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,406);ctx.lineTo(44,406);ctx.moveTo(-44,446);ctx.lineTo(44,446);ctx.stroke();
+            ctx.fillStyle='#5b4030';ctx.fillRect(-44,338,88,122);ctx.strokeStyle='#c09a64';ctx.lineWidth=2;ctx.strokeRect(-44,338,88,122);
+            for(let i=-3;i<=3;i++){ctx.fillStyle=i%2?'#8a6040':'#9a704a';ctx.fillRect(i*12-3,342,6,114);}ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,370);ctx.lineTo(44,370);ctx.moveTo(-44,420);ctx.lineTo(44,420);ctx.moveTo(-44,448);ctx.lineTo(44,448);ctx.stroke();
           }else{ctx.save();ctx.translate(-51,392);ctx.rotate(-.82);ctx.fillStyle='#76563b';ctx.fillRect(0,0,88,10);ctx.strokeStyle='#d0ad73';ctx.lineWidth=2;ctx.strokeRect(0,0,88,10);for(let i=0;i<7;i++){ctx.fillStyle='#9a704a';ctx.fillRect(5+i*12,1,6,8);}ctx.restore();}
           ctx.fillStyle='#d5b77e';ctx.beginPath();ctx.arc(task.done?-45:34,424,3,0,Math.PI*2);ctx.fill();
         }else if(task.type==='laundry'){
-          ctx.strokeStyle='#6b4c35';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-62,354);ctx.lineTo(62,354);ctx.stroke();
-          for(let i=0;i<4;i++){const xx=-42+i*27,yy=355+(i%2)*3;ctx.fillStyle=['#e6d9bb','#8d9d91','#a65d50','#d2b67d'][i];ctx.fillRect(xx,yy,20,42);ctx.strokeStyle='rgba(73,58,43,.5)';ctx.lineWidth=1;ctx.strokeRect(xx,yy,20,42);}
-          if(!task.done){ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-28,426);ctx.lineTo(28,426);ctx.lineTo(23,460);ctx.lineTo(-23,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.ellipse(0,426,28,7,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-19,434,38,5);}
+          ctx.strokeStyle='#6b4c35';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-48,232);ctx.lineTo(48,232);ctx.stroke();
+          for(let i=0;i<4;i++){const xx=-42+i*27,yy=236+(i%2)*4;ctx.fillStyle=['#e6d9bb','#8d9d91','#a65d50','#d2b67d'][i];ctx.fillRect(xx,yy,22,116);ctx.strokeStyle='rgba(73,58,43,.5)';ctx.lineWidth=1;ctx.strokeRect(xx,yy,22,116);ctx.fillStyle='rgba(255,244,218,.35)';ctx.fillRect(xx+4,yy+8,3,92);}
+          if(!task.done){ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(-42,326);ctx.lineTo(42,326);ctx.lineTo(34,460);ctx.lineTo(-34,460);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=4;ctx.stroke();ctx.beginPath();ctx.ellipse(0,326,42,9,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d2b98b';ctx.fillRect(-30,344,60,8);ctx.fillRect(-26,370,52,7);}
           else{ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(40,426);ctx.lineTo(70,426);ctx.lineTo(67,452);ctx.lineTo(43,452);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=2;ctx.stroke();}
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,330,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,330);ctx.lineTo(-1,335);ctx.lineTo(7,325);ctx.stroke();}

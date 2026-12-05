@@ -1389,7 +1389,7 @@
           "doneText": "Поленья сложены у стены — проход свободен. +1 монета.",
           "blocking": true,
           "obstacleWidth": 84,
-          "obstacleHeight": 88,
+          "obstacleHeight": 144,
           "reward": 1,
           "platformY": 470
         },
@@ -1402,7 +1402,7 @@
           "doneText": "Калитка открыта — проход во двор свободен. +1 монета.",
           "blocking": true,
           "obstacleWidth": 88,
-          "obstacleHeight": 84,
+          "obstacleHeight": 144,
           "reward": 1,
           "platformY": 470
         },
@@ -1414,8 +1414,8 @@
           "title": "Отодвинуть бельевую корзину с прохода",
           "doneText": "Корзина убрана с дороги — можно пройти. +1 монета.",
           "blocking": true,
-          "obstacleWidth": 68,
-          "obstacleHeight": 46,
+          "obstacleWidth": 84,
+          "obstacleHeight": 240,
           "reward": 1,
           "platformY": 470
         }

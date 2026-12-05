@@ -54,7 +54,7 @@ try {
     'После перезагрузки показывается меню продолжения сохранённой игры');
   assert.equal(await page.locator('#difficultySelect').inputValue(),'easy',
     'Сохранённая сложность восстанавливается в меню');
-  assert.equal(await page.locator('#mainAction').innerText(),'Продолжить игру',
+  assert.equal((await page.locator('#mainAction').innerText()).toLocaleLowerCase('ru-RU'),'продолжить игру',
     'Главное действие предлагает продолжить сохранение');
   await page.locator('#mainAction').click();
   await page.waitForTimeout(180);

@@ -677,7 +677,8 @@
             "visitorName": "Тарантьев",
             "visitorRole": "tarantyev"
           }
-        ]
+        ],
+        "fallbackSpawnX": 2640
       }
     },
     {

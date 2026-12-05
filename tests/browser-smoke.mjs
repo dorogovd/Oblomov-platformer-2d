@@ -79,6 +79,23 @@ try {
   assert.equal(await page.locator('#effectsToggle').getAttribute('aria-pressed'),'true',
     'Звуковые эффекты можно снова включить после восстановления настроек');
 
+  for (const viewport of [{width:320,height:568},{width:390,height:844},{width:680,height:900},{width:768,height:1024}]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(60);
+    const layout = await page.evaluate(() => ({
+      viewport:window.innerWidth,
+      documentWidth:document.documentElement.scrollWidth,
+      bodyWidth:document.body.scrollWidth,
+      touchVisible:getComputedStyle(document.querySelector('.touch-controls')).display !== 'none',
+      pauseVisible:getComputedStyle(document.querySelector('#touchPause')).display !== 'none'
+    }));
+    assert.ok(layout.documentWidth <= viewport.width + 1 && layout.bodyWidth <= viewport.width + 1,
+      'Интерфейс не создаёт горизонтальную прокрутку при ширине ' + viewport.width + 'px');
+    assert.equal(layout.touchVisible,viewport.width <= 680,
+      'Сенсорная панель корректно переключается при ширине ' + viewport.width + 'px');
+    assert.equal(layout.pauseVisible,viewport.width <= 680,
+      'Кнопка паузы корректно переключается при ширине ' + viewport.width + 'px');
+  }
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');
   assert.ok(await page.locator('#touchPause').isVisible(),'На мобильной ширине доступна отдельная кнопка паузы');

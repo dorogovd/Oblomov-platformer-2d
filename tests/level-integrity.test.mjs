@@ -8,8 +8,33 @@ assert.equal(worlds.length, 3, 'Ожидаются три основных ми�
 assert.equal(new Set(worlds.map(w => w.kind)).size, 3, 'У каждого мира свой тип окружения');
 for (const world of worlds) {
   assert.ok(world.width > 0, world.name + ': задана ширина');
+  assert.ok(Number.isFinite(world.goal) && world.goal > 0 && world.goal < world.width,
+    world.name + ': финиш находится внутри границ уровня');
   for (const p of world.platforms) assert.ok(p.x >= 0 && p.w > 0 && p.x + p.w <= world.width, world.name + ': платформа в пределах мира');
-  for (const h of world.hazards) assert.ok(h.x >= 0 && h.w > 0 && h.x + h.w <= world.width, world.name + ': опасность в пределах мира');
+  for (const [x,y] of world.coins) {
+    assert.ok(Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= world.width && y >= 0 && y <= 540,
+      world.name + ': монета находится в пределах игрового поля');
+  }
+  for (const h of world.hazards) {
+    assert.ok(h.x >= 0 && h.w > 0 && h.x + h.w <= world.width, world.name + ': опасность в пределах мира');
+    assert.ok(h.y >= 0 && h.h > 0 && h.y + h.h <= 540, world.name + ': опасность в пределах высоты сцены');
+  }
+  for (const [difficultyId, hazards] of Object.entries(world.hazardsByDifficulty)) {
+    assert.ok(data.difficulties[difficultyId], world.name + ': опасности привязаны к существующей сложности');
+    for (const h of hazards) {
+      assert.ok(h.x >= 0 && h.w > 0 && h.x + h.w <= world.width,
+        world.name + ': препятствие сложности ' + difficultyId + ' находится в пределах уровня');
+      assert.ok(h.y >= 0 && h.h > 0 && h.y + h.h <= 540,
+        world.name + ': препятствие сложности ' + difficultyId + ' находится в пределах сцены');
+    }
+  }
+  for (const enemy of world.enemies) {
+    assert.ok(Number.isFinite(enemy.x) && enemy.min >= 0 && enemy.min <= enemy.x &&
+      enemy.x <= enemy.max && enemy.max <= world.width,
+      world.name + ': патруль противника находится внутри уровня');
+    assert.ok(Number.isFinite(enemy.speed) && enemy.speed >= 0,
+      world.name + ': скорость противника задана неотрицательным числом');
+  }
   assert.ok(world.enemies.length > 0, world.name + ': есть противники');
 }
 const roomFurnitureRenderer = source.match(/function drawRoomFurniture\(\)\s*\{[\s\S]*?\n  \}\n\n  function drawRoomSofa/);
@@ -57,7 +82,10 @@ assert.ok(garden.platforms.some(p => p.x >= 1100 && p.x < 1400 && p.y < 422), '�
 assert.ok(garden.enemies.length <= 2, 'В Обломовке меньше противников, чем в городском мире');
 assert.match(garden.intro, /овраг/i, 'Вступление объясняет главное испытание Обломовки');
 assert.equal(garden.tasks.filter(task => task.type.startsWith('memory_') && task.type !== 'memory_cache').length, 3, 'В Обломовке есть три самостоятельных воспоминания');
+assert.ok(garden.tasks.filter(task => task.type.startsWith('memory_') && task.type !== 'memory_cache').every(task => task.reward === 1),
+  'Каждое воспоминание даёт одну монету');
 assert.deepEqual(garden.tasks.find(task => task.id === 'memory_cache').requires, ['memory_apple','memory_basin','memory_home'], 'Семейный ларец открывается только после трёх воспоминаний');
+assert.equal(garden.tasks.find(task => task.id === 'memory_cache').reward,5,'Семейный ларец даёт пять монет после выполнения условий');
 const upperMemory = garden.tasks.find(task => task.id === 'memory_basin');
 assert.equal(upperMemory.platformY, 350, 'Одно воспоминание размещено на верхней рискованной ветке оврага');
 assert.ok(garden.platforms.some(platform => platform.x <= upperMemory.x && platform.x + platform.w >= upperMemory.x + 38 && platform.y === upperMemory.platformY), 'Воспоминание на верхней ветке имеет опору для взаимодействия');
@@ -71,6 +99,7 @@ assert.ok(city.tasks.every(task => task.x >= 0 && task.x <= city.width && task.r
 assert.ok(city.tasks.every(task => city.platforms.some(p => p.y === 470 && task.x >= p.x+24 && task.x <= p.x+p.w-24)), 'Все бытовые дела доступны на непрерывных участках пола');
 assert.match(city.intro, /нажав F/i, 'Вступление объясняет управление бытовыми делами');
 assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && task.obstacleHeight >= 44), 'Каждое бытовое дело создаёт реальную преграду');
+assert.ok(city.tasks.every(task => task.reward === 1), 'Каждое бытовое дело даёт одну бонусную монету');
 assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');
 assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика выполнения бытовых дел');
 assert.ok(source.includes("keys.has('KeyF')"), 'Бытовые дела активируются отдельной клавишей');

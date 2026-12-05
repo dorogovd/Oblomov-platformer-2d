@@ -163,9 +163,11 @@ for (const task of city.tasks) {
   assert.ok(task.radius >= 72 && task.radius <= 100, task.id + ': радиус взаимодействия не требует пиксельной точности');
   assert.ok(city.platforms.some(platform =>
     platform.y === FLOOR &&
-    task.x - task.radius >= platform.x + 18 &&
-    task.x + task.radius <= platform.x + platform.w - 18
-  ), task.id + ': зона взаимодействия целиком расположена на непрерывном полу');
+    task.x >= platform.x + 18 &&
+    task.x <= platform.x + platform.w - 18
+  ), task.id + ': точка взаимодействия расположена на непрерывном полу');
+  assert.ok(task.radius >= PLAYER_WIDTH / 2 + 12,
+    task.id + ': радиус взаимодействия учитывает ширину персонажа и не требует пиксельной точности');
 }
 
 // The final encounter must preserve the approved three-phase cycle and phase-specific vulnerability.

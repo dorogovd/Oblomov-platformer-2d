@@ -70,6 +70,9 @@ assert.ok(city.tasks.every(task => task.blocking && task.obstacleWidth >= 64 && 
 assert.ok(source.includes('task.done||!task.blocking'), 'Выполненная задача освобождает проход');
 assert.ok(source.includes('function updateCityTasks(p)'), 'Есть логика выполнения бытовых дел');
 assert.ok(source.includes("keys.has('KeyF')"), 'Бытовые дела активируются отдельной клавишей');
+assert.ok(source.includes("Воспоминания: '+found+'/3"), 'HUD показывает прогресс трёх воспоминаний Обломовки');
+assert.ok(source.includes("СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ"), 'HUD сообщает об открытии семейного ларца');
+assert.ok(source.includes("Хозяйственные дела: '+done+'/3"), 'HUD показывает прогресс хозяйственных дел Выборгской стороны');
 assert.ok(source.includes("tasks:(src.tasks||[]).map(task=>({...task,done:false}))"), 'Состояние бытовых дел инициализируется для новой главы');
 assert.ok(source.includes("'KeyE','KeyF','KeyP'"), 'Клавиша F учитывается глобальным обработчиком');
 

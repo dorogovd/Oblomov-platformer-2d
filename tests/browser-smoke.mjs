@@ -20,6 +20,9 @@ try {
   assert.ok(await page.locator('#mainAction').isVisible(),'Главное меню и кнопка старта доступны');
   assert.ok((await page.locator('#modal').innerText()).includes('Обломов'),'Главное меню содержит название игры');
 
+  await page.locator('#difficultySelect').selectOption('easy');
+  assert.ok((await page.locator('#difficultyDescription').innerText()).includes('5 жизней'),
+    'Выбор сложности обновляет её описание');
   await page.locator('#mainAction').click();
   await page.waitForTimeout(2300);
   const overlayHidden = await page.locator('#overlay').evaluate(el => el.classList.contains('hidden'));
@@ -33,10 +36,38 @@ try {
     'Клавиша P открывает меню паузы');
   assert.ok(!(await page.locator('#overlay').evaluate(el => el.classList.contains('hidden'))),
     'Во время паузы игровое меню поверх сцены открыто');
-  await page.keyboard.press('p');
-  await page.waitForTimeout(120);
+  const pausedSave = await page.evaluate(() => JSON.parse(localStorage.getItem('oblomov_platformer_save_v1')));
+  assert.equal(pausedSave.difficultyId,'easy','Пауза сохраняет выбранную сложность');
+  assert.equal(pausedSave.levelIndex,0,'Пауза сохраняет текущую главу');
+  await page.reload({waitUntil:'networkidle'});
+  assert.ok((await page.locator('#modalTitle').innerText()).includes('С возвращением'),
+    'После перезагрузки показывается меню продолжения сохранённой игры');
+  assert.equal(await page.locator('#difficultySelect').inputValue(),'easy',
+    'Сохранённая сложность восстанавливается в меню');
+  assert.equal(await page.locator('#mainAction').innerText(),'Продолжить игру',
+    'Главное действие предлагает продолжить сохранение');
+  await page.locator('#mainAction').click();
+  await page.waitForTimeout(180);
   assert.ok(await page.locator('#overlay').evaluate(el => el.classList.contains('hidden')),
-    'Повторное нажатие P возвращает в текущую игровую сцену');
+    'Продолжение загружает сохранённую игровую сцену');
+
+  await page.locator('#musicToggle').click();
+  await page.locator('#effectsToggle').click();
+  assert.equal(await page.locator('#musicToggle').getAttribute('aria-pressed'),'false',
+    'Переключатель музыки отражает выключенное состояние');
+  assert.equal(await page.locator('#effectsToggle').getAttribute('aria-pressed'),'false',
+    'Переключатель эффектов отражает выключенное состояние');
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal(await page.locator('#musicToggle').getAttribute('aria-pressed'),'false',
+    'Настройка музыки сохраняется после перезагрузки');
+  assert.equal(await page.locator('#effectsToggle').getAttribute('aria-pressed'),'false',
+    'Настройка эффектов сохраняется после перезагрузки');
+  await page.locator('#musicToggle').click();
+  await page.locator('#effectsToggle').click();
+  assert.equal(await page.locator('#musicToggle').getAttribute('aria-pressed'),'true',
+    'Музыку можно снова включить после восстановления настроек');
+  assert.equal(await page.locator('#effectsToggle').getAttribute('aria-pressed'),'true',
+    'Звуковые эффекты можно снова включить после восстановления настроек');
 
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');

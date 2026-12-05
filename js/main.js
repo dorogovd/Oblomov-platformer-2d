@@ -2034,17 +2034,24 @@
         const sx=task.x-camera;if(sx<-100||sx>W+100)continue;
         const available=taskRequirementsMet(task);
         const near=isTaskNearPlayer(task,player);
-        const taskBaseY=Number(task.platformY??FLOOR)-FLOOR+(task.type==='memory_basin'?20:0);
+        const taskPlatformY=Number(task.platformY??FLOOR);
+        const taskBaseY=taskPlatformY-FLOOR+(taskPlatformY<FLOOR?20:0);
         const labelVisible=player&&Math.abs((player.x+player.w/2)-task.x)<=260&&Math.abs((player.y+player.h)-Number(task.platformY??FLOOR))<=110;
         ctx.save();ctx.translate(sx,taskBaseY);
         if(task.type==='memory_apple'){
           ctx.strokeStyle='#65452d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,445);ctx.quadraticCurveTo(-8,424,2,410);ctx.stroke();
           ctx.fillStyle='#66804d';ctx.beginPath();ctx.ellipse(-9,421,11,5,-.4,0,Math.PI*2);ctx.ellipse(10,412,12,5,.4,0,Math.PI*2);ctx.fill();
           ctx.fillStyle='#ad4e3d';ctx.beginPath();ctx.arc(2,430,10,0,Math.PI*2);ctx.arc(12,430,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e7c77f';ctx.fillRect(5,416,3,7);
-        }else if(task.type==='memory_basin'){
-          ctx.fillStyle='rgba(35,47,35,.18)';ctx.beginPath();ctx.ellipse(0,450,34,6,0,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#8c8b70';ctx.beginPath();ctx.moveTo(-28,430);ctx.lineTo(-23,414);ctx.quadraticCurveTo(0,405,23,414);ctx.lineTo(28,430);ctx.closePath();ctx.fill();
-          ctx.strokeStyle='#c1ad79';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#718b7a';ctx.beginPath();ctx.ellipse(0,416,21,5,0,0,Math.PI*2);ctx.fill();
+        }else if(task.type==='memory_dovecote'){
+          // Сеновал с крутой лестницей и голубятня — места, куда стремился маленький Илюша.
+          ctx.fillStyle='rgba(35,47,35,.18)';ctx.beginPath();ctx.ellipse(0,450,40,6,0,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#765338';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(24,448);ctx.lineTo(42,407);ctx.moveTo(35,448);ctx.lineTo(53,407);ctx.stroke();
+          for(let i=0;i<5;i++){const y=442-i*8;ctx.beginPath();ctx.moveTo(27+i*3.6,y);ctx.lineTo(38+i*3.6,y);ctx.stroke();}
+          ctx.fillStyle='#765238';ctx.fillRect(-34,414,66,36);ctx.fillStyle='#a77a4e';ctx.fillRect(-30,418,58,28);
+          ctx.fillStyle='#65452f';ctx.beginPath();ctx.moveTo(-40,416);ctx.lineTo(0,390);ctx.lineTo(39,416);ctx.closePath();ctx.fill();
+          ctx.fillStyle='#8e6742';ctx.fillRect(-13,379,26,18);ctx.fillStyle='#5b4431';ctx.beginPath();ctx.arc(0,388,4,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#d5c19a';ctx.fillRect(-25,427,12,10);ctx.fillRect(12,427,12,10);
+          ctx.fillStyle='#e2d0a6';ctx.fillRect(-8,431,16,19);
         }else if(task.type==='memory_home'){
           ctx.fillStyle='#78583d';ctx.fillRect(-23,416,46,34);ctx.fillStyle='#a65f49';ctx.beginPath();ctx.moveTo(-30,418);ctx.lineTo(0,393);ctx.lineTo(30,418);ctx.closePath();ctx.fill();
           ctx.fillStyle='#e2d0a6';ctx.fillRect(-15,424,11,12);ctx.fillRect(5,424,11,12);ctx.fillStyle='#4d3b2b';ctx.fillRect(-4,431,9,19);ctx.strokeStyle='#d5b77e';ctx.lineWidth=2;ctx.strokeRect(-23,416,46,34);
@@ -2055,7 +2062,7 @@
           if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,421,7,Math.PI,0);ctx.stroke();}
           else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,431,43,0,Math.PI*2);ctx.fill();}
         }
-        const landmarkLabel=task.type==='memory_apple'?'ЯБЛОНЕВЫЙ САД':task.type==='memory_basin'?'КАМЕННАЯ ЧАША':task.type==='memory_home'?'РОДНОЙ ДОМ':'СЕМЕЙНЫЙ ЛАРЕЦ';
+        const landmarkLabel=task.type==='memory_apple'?'ЯБЛОНЕВЫЙ САД':task.type==='memory_dovecote'?'СЕНОВАЛ И ГОЛУБЯТНЯ':task.type==='memory_home'?'РОДНОЙ ДОМ':'СЕМЕЙНЫЙ ЛАРЕЦ';
         if(labelVisible&&task.type!=='memory_cache'){
           ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
           const labelWidth=ctx.measureText(landmarkLabel).width+14;
@@ -2151,7 +2158,7 @@
           else{ctx.fillStyle='#74563d';ctx.beginPath();ctx.moveTo(40,426);ctx.lineTo(70,426);ctx.lineTo(67,452);ctx.lineTo(43,452);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4a16c';ctx.lineWidth=2;ctx.stroke();}
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.92)';ctx.beginPath();ctx.arc(0,330,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,330);ctx.lineTo(-1,335);ctx.lineTo(7,325);ctx.stroke();}
-        else if(player&&player.grounded&&Math.abs((player.x+player.w/2)-task.x)<(task.radius||88)){ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,316,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,328);}
+        else if(isTaskNearPlayer(task,player)){ctx.fillStyle='rgba(36,48,39,.92)';roundRect(ctx,-16,316,32,24,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,328);}
         ctx.restore();
       }
 
@@ -3876,7 +3883,7 @@
           ? (level.boss.rollState==='windup' ? 'БОСС ПРИЦЕЛИВАЕТСЯ: красная полоса покажет путь. Приготовьтесь прыгнуть!' : level.boss.rollState==='charge' ? (level.boss.rollJumpCueShown ? 'СЕЙЧАС ПРЫЖОК! КРАСНАЯ РАМКА — ХИТБОКС, КАСАНИЕ ОПАСНО!' : 'БОСС НЕСЁТСЯ: следите за меткой у Обломова и дождитесь команды к прыжку') : level.boss.rollState==='stun' ? 'БОСС ОГЛУШЁН — передохните и приготовьтесь к следующему рывку' : 'БОСС ПЕРЕКАТЫВАЕТСЯ НА ДРУГОЙ КРАЙ — НЕ ОСТАНАВЛИВАЙТЕСЬ')
           : 'БОСС: низкая подушка — ПРЫГАЙТЕ  ·  средняя — ПРИСЕДАЙТЕ  ·  высокая — ОСТАВАЙТЕСЬ НА ЗЕМЛЕ')
       : level.kind==='garden'
-        ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: яблоневый сад · каменная чаша у оврага · родной дом на дальней площадке. Нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
+        ? (()=>{const found=level.tasks.filter(task=>['memory_apple','memory_basin','memory_home'].includes(task.id)&&task.done).length;const chest=level.tasks.find(task=>task.id==='memory_cache');return 'ОБЛОМОВКА: яблоневый сад · сеновал и голубятня · родной дом. Нажмите F рядом · Воспоминания: '+found+'/3 · '+(chest?.done?'СЕМЕЙНЫЙ ЛАРЕЦ ОТКРЫТ':'все три откроют семейный ларец');})()
         : level.kind==='city'
           ? (()=>{const done=level.tasks.filter(task=>task.blocking&&task.done).length;return 'ВЫБОРГСКАЯ СТОРОНА: нажмите F у поленьев, калитки и корзины · Хозяйственные дела: '+done+'/3 · Освободите проходы';})()
           : 'ЦЕЛЬ: доберитесь до выхода  ·  Низкие балки: пригнитесь  ·  Прыжок сверху обезвреживает противника';

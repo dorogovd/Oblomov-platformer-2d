@@ -71,6 +71,16 @@ try {
 
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.locator('.touch-controls').isVisible(),'Сенсорное управление доступно на мобильной ширине');
+  const touchRight = page.locator('.touch-btn[data-key="ArrowRight"]');
+  const touchBounds = await touchRight.boundingBox();
+  await page.mouse.move(touchBounds.x + touchBounds.width / 2,touchBounds.y + touchBounds.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  assert.ok(await touchRight.evaluate(el => el.classList.contains('active')),
+    'Сенсорная кнопка движения удерживается при нажатии');
+  await page.mouse.up();
+  assert.ok(!(await touchRight.evaluate(el => el.classList.contains('active'))),
+    'Сенсорная кнопка движения отпускается после pointerup');
   await page.screenshot({path:'/tmp/oblomov-browser-smoke.png',fullPage:true});
 
   assert.deepEqual(pageErrors,[],'В браузере нет необработанных JavaScript-ошибок');

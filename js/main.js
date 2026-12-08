@@ -2218,10 +2218,6 @@
           ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,448,10,12,2,ctx.fillStyle,'#513b29');
           if(!available){
             ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,441,7,Math.PI,0);ctx.stroke();
-            // Надпись остаётся непосредственно над сундуком, даже когда Обломов далеко.
-            ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
-            roundRect(ctx,-35,405,70,22,5,'rgba(36,48,39,.96)','#d0b477');
-            ctx.fillStyle='#f5e6c6';ctx.fillText('Закрыто',0,416);
           }else{
             ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,451,43,0,Math.PI*2);ctx.fill();
           }
@@ -4215,7 +4211,25 @@
     ctx.restore();
   }
 
-    function render(){
+    // Рисуем статус сундука отдельным передним слоем: декорации и платформы
+  // больше не могут перекрыть надпись «Закрыто».
+  function drawLockedChestLabel(){
+    if(level.kind!=='garden'||!player)return;
+    for(const task of (level.tasks||[])){
+      if(task.type!=='memory_cache'||task.done||taskRequirementsMet(task))continue;
+      const sx=task.x-camera;
+      if(sx<-90||sx>W+90)continue;
+      const taskPlatformY=Number(task.platformY??FLOOR);
+      const taskBaseY=taskPlatformY-FLOOR+(taskPlatformY<FLOOR?20:0);
+      ctx.save();
+      ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+      roundRect(ctx,sx-35,taskBaseY+405,70,22,5,'rgba(36,48,39,.98)','#d0b477');
+      ctx.fillStyle='#f5e6c6';ctx.fillText('Закрыто',sx,taskBaseY+416);
+      ctx.restore();
+    }
+  }
+
+  function render(){
     ctx.clearRect(0,0,W,H);
     if(!level){
       const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#d8c6a0');g.addColorStop(1,'#6d7962');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
@@ -4238,6 +4252,7 @@
       for(const coin of level.coins)drawCoin(coin);
       for(const enemy of level.enemies)drawEnemy(enemy);
     }
+    drawLockedChestLabel();
     drawBoss();
     drawGoal();
     if(endingSleepState)drawSleepingOnSofa();else drawPlayer();

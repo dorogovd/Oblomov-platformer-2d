@@ -2135,7 +2135,20 @@
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.94)';ctx.beginPath();ctx.arc(0,384,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,384);ctx.lineTo(-1,389);ctx.lineTo(6,379);ctx.stroke();}
         else if(near&&available){ctx.fillStyle='rgba(36,48,39,.94)';roundRect(ctx,-17,365,34,25,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,378);}
-        else if(near&&!available){ctx.fillStyle='rgba(36,48,39,.88)';roundRect(ctx,-34,360,68,25,5,ctx.fillStyle,'#b99b68');ctx.fillStyle='#f5e6c6';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('3 ВОСПОМИНАНИЯ',0,373);}
+        else if(near&&!available){
+          // A fitted, book-like plaque keeps the full chest requirement inside its frame.
+          const lockLabel='3 ВОСПОМИНАНИЯ';
+          ctx.font='bold 9px Georgia';
+          const lockLabelWidth=ctx.measureText(lockLabel).width;
+          const lockPlaqueWidth=Math.max(96,Math.ceil(lockLabelWidth+24));
+          const lockPlaqueY=357;
+          ctx.fillStyle='rgba(36,48,39,.96)';
+          roundRect(ctx,-lockPlaqueWidth/2,lockPlaqueY,lockPlaqueWidth,29,6,ctx.fillStyle,'#d0b477');
+          ctx.strokeStyle='rgba(240,220,174,.48)';ctx.lineWidth=1;
+          roundRect(ctx,-lockPlaqueWidth/2+3,lockPlaqueY+3,lockPlaqueWidth-6,23,4,null,ctx.strokeStyle);
+          ctx.fillStyle='#f5e6c6';ctx.font='bold 9px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.fillText(lockLabel,0,lockPlaqueY+14);
+        }
         ctx.restore();
       }
 

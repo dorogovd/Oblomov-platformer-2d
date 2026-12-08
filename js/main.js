@@ -884,7 +884,7 @@
       const score=calculateRunScore();
       showOverlay('Финал путешествия','Илья Ильич наконец проснулся!',
         'Вы победили Великую Обломовщину! Собрано монет: '+totalCoins+'. Побеждено противников прыжком: '+enemyStomps+'. Время: '+formatRunTime(elapsed)+'. Предварительный результат: '+score+' очков.',
-        'Сыграть ещё раз','Формула: 1000 за победу + 100 за монету + 50 за противника + 250 за жизнь + бонус за время.',startGame);
+        'Сыграть ещё раз','',startGame);
       configureModalActions([{label:'Главное меню',action:showMainMenu}]);
       modal.classList.add('victory-screen');
       victoryArtwork.hidden=false;

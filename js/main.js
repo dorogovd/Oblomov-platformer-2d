@@ -1300,10 +1300,11 @@
 
   function beginBossArena(boss, p) {
     if (boss.active) return;
-    // Перед финальным боем запас жизней пополняется на всех режимах,
-    // кроме Обломовщины, где действует правило без восстановления.
+    // Перед финальным боем восстанавливаем обычный запас жизней,
+    // сохраняя все купленные расширения максимума. На «Обломовщине»
+    // автоматического восстановления нет — действует правило режима.
     const arenaDifficulty=DIFFICULTIES[difficultyId]||DIFFICULTIES.medium;
-    if(arenaDifficulty.restoreLivesOnLevel) lives=arenaDifficulty.startingLives;
+    if(arenaDifficulty.restoreLivesOnLevel) lives=getMaxLives();
     boss.active = true;
     boss.fightStarted = false;
     boss.arenaTransition = 0;

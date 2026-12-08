@@ -1761,11 +1761,15 @@
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
         if(enemy.tutorialVisitor){
-          if(p.blanketActive) handleBlanketContact(enemy,hitbox);
-          else if(!p.blanketContacts.has(enemy)) {
-            // Если одеяло выдержало или сорвало именно это касание, продолжающийся
-            // проход гостя остаётся поглощённым до выхода из хитбокса. Урон без
-            // укрытия наносится только при новом столкновении после разрыва контакта.
+          if(p.blanketActive) {
+            handleBlanketContact(enemy,hitbox);
+          } else if(p.blanketContacts.has(enemy)) {
+            // После срыва одеяла продолжающийся проход гостя всё ещё считается
+            // тем же поглощённым касанием. Продлеваем контакт, чтобы общий
+            // debounce не истёк, пока гость физически не покинет хитбокс.
+            p.blanketContacts.set(enemy,{at:elapsed,box:{...hitbox}});
+          } else {
+            // Без одеяла новое столкновение с гостем наносит урон.
             if(p.invuln<=0){damagePlayer();if(mode!=='playing')return;}
           }
         }

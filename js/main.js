@@ -563,7 +563,7 @@
     saveProgress(); playSound('level'); startMusic(true);
     showStoryDialogue(levelIndex===1
       ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
-      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?');
+      : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?');
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {

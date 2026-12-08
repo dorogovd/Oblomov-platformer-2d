@@ -24,6 +24,11 @@
   const modalText = document.getElementById('modalText');
   const modalNote = document.getElementById('modalNote');
   const mainAction = document.getElementById('mainAction');
+  const shopPanel = document.createElement('section');
+  shopPanel.className = 'shop-panel';
+  shopPanel.hidden = true;
+  shopPanel.setAttribute('aria-label', 'Лавка Захара');
+  mainAction.parentNode.insertBefore(shopPanel, mainAction);
   const difficultyPicker = document.getElementById('difficultyPicker');
   const difficultySelect = document.getElementById('difficultySelect');
   const difficultyDescription = document.getElementById('difficultyDescription');
@@ -60,6 +65,9 @@
   let lives = 4;
   let totalCoins = 0;
   let levelCoins = 0;
+  let bonusLives = 0;
+  let blanketCharges = 0;
+  let pendingShop = false;
   let enemyStomps = 0;
   let difficultyId = 'medium';
   let camera = 0;
@@ -306,6 +314,7 @@
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         levelIndex, totalCoins, levelCoins, enemyStomps, elapsed, lives, difficultyId,
+        bonusLives, blanketCharges, pendingShop,
         completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id),
         savedAt: Date.now()
       }));
@@ -323,11 +332,14 @@
     difficultySelect.value = difficultyId; updateDifficultyDescription();
     totalCoins = Math.max(0, Number(saved.totalCoins) || 0);
     levelCoins = Math.max(0, Number(saved.levelCoins) || 0);
+    bonusLives = Math.max(0, Math.min(2, Number(saved.bonusLives) || 0));
+    blanketCharges = Math.max(0, Math.min(3, Number(saved.blanketCharges) || 0));
+    pendingShop = saved.pendingShop === true;
     enemyStomps = Math.max(0, Number(saved.enemyStomps) || 0);
     elapsed = Math.max(0, Number(saved.elapsed) || 0);
     progressSaveTimer = 0;
-    // После загрузки сохранённой главы игрок получает полный запас для выбранной сложности.
-    lives = DIFFICULTIES[difficultyId].startingLives;
+    // Восстанавливаем фактический запас из сохранения, включая покупки и режим без регенерации.
+    lives = Math.max(1, Math.min(getMaxLives(), Number(saved.lives) || DIFFICULTIES[difficultyId].startingLives));
     camera = 0; particles = [];
     level = makeLevel(levelIndex);
     const completedTasks = new Set(Array.isArray(saved.completedTasks) ? saved.completedTasks : []);
@@ -336,6 +348,7 @@
     mode = 'playing'; hideOverlay();
     startMusic(true);
     showToast('Продолжаем с главы: ' + level.name, 2);
+    if (pendingShop) openChapterShop('Вы уже собрали монеты этой главы. Решите, какие припасы взять в дорогу.');
     saveProgress();
   }
 
@@ -548,20 +561,61 @@
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic(); endingSleepState=null;
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;roomComplaintCooldown=0;roomComplaintIndex=0;pendingRoomComplaint=false;
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; bonusLives=0; blanketCharges=0; pendingShop=false; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;roomComplaintCooldown=0;roomComplaintIndex=0;pendingRoomComplaint=false;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
     wakeState={time:0,duration:1.75,sleepDuration:1.55};
   }
 
+  function getMaxLives() {
+    return (DIFFICULTIES[difficultyId] || DIFFICULTIES.medium).startingLives + bonusLives;
+  }
+
+  const SHOP_PRICES = { extraLife: 24, restoreLife: 18, blanketCharge: 8 };
+  function renderShop() {
+    const settings = DIFFICULTIES[difficultyId] || DIFFICULTIES.medium;
+    const maxLives = getMaxLives();
+    const items = [];
+    if (!settings.restoreLivesOnLevel && lives < maxLives) items.push({id:'restoreLife',title:'Вернуть одну жизнь',description:'Восстанавливает одну потерянную жизнь. Не превышает ваш максимум.',price:SHOP_PRICES.restoreLife});
+    if (bonusLives < 2) items.push({id:'extraLife',title:'Увеличить запас жизней',description:'Навсегда добавляет одну ячейку и сразу даёт одну жизнь. Максимум — две покупки за прохождение.',price:SHOP_PRICES.extraLife});
+    if (blanketCharges < 3) items.push({id:'blanketCharge',title:'Экстренный заряд одеяла',description:'Позволяет один раз включить одеяло во время 10-секундной перезарядки. Запас — до трёх зарядов.',price:SHOP_PRICES.blanketCharge});
+    const itemsHtml = items.length ? items.map(item => `<article class="shop-item"><div class="shop-item-copy"><strong>${item.title}</strong><span>${item.description}</span></div><button class="shop-buy" type="button" data-shop-item="${item.id}" ${totalCoins < item.price ? 'disabled' : ''}>${item.price} монет · Купить</button></article>`).join('') : '<p class="shop-empty">Все доступные улучшения уже приобретены или сейчас не требуются.</p>';
+    shopPanel.innerHTML = `<div class="shop-status"><span>Монеты: <strong>${totalCoins}</strong></span><span>Жизни: <strong>${lives}/${maxLives}</strong></span><span>Заряды одеяла: <strong>${blanketCharges}/3</strong></span></div><div class="shop-items">${itemsHtml}</div><p class="shop-footnote">Неизрасходованные монеты и купленные заряды сохраняются между главами.</p>`;
+  }
+  function buyShopItem(id) {
+    const settings = DIFFICULTIES[difficultyId] || DIFFICULTIES.medium;
+    if (id === 'restoreLife' && !settings.restoreLivesOnLevel && lives < getMaxLives() && totalCoins >= SHOP_PRICES.restoreLife) {
+      totalCoins -= SHOP_PRICES.restoreLife; lives++; playSound('coin'); showToast('Захар нехотя выдал припасы. +1 жизнь.',1.8);
+    } else if (id === 'extraLife' && bonusLives < 2 && totalCoins >= SHOP_PRICES.extraLife) {
+      totalCoins -= SHOP_PRICES.extraLife; bonusLives++; lives = Math.min(getMaxLives(), lives + 1); playSound('coin'); showToast('Запас сил увеличен: теперь максимум '+getMaxLives()+' жизней.',2);
+    } else if (id === 'blanketCharge' && blanketCharges < 3 && totalCoins >= SHOP_PRICES.blanketCharge) {
+      totalCoins -= SHOP_PRICES.blanketCharge; blanketCharges++; playSound('coin'); showToast('Получен экстренный заряд одеяла.',1.8);
+    }
+    renderShop(); saveProgress();
+  }
+  shopPanel.addEventListener('click', event => {
+    const button = event.target.closest('[data-shop-item]');
+    if (button && !button.disabled) buyShopItem(button.dataset.shopItem);
+  });
+
+  function openChapterShop(chapterStory) {
+    pendingShop = true; mode = 'shop';
+    showOverlay('Глава пройдена · лавка Захара', 'Перед дорогой — загляните в припасы', chapterStory + ' Захар согласился продать кое-что полезное. Выберите покупки или отправляйтесь дальше.', 'Продолжить путешествие', 'Монеты переносятся между главами.', nextLevel);
+    modal.classList.add('chapter-shop');
+    shopPanel.hidden = false;
+    renderShop();
+    saveProgress();
+  }
+
   function nextLevel() {
+    pendingShop = false;
     wakeState=null;
     endingSleepState=null;
     characterSpeech=null;roomComplaintCooldown=0;pendingRoomComplaint=false;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
-    if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
+    if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=getMaxLives();
     level=makeLevel(levelIndex); levelCoins=0; camera=0; resetPlayer(); mode='playing'; hideOverlay();
     saveProgress(); playSound('level'); startMusic(true);
     showStoryDialogue(levelIndex===1
@@ -574,6 +628,8 @@
     modalKicker.textContent=kicker; modalTitle.textContent=title; modalText.textContent=text;
     mainAction.textContent=button; modalNote.textContent=note||''; modalNote.hidden = !note;
     difficultyPicker.hidden = !showDifficulty;
+    shopPanel.hidden = true;
+    modal.classList.remove('chapter-shop');
     resultSavePanel.hidden = true;
     leaderboardPanel.hidden = true;
     victoryArtwork.hidden = true;
@@ -1060,6 +1116,13 @@
       p.blanketActive=false;p.blanketHits=0;p.blanketCooldown=0;p.blanketMustRelease=held;p.blanketAnchorX=null;
       return;
     }
+    if (p.blanketCooldown > 0 && held && !p.blanketMustRelease && blanketCharges > 0) {
+      blanketCharges--;
+      p.blanketCooldown = 0;
+      playSound('blanketReady');
+      showToast('Экстренный заряд использован. Одеяло готово!',1.5);
+      saveProgress();
+    }
     const previousCooldown = p.blanketCooldown || 0;
     if (p.blanketCooldown > 0) {
       p.blanketCooldown = Math.max(0, p.blanketCooldown - dt);
@@ -1485,7 +1548,7 @@
       if(endingSleepState.time>=endingSleepState.duration){
         endingSleepState=null;mode='transition';
         const chapterStory='На Гороховой день прошёл среди визитов и тревог о хозяйстве. Обломов укрылся от суеты — и незаметно погрузился в сон. За порогом сна оживает Обломовка: мир его детства, каким он сохранился в памяти.';
-        showOverlay('Глава пройдена',level.name,chapterStory,'Продолжить','',nextLevel);
+        openChapterShop(chapterStory);
       }
       return;
     }
@@ -1768,7 +1831,7 @@
       } else {
         mode='transition';
         const chapterStory=levelIndex===0?'На Гороховой день прошёл среди визитов и тревог о хозяйстве. Обломов укрылся от суеты — и незаметно погрузился в сон. За порогом сна оживает Обломовка: мир его детства, каким он сохранился в памяти.':'Воспоминания о детстве возвращают Илью Ильича к истокам его характера. Но сон рассеивается: впереди снова Петербургская жизнь, её дела, знакомые и заботы.';
-        showOverlay('Глава пройдена',level.name,chapterStory,'Продолжить','',nextLevel);
+        openChapterShop(chapterStory);
       }
     }
   }
@@ -4001,7 +4064,7 @@
     ctx.textBaseline='alphabetic';
     ctx.fillStyle='#c9c4a9';ctx.font='9px Arial';ctx.textAlign='right';ctx.fillText((DIFFICULTIES[difficultyId]||DIFFICULTIES.medium).name.toUpperCase(),805,28);
     ctx.fillStyle='#d5d0ba';ctx.font='10px Arial';ctx.textAlign='left';ctx.fillText('ЖИЗНИ',827,28);
-    const maxLives = (DIFFICULTIES[difficultyId] || DIFFICULTIES.medium).startingLives;
+    const maxLives = getMaxLives();
     for(let i=0;i<maxLives;i++){
       const x=850+i*18;ctx.fillStyle=i<lives?'#d96f5d':'rgba(217,111,93,.22)';
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();

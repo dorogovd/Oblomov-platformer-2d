@@ -3303,23 +3303,19 @@
       ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+7,yy-9,xx+13,yy);ctx.quadraticCurveTo(xx+7,yy+8,xx,yy);ctx.stroke();
     }
 
-    // Вместо лица — непрерывная стёганая ткань с золотой вышивкой.
-    // Орнамент продолжает дамасский узор центральной панели и не образует черт лица.
-    ctx.strokeStyle='rgba(232,207,159,.78)';ctx.lineWidth=2.2;ctx.lineCap='round';
-    ctx.beginPath();
-    ctx.moveTo(-47,-92);ctx.quadraticCurveTo(-65,-111,-82,-94);
-    ctx.quadraticCurveTo(-64,-77,-47,-92);
-    ctx.moveTo(47,-92);ctx.quadraticCurveTo(65,-111,82,-94);
-    ctx.quadraticCurveTo(64,-77,47,-92);
-    ctx.moveTo(-22,-104);ctx.quadraticCurveTo(0,-123,22,-104);
-    ctx.moveTo(-22,-104);ctx.quadraticCurveTo(-9,-87,0,-81);
-    ctx.quadraticCurveTo(9,-87,22,-104);
-    ctx.stroke();
-    drawQuiltRosette(-65,-94,.48);drawQuiltRosette(65,-94,.48);
-    ctx.strokeStyle='rgba(239,217,174,.62)';ctx.lineWidth=1.5;
-    for(const side of [-1,1]){
-      ctx.beginPath();ctx.moveTo(side*91,-72);ctx.quadraticCurveTo(side*76,-58,side*88,-43);ctx.stroke();
+    // Центральный геометрический медальон и ромбовая простёжка продолжают узор ткани.
+    // Асимметричные швы и единый орнамент не образуют черт лица.
+    ctx.save();
+    ctx.strokeStyle='rgba(232,207,159,.74)';ctx.lineWidth=1.8;
+    for(let i=-3;i<=3;i++){
+      const xx=i*24;
+      ctx.beginPath();ctx.moveTo(xx-18,-119);ctx.lineTo(xx+18,-34);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(xx+18,-119);ctx.lineTo(xx-18,-34);ctx.stroke();
     }
+    ctx.strokeStyle='rgba(239,217,174,.82)';ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(0,-116);ctx.quadraticCurveTo(-17,-98,0,-80);ctx.quadraticCurveTo(17,-98,0,-116);ctx.stroke();
+    drawQuiltRosette(0,-98,.72);
+    ctx.restore();
 
     // Кисточки и бахрома вдоль нижней кромки рулона.
     ctx.strokeStyle='#d6b77c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-136,7);ctx.quadraticCurveTo(0,39,136,7);ctx.stroke();

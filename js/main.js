@@ -1762,10 +1762,10 @@
       if(rects(p,hitbox)){
         if(enemy.tutorialVisitor){
           if(p.blanketActive) handleBlanketContact(enemy,hitbox);
-          else {
-            // Гости опасны и без укрытия: не оставляем учебную ветку без урона.
-            // Удаляем старый контакт кокона, чтобы прежнее касание не защищало героя.
-            p.blanketContacts.delete(enemy);
+          else if(!p.blanketContacts.has(enemy)) {
+            // Если одеяло выдержало или сорвало именно это касание, продолжающийся
+            // проход гостя остаётся поглощённым до выхода из хитбокса. Урон без
+            // укрытия наносится только при новом столкновении после разрыва контакта.
             if(p.invuln<=0){damagePlayer();if(mode!=='playing')return;}
           }
         }

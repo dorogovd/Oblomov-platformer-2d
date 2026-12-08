@@ -3157,9 +3157,9 @@
   }
 
   function drawBossPhaseTwoVisual(boss, screenX) {
-    // Фаза II: та же Великая Обломовщина, свернувшаяся в тяжёлый живой рулон.
-    // Визуальный язык совпадает с основной формой: вышитый бирюзовый бархат,
-    // кремовые подушки, золотой кант, кисточки, чашка и сонное лицо.
+    // Фаза II: та же Великая Обломовщина, свернувшаяся в тяжёлый валик из одеял и подушек.
+    // Сохраняются бирюзовый бархат, кремовые подушки, золотой кант и вышивка.
+    // Это промежуточная форма между I и III фазами: без лица и бытовых предметов.
     const t=boss.phaseTime;
     const state=boss.rollState || 'windup';
     const windupPulse=state==='windup' ? .5+.5*Math.sin((boss.rollWarningPulse||0)*2.1) : 0;
@@ -3303,17 +3303,23 @@
       ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+7,yy-9,xx+13,yy);ctx.quadraticCurveTo(xx+7,yy+8,xx,yy);ctx.stroke();
     }
 
-    // Сонное лицо выглядывает из складок; веки, брови и морщинки прорисованы отдельно.
-    ctx.fillStyle='#132724';ctx.beginPath();ctx.ellipse(-31,-92,26,15,-.08,0,Math.PI*2);ctx.ellipse(31,-92,26,15,.08,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#d9ad61';ctx.shadowColor='#efbd64';ctx.shadowBlur=10;
-    ctx.beginPath();ctx.ellipse(-31,-91,15,6,-.05,0,Math.PI*2);ctx.ellipse(31,-91,15,6,.05,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-    ctx.fillStyle='#30251f';ctx.beginPath();ctx.arc(-31,-91,3.3,0,Math.PI*2);ctx.arc(31,-91,3.3,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#b88c57';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-58,-111);ctx.quadraticCurveTo(-33,-126,-7,-111);ctx.moveTo(7,-111);ctx.quadraticCurveTo(33,-126,58,-111);ctx.stroke();
-    ctx.strokeStyle='rgba(17,34,31,.7)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-22,-67);ctx.quadraticCurveTo(0,-56,22,-67);ctx.stroke();
-    ctx.strokeStyle='#c7a06a';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(-16,-68);ctx.quadraticCurveTo(0,-61,16,-68);ctx.stroke();
-    // Щёки из маленьких складок и короткие декоративные швы.
-    ctx.strokeStyle='rgba(226,199,151,.55)';ctx.lineWidth=1.5;
-    for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*47,-74);ctx.quadraticCurveTo(side*57,-68,side*62,-76);ctx.stroke();}
+    // Вместо лица — непрерывная стёганая ткань с золотой вышивкой.
+    // Орнамент продолжает дамасский узор центральной панели и не образует черт лица.
+    ctx.strokeStyle='rgba(232,207,159,.78)';ctx.lineWidth=2.2;ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(-47,-92);ctx.quadraticCurveTo(-65,-111,-82,-94);
+    ctx.quadraticCurveTo(-64,-77,-47,-92);
+    ctx.moveTo(47,-92);ctx.quadraticCurveTo(65,-111,82,-94);
+    ctx.quadraticCurveTo(64,-77,47,-92);
+    ctx.moveTo(-22,-104);ctx.quadraticCurveTo(0,-123,22,-104);
+    ctx.moveTo(-22,-104);ctx.quadraticCurveTo(-9,-87,0,-81);
+    ctx.quadraticCurveTo(9,-87,22,-104);
+    ctx.stroke();
+    drawQuiltRosette(-65,-94,.48);drawQuiltRosette(65,-94,.48);
+    ctx.strokeStyle='rgba(239,217,174,.62)';ctx.lineWidth=1.5;
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(side*91,-72);ctx.quadraticCurveTo(side*76,-58,side*88,-43);ctx.stroke();
+    }
 
     // Кисточки и бахрома вдоль нижней кромки рулона.
     ctx.strokeStyle='#d6b77c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-136,7);ctx.quadraticCurveTo(0,39,136,7);ctx.stroke();
@@ -3323,21 +3329,6 @@
       ctx.beginPath();ctx.moveTo(tx,10+Math.abs(i)*.45);ctx.quadraticCurveTo(tx+3,drop-2,tx+(i%2?7:-5),drop+5);ctx.stroke();
       ctx.fillStyle='#d8bd83';ctx.beginPath();ctx.arc(tx+(i%2?7:-5),drop+5,2.5,0,Math.PI*2);ctx.fill();
     }
-    // Чашка чая закреплена в мягкой складке и имеет блюдце, ручку и фарфоровую роспись.
-    ctx.save();ctx.translate(162,-48);ctx.rotate(-.08);
-    ctx.fillStyle='rgba(9,18,17,.24)';ctx.beginPath();ctx.ellipse(17,18,30,6,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#b99b6a';ctx.strokeStyle='#72563a';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(17,13,28,5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    const cupShade=ctx.createLinearGradient(0,-12,0,14);cupShade.addColorStop(0,'#fff1d2');cupShade.addColorStop(.58,'#e3d3b1');cupShade.addColorStop(1,'#bba17b');
-    ctx.fillStyle=cupShade;ctx.strokeStyle='#74583b';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(-2,-12);ctx.quadraticCurveTo(0,8,7,10);ctx.lineTo(27,10);ctx.quadraticCurveTo(35,7,36,-12);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(17,-12,19,5,0,0,Math.PI*2);ctx.fillStyle='#f7e9ca';ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.arc(36,-1,9,-Math.PI*.42,Math.PI*.42);ctx.stroke();
-    ctx.strokeStyle='#6c8b7c';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(17,-1,7,Math.PI*.12,Math.PI*.88);ctx.stroke();
-    ctx.fillStyle='#bd9356';ctx.beginPath();ctx.arc(17,-1,2.1,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(2,-8);ctx.quadraticCurveTo(5,2,7,4);ctx.stroke();
-    ctx.restore();
-
     // Движущиеся пылинки и мягкий след перекатывания.
     ctx.globalAlpha=.36;
     for(let i=0;i<6;i++){

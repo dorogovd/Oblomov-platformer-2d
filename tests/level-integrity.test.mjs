@@ -3,6 +3,15 @@ import fs from 'node:fs';
 const source = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const data = JSON.parse(fs.readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
+const phaseTwoStart = source.indexOf('function drawBossPhaseTwoVisual');
+const phaseTwoEnd = source.indexOf('function drawBossVector', phaseTwoStart);
+assert.ok(phaseTwoStart >= 0 && phaseTwoEnd > phaseTwoStart, 'Отрисовка второй фазы босса существует');
+const phaseTwoSource = source.slice(phaseTwoStart, phaseTwoEnd);
+assert.doesNotMatch(phaseTwoSource, /сонное лицо|глаза|веки|мордочка|Чашка чая/, 'Во второй фазе нет лица и чашки');
+assert.match(phaseTwoSource, /drawQuiltRosette/, 'Во второй фазе сохранён вышитый орнамент одеяла');
+assert.match(phaseTwoSource, /rollJumpCueShown/, 'Во второй фазе сохранена подсказка к прыжку');
+assert.match(phaseTwoSource, /ОПАСНАЯ ЗОНА/, 'Во второй фазе сохранена визуализация опасной зоны');
+
 const worlds = data.levels;
 assert.ok(!worlds[0].coins.some(([x,y]) => x === 2580 && y === 422), 'На диване в финале Гороховой нет монеты');
 assert.ok(!worlds[1].coins.some(([x,y]) => x === 3360 && y === 422), 'За финальной дверью Обломовки нет монеты');

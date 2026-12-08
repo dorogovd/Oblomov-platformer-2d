@@ -1009,11 +1009,10 @@
   function showCharacterSpeech(speaker,message,duration=4.8){
     characterSpeech={speaker,message,time:0,duration};
   }
+  // Реплика Обломова перед появлением гостей: отсылка к череде визитов
+  // из первой части романа, а не случайная жалоба на беспорядок.
   const ROOM_ZAKHAR_COMPLAINTS=[
-    'Захар! Опять пыль да грязь по всем углам. Неужели нельзя держать дом в порядке?',
-    'Мыши, паутина, осколки! Захар, за что я только держу тебя в доме?',
-    'Вот до чего доведено хозяйство! Уберёшь — а назавтра опять всё запущено.',
-    'Захар, взгляни, что творится вокруг! Ни пройти, ни проехать — всюду беспорядок.'
+    'Опять визиты… То Волков, то Судьбинский, а теперь, верно, Тарантьев пожалует. Неужели нельзя хоть немного покоя?'
   ];
   function requestZakharComplaint(){
     if(level?.kind==='room')pendingRoomComplaint=true;
@@ -2978,12 +2977,14 @@
       if(e.visitorRole==='volkov'){ctx.fillRect(-13,-31,26,4);ctx.fillRect(-8,-42,16,12);}
       else{ctx.fillRect(-12,-30,24,4);ctx.fillRect(-8,-39,16,10);}
       ctx.fillStyle='#302923';ctx.beginPath();ctx.arc(4,-18,1.3,0,Math.PI*2);ctx.fill();
-      ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
-      const visitorLabel=String(e.visitorName||'ГОСТЬ').toUpperCase();
-      const visitorLabelY=e.visitorRole==='sudbinsky'?-52:-47;
-      const visitorLabelWidth=ctx.measureText(visitorLabel).width+10;
-      roundRect(ctx,-visitorLabelWidth/2,visitorLabelY-12,visitorLabelWidth,12,3,'rgba(39,48,40,.96)','#d4b77b');
-      ctx.fillStyle='#fff0d4';ctx.fillText(visitorLabel,0,visitorLabelY-2);
+      // Имена гостей выводим отдельной читаемой табличкой: увеличенный
+      // кегль и шрифт с полноценной поддержкой кириллицы.
+      ctx.font='bold 10.5px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      const visitorLabel=String(e.visitorName||'ГОСТЬ');
+      const visitorLabelWidth=ctx.measureText(visitorLabel).width+16;
+      const visitorLabelTop=-69,visitorLabelHeight=18;
+      roundRect(ctx,-visitorLabelWidth/2,visitorLabelTop,visitorLabelWidth,visitorLabelHeight,4,'rgba(39,48,40,.98)','#d4b77b');
+      ctx.fillStyle='#fff0d4';ctx.fillText(visitorLabel,0,visitorLabelTop+visitorLabelHeight/2);
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
       ctx.fillStyle='#333f3b';roundRect(ctx,-14,-8,28,29,5,ctx.fillStyle,'#202a26');

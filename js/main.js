@@ -561,9 +561,9 @@
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=DIFFICULTIES[difficultyId].startingLives;
     level=makeLevel(levelIndex); levelCoins=0; camera=0; resetPlayer(); mode='playing'; hideOverlay();
     saveProgress(); playSound('level'); startMusic(true);
-    showCharacterSpeech('player',levelIndex===1
+    showStoryDialogue(levelIndex===1
       ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
-      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?',4.8);
+      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни.');
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {
@@ -1494,7 +1494,7 @@
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
-        showCharacterSpeech('player','Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.',4.8);
+        showStoryDialogue('Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.');
       }
       return;
     }

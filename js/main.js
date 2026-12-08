@@ -14,6 +14,9 @@
   // Illustrated four-frame running sprite, drawn locally without external requests.
   const oblomovRunImage = new Image();
   oblomovRunImage.src = 'assets/images/oblomov-run-4f.webp';
+  // Portrait used in the top story panel to identify Oblomov as the speaker.
+  const oblomovPortraitImage = new Image();
+  oblomovPortraitImage.src = 'assets/images/oblomov-header-sofa.webp';
   const overlay = document.getElementById('overlay');
   const modal = document.getElementById('modal');
   const modalKicker = document.getElementById('modalKicker');
@@ -4130,14 +4133,33 @@
       const fade=Math.min(1,storyDialogueTimer/.45,(storyDialogueDuration-storyDialogueTimer)/.22);
       ctx.globalAlpha=Math.max(0,fade);
       ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
-      const lines=wrapCanvasText(ctx,storyDialogue,790);
-      const lineH=19,panelH=32+lines.length*lineH;
-      const panelY=76;
-      roundRect(ctx,72,panelY,816,panelH,8,'rgba(28,42,35,.95)','rgba(230,198,135,.78)');
-      ctx.fillStyle='#d4b77a';ctx.font='bold 10px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
-      ctx.fillText('ОБЛОМОВ',91,panelY+14);
+      const lines=wrapCanvasText(ctx,storyDialogue,690);
+      const lineH=19,panelH=Math.max(78,lines.length*lineH+24);
+      const panelY=76,panelX=72,panelW=816;
+      roundRect(ctx,panelX,panelY,panelW,panelH,8,'rgba(28,42,35,.96)','rgba(230,198,135,.82)');
+
+      // Portrait medallion: a cropped detail from the existing Oblomov illustration.
+      const portraitX=88,portraitY=panelY+(panelH-52)/2-5,portraitSize=52;
+      ctx.save();
+      ctx.beginPath();ctx.arc(portraitX+portraitSize/2,portraitY+portraitSize/2,portraitSize/2,0,Math.PI*2);ctx.clip();
+      if(oblomovPortraitImage.complete&&oblomovPortraitImage.naturalWidth>0){
+        ctx.drawImage(oblomovPortraitImage,28,0,92,112,portraitX,portraitY,portraitSize,portraitSize);
+      }else{
+        ctx.fillStyle='#6b8069';ctx.fillRect(portraitX,portraitY,portraitSize,portraitSize);
+        ctx.fillStyle='#f4e7ca';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('О',portraitX+portraitSize/2,portraitY+portraitSize/2);
+      }
+      ctx.restore();
+      ctx.strokeStyle='#d4b77a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(portraitX+portraitSize/2,portraitY+portraitSize/2,portraitSize/2,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#d4b77a';ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+      ctx.fillText('ОБЛОМОВ',portraitX+portraitSize/2,panelY+panelH-5);
+
+      // The speaker's words are centered in the free area to the right of the portrait.
+      const textCenterX=panelX+panelW/2+34;
       ctx.fillStyle='#f4e7ca';ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
-      lines.forEach((line,i)=>ctx.fillText(line,480,panelY+27+lineH*(i+.5),780));
+      const textBlockHeight=lines.length*lineH;
+      const textStartY=panelY+(panelH-textBlockHeight)/2+lineH/2;
+      lines.forEach((line,i)=>ctx.fillText(line,textCenterX,textStartY+i*lineH,690));
       ctx.restore();
     }
     if(mode==='paused'){

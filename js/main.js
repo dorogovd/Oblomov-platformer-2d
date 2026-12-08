@@ -86,9 +86,6 @@
   let storyDialogueTimer = 0;
   let storyDialogueDuration = 0;
   let characterSpeech = null;
-  let roomComplaintCooldown = 0;
-  let roomComplaintIndex = 0;
-  let pendingRoomComplaint = false;
   let jumpQueued = false;
   const SAVE_KEY = 'oblomov_platformer_save_v1';
   const LEADERBOARD_KEY = 'oblomov_platformer_leaderboard_v1';
@@ -569,7 +566,7 @@
     // Начало прохождения остаётся в первом игровом мире, без смены экрана.
     difficultyId = DIFFICULTIES[difficultySelect.value] ? difficultySelect.value : 'medium';
     clearProgress(); stopMusic(); endingSleepState=null;
-    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; bonusLives=0; blanketCharges=0; pendingShop=false; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;roomComplaintCooldown=0;roomComplaintIndex=0;pendingRoomComplaint=false;
+    levelIndex=0; lives=DIFFICULTIES[difficultyId].startingLives; totalCoins=0; levelCoins=0; bonusLives=0; blanketCharges=0; pendingShop=false; enemyStomps=0; elapsed=0; progressSaveTimer=0; camera=0; particles=[]; storyDialogue=''; storyDialogueTimer=0; storyDialogueDuration=0; characterSpeech=null;
     level=makeLevel(levelIndex); resetPlayer(); mode='playing'; hideOverlay();
     player.x=72;player.safeX=72;
     keys.clear();jumpQueued=false;
@@ -649,7 +646,7 @@
     pendingBossShop = false;
     wakeState=null;
     endingSleepState=null;
-    characterSpeech=null;roomComplaintCooldown=0;pendingRoomComplaint=false;
+    characterSpeech=null;
     levelIndex++;
     if (levelIndex >= LEVELS.length) { mode='won'; showEnd(true); return; }
     if (DIFFICULTIES[difficultyId].restoreLivesOnLevel) lives=getMaxLives();
@@ -1009,23 +1006,8 @@
   function showCharacterSpeech(speaker,message,duration=4.8){
     characterSpeech={speaker,message,time:0,duration};
   }
-  // Реплика Обломова перед появлением гостей: отсылка к череде визитов
-  // из первой части романа, а не случайная жалоба на беспорядок.
-  const ROOM_ZAKHAR_COMPLAINTS=[
-    'Опять визиты… То Волков, то Судьбинский, а теперь, верно, Тарантьев пожалует. Неужели нельзя хоть немного покоя?'
-  ];
-  function requestZakharComplaint(){
-    if(level?.kind==='room')pendingRoomComplaint=true;
-  }
-  function updateZakharComplaint(dt){
-    roomComplaintCooldown=Math.max(0,roomComplaintCooldown-dt);
-    if(level?.kind!=='room'||endingSleepState||!pendingRoomComplaint||characterSpeech||roomComplaintCooldown>0)return;
-    pendingRoomComplaint=false;
-    const line=ROOM_ZAKHAR_COMPLAINTS[roomComplaintIndex%ROOM_ZAKHAR_COMPLAINTS.length];
-    roomComplaintIndex++;
-    roomComplaintCooldown=6.5;
-    showCharacterSpeech('player',line,4.2);
-  }
+  // Обломов реагирует на визит именно в момент появления гостей.
+  const ROOM_GUESTS_ARRIVAL_LINE='Опять визиты… То Волков, то Судьбинский, а теперь, верно, Тарантьев пожалует. Неужели нельзя хоть немного покоя?';
   function showToast(message,duration=1.4){toast=message;toastTimer=duration;}
 
   // Контекстные задания: воспоминания Обломовки и физические преграды городского двора.
@@ -1579,7 +1561,6 @@
     if(mode!=='playing') return;
     if(storyDialogueTimer>0)storyDialogueTimer=Math.max(0,storyDialogueTimer-dt);
     if(characterSpeech){characterSpeech.time+=dt;if(characterSpeech.time>=characterSpeech.duration)characterSpeech=null;}
-    updateZakharComplaint(dt);
     if(endingSleepState){
       endingSleepState.time+=dt;
       if(endingSleepState.time>=endingSleepState.duration){
@@ -1638,6 +1619,7 @@
     if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned&&p.blanketActive){
       const lesson=level.blanketLesson;lesson.visitorsSpawned=true;lesson.protectedStart=true;
       for(const visitor of level.enemies.filter(enemy=>enemy.tutorialVisitor)){visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;}
+      showCharacterSpeech('player',ROOM_GUESTS_ARRIVAL_LINE,4.2);
       showToast('Гости идут! Не отпускайте E: они пройдут мимо и упадут в яму.',3.0);
     }
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
@@ -1775,12 +1757,11 @@
         if(enemy.type==='mouse')enemy.y=FLOOR-enemy.h+Math.abs(Math.sin(elapsed*11+enemy.phase))*1.8;
       }
       enemy.anim=(enemy.anim||0)+dt*(enemy.type==='carriage'?10:enemy.type==='mouse'?15:8);
-      if(level.kind==='room'&&!enemy.complaintTriggered&&p.x>enemy.x+enemy.w+24){enemy.complaintTriggered=true;requestZakharComplaint();}
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
         if(enemy.tutorialVisitor){if(p.blanketActive)handleBlanketContact(enemy,hitbox);}
-        else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
+        else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -1800,7 +1781,7 @@
       for(const hazard of level.hazards){
         if(hazard.vaseState==='broken'&&!hazard.complaintTriggered&&p.x>hazard.x+hazard.w+24){
           hazard.complaintTriggered=true;
-          requestZakharComplaint();
+          
         }
       }
     }
@@ -1858,7 +1839,7 @@
         endingSleepState={time:0,duration:2.8};
         p.x=sofaCenterX-p.w/2;p.y=FLOOR-STAND_H;p.vx=0;p.vy=0;p.grounded=true;p.crouching=false;p.h=STAND_H;
           p.blanketActive=false;keys.clear();jumpQueued=false;storyDialogue='';storyDialogueTimer=0;
-          pendingRoomComplaint=false;characterSpeech=null;
+          characterSpeech=null;
           stopMusic();saveProgress();
         }
     } else if(p.x+p.w>level.goal){
@@ -2977,14 +2958,16 @@
       if(e.visitorRole==='volkov'){ctx.fillRect(-13,-31,26,4);ctx.fillRect(-8,-42,16,12);}
       else{ctx.fillRect(-12,-30,24,4);ctx.fillRect(-8,-39,16,10);}
       ctx.fillStyle='#302923';ctx.beginPath();ctx.arc(4,-18,1.3,0,Math.PI*2);ctx.fill();
-      // Имена гостей выводим отдельной читаемой табличкой: увеличенный
-      // кегль и шрифт с полноценной поддержкой кириллицы.
+      // Табличка имени остаётся читаемой даже когда сам гость развёрнут
+      // в другую сторону: компенсируем зеркальный scale персонажа.
+      ctx.save();if(e.dir<0)ctx.scale(-1,1);
       ctx.font='bold 10.5px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
       const visitorLabel=String(e.visitorName||'ГОСТЬ');
       const visitorLabelWidth=ctx.measureText(visitorLabel).width+16;
       const visitorLabelTop=-69,visitorLabelHeight=18;
       roundRect(ctx,-visitorLabelWidth/2,visitorLabelTop,visitorLabelWidth,visitorLabelHeight,4,'rgba(39,48,40,.98)','#d4b77b');
       ctx.fillStyle='#fff0d4';ctx.fillText(visitorLabel,0,visitorLabelTop+visitorLabelHeight/2);
+      ctx.restore();
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
       ctx.fillStyle='#333f3b';roundRect(ctx,-14,-8,28,29,5,ctx.fillStyle,'#202a26');

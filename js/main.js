@@ -2212,8 +2212,15 @@
           const chest=ctx.createLinearGradient(0,434,0,474);chest.addColorStop(0,available?'#9b7044':'#66543e');chest.addColorStop(1,'#493528');
           roundRect(ctx,-27,436,54,34,5,chest,available?'#e1c17d':'#9a8056');ctx.fillStyle=available?'#d8b36c':'#8c7855';ctx.fillRect(-24,448,48,4);
           ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,448,10,12,2,ctx.fillStyle,'#513b29');
-          if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,441,7,Math.PI,0);ctx.stroke();}
-          else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,451,43,0,Math.PI*2);ctx.fill();}
+          if(!available){
+            ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,441,7,Math.PI,0);ctx.stroke();
+            // Надпись остаётся непосредственно над сундуком, даже когда Обломов далеко.
+            ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+            roundRect(ctx,-35,405,70,22,5,'rgba(36,48,39,.96)','#d0b477');
+            ctx.fillStyle='#f5e6c6';ctx.fillText('Закрыто',0,416);
+          }else{
+            ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,451,43,0,Math.PI*2);ctx.fill();
+          }
         }
         const landmarkLabel=task.type==='memory_apple'?'ЯБЛОНЕВЫЙ САД':task.type==='memory_dovecote'?'СЕНОВАЛ И ГОЛУБЯТНЯ':task.type==='memory_home'?'РОДНОЙ ДОМ':'СЕМЕЙНЫЙ ЛАРЕЦ';
         if(labelVisible&&task.type!=='memory_cache'){
@@ -2224,8 +2231,8 @@
         }
         if(task.done){ctx.fillStyle='rgba(42,72,50,.94)';ctx.beginPath();ctx.arc(0,384,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0dfb8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,384);ctx.lineTo(-1,389);ctx.lineTo(6,379);ctx.stroke();}
         else if(near&&available){ctx.fillStyle='rgba(36,48,39,.94)';roundRect(ctx,-17,365,34,25,5,ctx.fillStyle,'#d7b77c');ctx.fillStyle='#f5e6c6';ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('F',0,378);}
-        else if(near&&!available){
-          // A fitted, book-like plaque keeps the full chest requirement inside its frame.
+        else if(near&&!available&&task.type!=='memory_cache'){
+          // A fitted, book-like plaque keeps the full task requirement inside its frame.
           const lockLabel='3 ВОСПОМИНАНИЯ';
           ctx.font='bold 9px Georgia';
           const lockLabelWidth=ctx.measureText(lockLabel).width;

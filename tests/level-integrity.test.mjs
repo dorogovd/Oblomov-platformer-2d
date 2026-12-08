@@ -300,3 +300,5 @@ console.log('Level integrity: all checks passed');
 
 assert.match(source,/roundRect\(ctx,-27,436,54,34/, 'Ларец опущен до поверхности пола');
 assert.match(source,/mode==='blanketTutorial'&&e\.code==='KeyE'/, 'Обучение возобновляется клавишей E');
+
+assert.match(source,/if\(endingSleepState\.time>=endingSleepState\.duration\)[\s\S]*?mode='transition'[\s\S]*?showOverlay\('Глава пройдена'/, 'После финальной сцены Гороховой открывается экран «Глава пройдена»');

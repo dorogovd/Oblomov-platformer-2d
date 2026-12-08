@@ -1479,7 +1479,11 @@
     updateZakharComplaint(dt);
     if(endingSleepState){
       endingSleepState.time+=dt;
-      if(endingSleepState.time>=endingSleepState.duration) nextLevel();
+      if(endingSleepState.time>=endingSleepState.duration){
+        endingSleepState=null;mode='transition';
+        const chapterStory='На Гороховой день прошёл среди визитов и тревог о хозяйстве. Обломов укрылся от суеты — и незаметно погрузился в сон. За порогом сна оживает Обломовка: мир его детства, каким он сохранился в памяти.';
+        showOverlay('Глава пройдена',level.name,chapterStory,'Продолжить','',nextLevel);
+      }
       return;
     }
     if(wakeState){

@@ -67,29 +67,30 @@ assert.ok(lastVase&&room.goal-174-(lastVase.x+lastVase.w)===720,'Между по
 for(const difficulty of ['easy','medium','hard','oblomov']) assert.ok(room.hazardsByDifficulty[difficulty].some(h=>h.x===2184),'Последняя ваза присутствует на Гороховой на сложности '+difficulty);
 assert.match(source,/const finalVaseOnSideboard=levelIndex===0&&raw\.x===2184;[\s\S]*?kind==='room'&&!finalVaseOnSideboard/, 'Последняя ваза не переносится с комода из-за проверки свободного места для осколков');
 assert.ok(room.platforms.some(p => p.x === 2496 && p.y === 470 && p.w === 756), 'Площадка урока продлена до скорректированной границы комнаты');
-assert.equal(room.blanketLesson.triggerX,2304,'Точка обучения находится на площадке за ямой');
-assert.equal(room.blanketLesson.fallbackSpawnX,2304,'Если игрок не укрылся, гости появляются незадолго до дивана');
+assert.equal(room.blanketLesson.triggerX,2568,'Точка обучения начинается после последней ямы');
+assert.equal(room.blanketLesson.fallbackSpawnX,2568,'Порог урока установлен после последней ямы');
 const lessonPit=room.platforms.filter(p=>p.y===470).find(p=>p.x===1980);
 const lessonGround=room.platforms.find(p=>p.y===470&&p.x===2496);
 assert.ok(lessonPit&&lessonGround&&lessonGround.x-(lessonPit.x+lessonPit.w)===120,'За Обломовым оставлена яма шириной 120 px — гости могут провалиться');
 assert.ok(room.blanketLesson.visitors.every(v=>v.x>room.blanketLesson.triggerX&&v.speed>0),'Гости появляются впереди Обломова и идут к нему, а затем продолжают путь к яме');
 assert.equal(room.blanketLesson.visitors.length, 3, 'В обучении участвуют три гостя из первой части романа');
 assert.deepEqual(room.blanketLesson.visitors.map(v => v.visitorName), ['Волков','Судьбинский','Тарантьев'], 'Гости соответствуют персонажам романа');
+assert.deepEqual(room.blanketLesson.visitors.map(v=>v.visitorRole), ['volkov','sudbinsky','tarantyev'], 'Имена связаны с правильными силуэтами гостей');
 assert.deepEqual(room.blanketLesson.visitors.map(v=>v.x),[2808,2880,2928],'Гости выходят у дивана, а не рядом с Обломовым');
 assert.ok(room.blanketLesson.visitors[0].x-room.blanketLesson.fallbackSpawnX>=500,'При запасном запуске первый гость появляется не ближе 500 px перед Обломовым');
 assert.equal(room.blanketLesson.visitors[2].x+48,room.goal-174,'Последний гость появляется непосредственно перед диваном');
 assert.ok(room.blanketLesson.visitors.every(v=>v.speed>0),'У каждого гостя задана скорость движения к Обломову');
 assert.match(source,/tutorialVisitor:true,falling:false,vy:0,fellIntoPit:false/, 'Гости создаются как отдельные учебные противники с физикой падения');
-assert.match(source,/protectedStart\|\|forcedStart/, 'Гости появляются после укрытия либо принудительно перед диваном');
-assert.match(source,/forcedStart=p\.x>=Number\(lesson\.fallbackSpawnX/, 'Без укрытия гости выходят при достижении точки перед диваном');
+assert.match(source,/p\.x>=level\.blanketLesson\.triggerX&&p\.grounded/, 'Урок начинается после перепрыгивания ямы и приземления');
+assert.match(source,/mode='blanketTutorial'[\s\S]*?showOverlay\('УРОК ОДЕЯЛА'/, 'Перед появлением гостей игра ставится на паузу и показывает инструкцию');
 assert.doesNotMatch(source,/if\(!protectedStart\)visitor\.x=p\.x/, 'При запасном запуске гости не телепортируются вплотную к Обломову');
-assert.match(source,/Вы не укрылись! Гости настигли Обломова/, 'Игрок получает предупреждение о нападении, если пропустил приём');
-assert.match(source,/enemy\.tutorialVisitor&&p\.blanketActive[\s\S]*?handleBlanketContact\(enemy,hitbox\)/, 'Гости проходят сквозь активное одеяло, не отскакивая');
+assert.match(source,/mode==='blanketTutorial'&&e\.code==='KeyE'[\s\S]*?mode='playing';hideOverlay\(\)/, 'Игра продолжается только после нажатия E');
+assert.match(source,/if\(enemy\.tutorialVisitor\)\{if\(p\.blanketActive\)handleBlanketContact\(enemy,hitbox\)/, 'Гости не погибают от прыжка или наскока');
 assert.match(source,/if\(!supported\)enemy\.falling=true[\s\S]*?enemy\.fellIntoPit=true/, 'Гости падают в яму при потере опоры');
 assert.match(source,/function drawBlanketLessonPrompt\([\s\S]*?СНАЧАЛА НАКРОЙТЕСЬ ОДЕЯЛОМ[\s\S]*?Удерживайте E/, 'Во время урока видна постоянная инструкция укрыться одеялом');
 assert.match(source,/blanketLesson:src\.blanketLesson\?\{\.\.\.src\.blanketLesson,started:false,completed:false/, 'Состояние урока сбрасывается при новом запуске главы');
 assert.match(source,/if \(p\.blanketHits < 2\)/, 'Одеяло поглощает только два столкновения, третье срывает укрытие');
-assert.match(source,/blanketUnlocked:false/, 'Способность недоступна в начале игры');
+assert.match(source,/blanketUnlocked:levelIndex>0/, 'Одеяло доступно во втором и третьем мирах');
 assert.match(source,/if \(!p\.blanketUnlocked\) \{[\s\S]*?return;/, 'До обучения способность заблокирована');
 assert.match(source,/player\.blanketUnlocked=true/, 'Способность открывается при начале учебного эпизода');
 assert.match(source,/ОДЕЯЛО НЕ ИЗУЧЕНО/, 'HUD показывает, что способность ещё не освоена');
@@ -229,10 +230,10 @@ assert.match(source,/const p=player,cx=level\.goal-82,cy=FLOOR-48,t=endingSleepS
 // Opening lines in chapters 2 and 3 use the same character speech bubble as chapter 1.
 assert.ok(source.includes("showCharacterSpeech('player',levelIndex===1"), 'Вступления Обломовки и Выборгской стороны оформляются речевым облачком Обломова');
 assert.ok(!source.includes('showStoryDialogue(levelIndex===1'), 'Вступления глав 2 и 3 больше не используют отдельную верхнюю плашку');
-assert.ok(source.includes("showCharacterSpeech('player','Гороховая… Опять полдня прошло.',4.8)"), 'Вступление Гороховой остаётся эталоном оформления и длительности');
+assert.ok(source.includes("showCharacterSpeech('player','Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.',4.8)"), 'Восстановлена полная реплика Гороховой');
 assert.ok(source.includes("'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'"), 'Утверждённая вступительная реплика Обломовки сохранена дословно');
-assert.ok(source.includes("'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?'"), 'Утверждённая вступительная реплика Выборгской стороны сохранена дословно');
-assert.ok(source.includes(" : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?',4.8);"), 'Вступления обеих следующих глав используют общий тайминг речевого облачка');
+assert.ok(source.includes("'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?'"), 'Восстановлена первоначальная реплика третьего мира');
+assert.ok(source.includes(" : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?',4.8);"), 'Вступления следующих миров используют общий тайминг речевого облачка');
 assert.ok(source.includes('function drawCharacterSpeech(){'), 'Все реплики персонажей проходят через единый визуальный рендерер');
 
 
@@ -296,3 +297,6 @@ for (const [difficulty, settings] of Object.entries(data.difficulties)) {
 }
 
 console.log('Level integrity: all checks passed');
+
+assert.match(source,/roundRect\(ctx,-27,436,54,34/, 'Ларец опущен до поверхности пола');
+assert.match(source,/mode==='blanketTutorial'&&e\.code==='KeyE'/, 'Обучение возобновляется клавишей E');

@@ -2,7 +2,7 @@
 (async () => {
   'use strict';
 
-  const gameDataResponse = await fetch('data/game-data.json?v=guest-spacing-20261205-5');
+  const gameDataResponse = await fetch('data/game-data.json?v=blanket-lesson-20261208-1');
   if (!gameDataResponse.ok) throw new Error('Unable to load data/game-data.json');
   const GAME_DATA = await gameDataResponse.json();
 
@@ -538,7 +538,7 @@
 
     function resetPlayer() {
     player = {x:55,y:FLOOR-STAND_H,w:38,h:STAND_H,vx:0,vy:0,grounded:true,face:1,crouching:false,invuln:0,bossRecoilT:0,runDust:0,anim:0,collectAnim:0,hurtAnim:0,safeX:55,
-      blanketActive:false,blanketUnlocked:false,blanketHits:0,blanketCooldown:0,blanketMustRelease:false,blanketBreakAnim:0,blanketContacts:new Map(),blanketAnchorX:null};
+      blanketActive:false,blanketUnlocked:levelIndex>0,blanketHits:0,blanketCooldown:0,blanketMustRelease:false,blanketBreakAnim:0,blanketContacts:new Map(),blanketAnchorX:null};
   }
 
   function startGame() {
@@ -563,7 +563,7 @@
     saveProgress(); playSound('level'); startMusic(true);
     showCharacterSpeech('player',levelIndex===1
       ? 'Обломовка! Здесь прошло моё детство. Каждая дорожка хранит знакомые воспоминания.'
-      : 'Выборгская сторона шумит мастерскими и экипажами. Неужели и здесь нет места простой человеческой жизни?',4.8);
+      : 'Невский гудит, все спешат по делам. А где же место простой человеческой жизни?',4.8);
   }
 
   function showOverlay(kicker,title,text,button,note,action,showDifficulty=false) {
@@ -1490,7 +1490,7 @@
         player.grounded=true;player.crouching=false;player.h=STAND_H;player.safeX=player.x;
         keys.clear();jumpQueued=false;
         startMusic(true);saveProgress();
-        showCharacterSpeech('player','Гороховая… Опять полдня прошло.',4.8);
+        showCharacterSpeech('player','Гороховая… Опять полдня прошло. Но, кажется, часы ещё можно догнать.',4.8);
       }
       return;
     }
@@ -1498,12 +1498,11 @@
     progressSaveTimer+=dt;
     if(progressSaveTimer>=5){saveProgress();progressSaveTimer=0;}
     const p=player;
-    if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.started&&p.x>=level.blanketLesson.triggerX){
-      level.blanketLesson.started=true;
-      // Гарантируем полный заряд учебного приёма: ранние встречи с мышами и паутиной не должны испортить урок.
-      player.blanketUnlocked=true;
-      player.blanketHits=0;player.blanketCooldown=0;player.blanketMustRelease=keys.has('KeyE');player.blanketContacts.clear();
-      showToast('ПАРАД ГОСТЕЙ: удерживайте E — одеяло защитит от трёх столкновений.',4.2);
+    if(levelIndex===0&&level.blanketLesson&&!level.blanketLesson.started&&p.x>=level.blanketLesson.triggerX&&p.grounded){
+      level.blanketLesson.started=true;player.blanketUnlocked=true;player.blanketHits=0;player.blanketCooldown=0;player.blanketMustRelease=false;player.blanketContacts.clear();
+      player.blanketActive=false;player.blanketAnchorX=null;keys.clear();jumpQueued=false;mode='blanketTutorial';stopMusic();
+      showOverlay('УРОК ОДЕЯЛА','Как укрыться от гостей?','Удерживайте клавишу E, чтобы Обломов накрылся одеялом. Не отпускайте её, пока гости проходят мимо. Игра продолжится только после нажатия E.','Удерживайте E','',()=>{});
+      return;
     }
     updateCityTasks(p);
     updateGardenTasks(p);
@@ -1529,23 +1528,10 @@
       }
     }
     updateBlanketAbility(dt, p);
-    if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned){
-      const lesson=level.blanketLesson;
-      const protectedStart=p.blanketActive;
-      const forcedStart=p.x>=Number(lesson.fallbackSpawnX??(level.goal-360));
-      if(protectedStart||forcedStart){
-        lesson.visitorsSpawned=true;
-        lesson.protectedStart=protectedStart;
-        for(let i=0;i<level.enemies.filter(enemy=>enemy.tutorialVisitor).length;i++){
-          const visitor=level.enemies.filter(enemy=>enemy.tutorialVisitor)[i];
-          visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;
-          // При любом варианте запуска гости появляются у дивана,
-          // сохраняя дистанцию для реакции; не телепортируем их к Обломову.
-        }
-        showToast(protectedStart
-          ?'Гости идут! Одеяло укроет вас, а они упадут в яму.'
-          :'Вы не укрылись! Гости настигли Обломова — берегитесь!',3.0);
-      }
+    if(levelIndex===0&&level.blanketLesson?.started&&!level.blanketLesson.visitorsSpawned&&p.blanketActive){
+      const lesson=level.blanketLesson;lesson.visitorsSpawned=true;lesson.protectedStart=true;
+      for(const visitor of level.enemies.filter(enemy=>enemy.tutorialVisitor)){visitor.spawned=true;visitor.alive=true;visitor.falling=false;visitor.vy=0;visitor.dir=-1;}
+      showToast('Гости идут! Не отпускайте E: они пройдут мимо и упадут в яму.',3.0);
     }
     const bossTransition = level && level.boss && level.boss.active && !level.boss.fightStarted;
     if (bossTransition) {
@@ -1686,11 +1672,8 @@
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(enemy.tutorialVisitor&&p.blanketActive){
-          // Гости проходят сквозь укрытие: одеяло защищает Обломова,
-          // а визитёры продолжают путь к яме за его спиной.
-          handleBlanketContact(enemy,hitbox);
-        }else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
+        if(enemy.tutorialVisitor){if(p.blanketActive)handleBlanketContact(enemy,hitbox);}
+        else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);requestZakharComplaint();}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);
           if (!absorbedOrAlreadyTouching && p.invuln<=0) {
@@ -1777,7 +1760,8 @@
         else { p.x = level.goal - p.w - 6; p.vx = 0; showToast('Дверь заперта. Сначала победите Великую Обломовщину!', 2.2); }
       } else {
         mode='transition';
-        showOverlay('Глава пройдена',level.name,'Монет в этой главе: '+levelCoins+'. '+(LEVELS[levelIndex+1].intro),'Продолжить','Следующая глава: '+LEVELS[levelIndex+1].name,nextLevel);
+        const chapterStory=levelIndex===0?'На Гороховой день прошёл среди визитов и тревог о хозяйстве. Обломов укрылся от суеты — и незаметно погрузился в сон. За порогом сна оживает Обломовка: мир его детства, каким он сохранился в памяти.':'Воспоминания о детстве возвращают Илью Ильича к истокам его характера. Но сон рассеивается: впереди снова Петербургская жизнь, её дела, знакомые и заботы.';
+        showOverlay('Глава пройдена',level.name,chapterStory,'Продолжить','',nextLevel);
       }
     }
   }
@@ -2129,11 +2113,11 @@
           ctx.fillStyle='#78583d';ctx.fillRect(-23,416,46,34);ctx.fillStyle='#a65f49';ctx.beginPath();ctx.moveTo(-30,418);ctx.lineTo(0,393);ctx.lineTo(30,418);ctx.closePath();ctx.fill();
           ctx.fillStyle='#e2d0a6';ctx.fillRect(-15,424,11,12);ctx.fillRect(5,424,11,12);ctx.fillStyle='#4d3b2b';ctx.fillRect(-4,431,9,19);ctx.strokeStyle='#d5b77e';ctx.lineWidth=2;ctx.strokeRect(-23,416,46,34);
         }else if(task.type==='memory_cache'){
-          const chest=ctx.createLinearGradient(0,414,0,454);chest.addColorStop(0,available?'#9b7044':'#66543e');chest.addColorStop(1,'#493528');
-          roundRect(ctx,-27,416,54,34,5,chest,available?'#e1c17d':'#9a8056');ctx.fillStyle=available?'#d8b36c':'#8c7855';ctx.fillRect(-24,428,48,4);
-          ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,428,10,12,2,ctx.fillStyle,'#513b29');
-          if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,421,7,Math.PI,0);ctx.stroke();}
-          else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,431,43,0,Math.PI*2);ctx.fill();}
+          const chest=ctx.createLinearGradient(0,434,0,474);chest.addColorStop(0,available?'#9b7044':'#66543e');chest.addColorStop(1,'#493528');
+          roundRect(ctx,-27,436,54,34,5,chest,available?'#e1c17d':'#9a8056');ctx.fillStyle=available?'#d8b36c':'#8c7855';ctx.fillRect(-24,448,48,4);
+          ctx.fillStyle=available?'#efd48a':'#a49369';roundRect(ctx,-5,448,10,12,2,ctx.fillStyle,'#513b29');
+          if(!available){ctx.strokeStyle='#d2c19a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,441,7,Math.PI,0);ctx.stroke();}
+          else{ctx.fillStyle='rgba(239,208,129,.22)';ctx.beginPath();ctx.arc(0,451,43,0,Math.PI*2);ctx.fill();}
         }
         const landmarkLabel=task.type==='memory_apple'?'ЯБЛОНЕВЫЙ САД':task.type==='memory_dovecote'?'СЕНОВАЛ И ГОЛУБЯТНЯ':task.type==='memory_home'?'РОДНОЙ ДОМ':'СЕМЕЙНЫЙ ЛАРЕЦ';
         if(labelVisible&&task.type!=='memory_cache'){
@@ -2874,7 +2858,7 @@
       else{ctx.fillRect(-12,-30,24,4);ctx.fillRect(-8,-39,16,10);}
       ctx.fillStyle='#302923';ctx.beginPath();ctx.arc(4,-18,1.3,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#ead8b8';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
-      ctx.fillText(String(e.visitorName||'ГОСТЬ').toUpperCase(),0,-47);
+      ctx.fillText(String(e.visitorName||'ГОСТЬ').toUpperCase(),0,e.visitorRole==='sudbinsky'?-52:-47);
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
       ctx.fillStyle='#333f3b';roundRect(ctx,-14,-8,28,29,5,ctx.fillStyle,'#202a26');
@@ -4202,6 +4186,7 @@
     resumeAudioFromGesture();
     if(relevant.includes(e.code))e.preventDefault();
     if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){togglePause();return;}
+    if(mode==='blanketTutorial'&&e.code==='KeyE'&&!e.repeat){mode='playing';hideOverlay();keys.clear();keys.add('KeyE');return;}
     if((e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW')&&!e.repeat)jumpQueued=true;
     keys.add(e.code);
   },{passive:false});

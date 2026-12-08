@@ -2861,8 +2861,12 @@
       if(e.visitorRole==='volkov'){ctx.fillRect(-13,-31,26,4);ctx.fillRect(-8,-42,16,12);}
       else{ctx.fillRect(-12,-30,24,4);ctx.fillRect(-8,-39,16,10);}
       ctx.fillStyle='#302923';ctx.beginPath();ctx.arc(4,-18,1.3,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#ead8b8';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
-      ctx.fillText(String(e.visitorName||'ГОСТЬ').toUpperCase(),0,e.visitorRole==='sudbinsky'?-52:-47);
+      ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
+      const visitorLabel=String(e.visitorName||'ГОСТЬ').toUpperCase();
+      const visitorLabelY=e.visitorRole==='sudbinsky'?-52:-47;
+      const visitorLabelWidth=ctx.measureText(visitorLabel).width+10;
+      roundRect(ctx,-visitorLabelWidth/2,visitorLabelY-12,visitorLabelWidth,12,3,'rgba(39,48,40,.96)','#d4b77b');
+      ctx.fillStyle='#fff0d4';ctx.fillText(visitorLabel,0,visitorLabelY-2);
     }else if(e.type==='clerk'){
       // Legacy fallback for older saved level data.
       ctx.fillStyle='#333f3b';roundRect(ctx,-14,-8,28,29,5,ctx.fillStyle,'#202a26');

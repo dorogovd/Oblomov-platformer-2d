@@ -302,3 +302,5 @@ assert.match(source,/roundRect\(ctx,-27,436,54,34/, 'Ларец опущен д�
 assert.match(source,/mode==='blanketTutorial'&&e\.code==='KeyE'/, 'Обучение возобновляется клавишей E');
 
 assert.match(source,/if\(endingSleepState\.time>=endingSleepState\.duration\)[\s\S]*?mode='transition'[\s\S]*?showOverlay\('Глава пройдена'/, 'После финальной сцены Гороховой открывается экран «Глава пройдена»');
+
+assert.match(source,/const visitorLabel=String\(e\.visitorName\|\|'ГОСТЬ'\)\.toUpperCase\(\)[\s\S]*?roundRect\(ctx,-visitorLabelWidth\/2,visitorLabelY-12,visitorLabelWidth,12/, 'Имена гостей показаны на отдельных читаемых табличках');

@@ -1760,7 +1760,15 @@
       const hitbox={x:enemy.x+4,y:enemy.y+3,w:enemy.w-8,h:enemy.h-5};
       if(!enemy.alive) { p.blanketContacts.delete(enemy); continue; }
       if(rects(p,hitbox)){
-        if(enemy.tutorialVisitor){if(p.blanketActive)handleBlanketContact(enemy,hitbox);}
+        if(enemy.tutorialVisitor){
+          if(p.blanketActive) handleBlanketContact(enemy,hitbox);
+          else {
+            // Гости опасны и без укрытия: не оставляем учебную ветку без урона.
+            // Удаляем старый контакт кокона, чтобы прежнее касание не защищало героя.
+            p.blanketContacts.delete(enemy);
+            if(p.invuln<=0){damagePlayer();if(mode!=='playing')return;}
+          }
+        }
         else if(p.vy>120 && (p.y+p.h-p.vy*dt)<enemy.y+13){enemy.alive=false;enemy.complaintTriggered=true;p.blanketContacts.delete(enemy);p.vy=-390;enemyStomps++;saveProgress();playSound('stomp');addParticles(enemy.x+enemy.w/2,enemy.y,'#efd17a',12);showToast('Противник побеждён прыжком! +50 очков к результату',1.4);}
         else {
           const absorbedOrAlreadyTouching = handleBlanketContact(enemy, hitbox);

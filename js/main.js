@@ -68,6 +68,7 @@
   let bonusLives = 0;
   let blanketCharges = 0;
   let pendingShop = false;
+  let pendingBossShop = false;
   let enemyStomps = 0;
   let difficultyId = 'medium';
   let camera = 0;
@@ -314,7 +315,7 @@
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         levelIndex, totalCoins, levelCoins, enemyStomps, elapsed, lives, difficultyId,
-        bonusLives, blanketCharges, pendingShop,
+        bonusLives, blanketCharges, pendingShop, pendingBossShop,
         completedTasks: (level?.tasks || []).filter(task => task.done).map(task => task.id),
         savedAt: Date.now()
       }));
@@ -335,6 +336,7 @@
     bonusLives = Math.max(0, Math.min(2, Number(saved.bonusLives) || 0));
     blanketCharges = Math.max(0, Math.min(3, Number(saved.blanketCharges) || 0));
     pendingShop = saved.pendingShop === true;
+    pendingBossShop = saved.pendingBossShop === true;
     enemyStomps = Math.max(0, Number(saved.enemyStomps) || 0);
     elapsed = Math.max(0, Number(saved.elapsed) || 0);
     progressSaveTimer = 0;
@@ -348,7 +350,13 @@
     mode = 'playing'; hideOverlay();
     startMusic(true);
     showToast('Продолжаем с главы: ' + level.name, 2);
-    if (pendingShop) openChapterShop('Вы уже собрали монеты этой главы. Решите, какие припасы взять в дорогу.');
+    if (pendingShop && pendingBossShop && level.boss) {
+      player.x = level.boss.triggerX - player.w - 6;
+      player.safeX = player.x;
+      openBossPreparationShop();
+    } else if (pendingShop) {
+      openChapterShop('Вы уже собрали монеты этой главы. Решите, какие припасы взять в дорогу.');
+    }
     saveProgress();
   }
 
@@ -600,8 +608,36 @@
   });
 
   function openChapterShop(chapterStory) {
-    pendingShop = true; mode = 'shop';
+    pendingShop = true; pendingBossShop = false; mode = 'shop';
     showOverlay('Глава пройдена · лавка Захара', 'Перед дорогой — загляните в припасы', chapterStory + ' Захар согласился продать кое-что полезное. Выберите покупки или отправляйтесь дальше.', 'Продолжить путешествие', 'Монеты переносятся между главами.', nextLevel);
+    modal.classList.add('chapter-shop');
+    shopPanel.hidden = false;
+    renderShop();
+    saveProgress();
+  }
+
+  function startBossFightFromShop() {
+    pendingShop = false;
+    pendingBossShop = false;
+    mode = 'playing';
+    hideOverlay();
+    if (level && level.boss && player) beginBossArena(level.boss, player);
+    saveProgress();
+    startMusic(true);
+  }
+
+  function openBossPreparationShop() {
+    pendingShop = true;
+    pendingBossShop = true;
+    mode = 'shop';
+    showOverlay(
+      'Перед финальным испытанием · лавка Захара',
+      'Припаситесь перед встречей с Великой Обломовщиной',
+      'Впереди последнее испытание. Захар предлагает потратить собранные монеты на дополнительные жизни и заряды одеяла. Выберите припасы или отправляйтесь в бой.',
+      'Начать бой',
+      'Неизрасходованные монеты сохранятся в итоговом результате.',
+      startBossFightFromShop
+    );
     modal.classList.add('chapter-shop');
     shopPanel.hidden = false;
     renderShop();
@@ -610,6 +646,7 @@
 
   function nextLevel() {
     pendingShop = false;
+    pendingBossShop = false;
     wakeState=null;
     endingSleepState=null;
     characterSpeech=null;roomComplaintCooldown=0;pendingRoomComplaint=false;
@@ -1663,7 +1700,7 @@
       // Перехватываем вход в арену до столкновений со старыми объектами уровня.
       // Это не позволяет последнему экипажу или балке ударить героя в кадре перехода.
       if (level.boss && !level.boss.active && p.x + p.w >= level.boss.triggerX) {
-        beginBossArena(level.boss, p);
+        openBossPreparationShop();
         return;
       }
     }

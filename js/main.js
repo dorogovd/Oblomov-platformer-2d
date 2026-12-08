@@ -4146,13 +4146,18 @@
       const fade=Math.min(1,storyDialogueTimer/.45,(storyDialogueDuration-storyDialogueTimer)/.22);
       ctx.globalAlpha=Math.max(0,fade);
       ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
-      const lines=wrapCanvasText(ctx,storyDialogue,690);
-      const lineH=19,panelH=Math.max(78,lines.length*lineH+24);
-      const panelY=76,panelX=72,panelW=816;
+      const textMaxWidth=610;
+      const lines=wrapCanvasText(ctx,storyDialogue,textMaxWidth);
+      const lineH=19;
+      const textWidth=Math.max(...lines.map(line=>ctx.measureText(line).width),0);
+      const portraitSize=46,leftColumn=72,rightPadding=20;
+      const panelW=Math.min(780,Math.max(300,leftColumn+textWidth+rightPadding));
+      const panelH=Math.max(66,lines.length*lineH+20);
+      const panelX=(W-panelW)/2,panelY=76;
       roundRect(ctx,panelX,panelY,panelW,panelH,8,'rgba(28,42,35,.96)','rgba(230,198,135,.82)');
 
-      // Portrait medallion: a cropped detail from the existing Oblomov illustration.
-      const portraitX=88,portraitY=panelY+(panelH-52)/2-5,portraitSize=52;
+      // Portrait medallion: the portrait alone identifies the speaker.
+      const portraitX=panelX+14,portraitY=panelY+(panelH-portraitSize)/2;
       ctx.save();
       ctx.beginPath();ctx.arc(portraitX+portraitSize/2,portraitY+portraitSize/2,portraitSize/2,0,Math.PI*2);ctx.clip();
       if(oblomovPortraitImage.complete&&oblomovPortraitImage.naturalWidth>0){
@@ -4164,15 +4169,14 @@
       }
       ctx.restore();
       ctx.strokeStyle='#d4b77a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(portraitX+portraitSize/2,portraitY+portraitSize/2,portraitSize/2,0,Math.PI*2);ctx.stroke();
-      ctx.fillStyle='#d4b77a';ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.textBaseline='alphabetic';
-      ctx.fillText('ОБЛОМОВ',portraitX+portraitSize/2,panelY+panelH-5);
 
-      // The speaker's words are centered in the free area to the right of the portrait.
-      const textCenterX=panelX+panelW/2+34;
+      // Compact panel: the dialogue is centered in the text area beside the portrait.
+      const textLeft=panelX+leftColumn,textRight=panelX+panelW-rightPadding;
+      const textCenterX=(textLeft+textRight)/2;
       ctx.fillStyle='#f4e7ca';ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
       const textBlockHeight=lines.length*lineH;
       const textStartY=panelY+(panelH-textBlockHeight)/2+lineH/2;
-      lines.forEach((line,i)=>ctx.fillText(line,textCenterX,textStartY+i*lineH,690));
+      lines.forEach((line,i)=>ctx.fillText(line,textCenterX,textStartY+i*lineH,textMaxWidth));
       ctx.restore();
     }
     if(mode==='paused'){

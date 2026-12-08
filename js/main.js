@@ -4066,9 +4066,10 @@
     ctx.fillStyle='#d5d0ba';ctx.font='10px Arial';ctx.textAlign='left';ctx.fillText('ЖИЗНИ',827,28);
     const maxLives = getMaxLives();
     for(let i=0;i<maxLives;i++){
-      const x=850+i*18;ctx.fillStyle=i<lives?'#d96f5d':'rgba(217,111,93,.22)';
+      const x=850+i*14;ctx.fillStyle=i<lives?'#d96f5d':'rgba(217,111,93,.22)';
       ctx.beginPath();ctx.moveTo(x,42);ctx.bezierCurveTo(x-13,33,x-13,51,x,57);ctx.bezierCurveTo(x+13,51,x+13,33,x,42);ctx.fill();
     }
+    ctx.fillStyle='#f0d7a1';ctx.font='9px Arial';ctx.textAlign='left';ctx.fillText('ЗАРЯДЫ ОДЕЯЛА: '+blanketCharges,713,56);
     // Нижняя подсказка. Длинные фразы автоматически переносятся внутри плашки.
     const hint = endingSleepState ? 'ОБЛОМОВ УСТРОИЛСЯ НА ДИВАНЕ И ЗАСЫПАЕТ…' : levelIndex===0 ? 'ЦЕЛЬ: доберитесь до дивана  ·  Вазы падают при приближении — перепрыгните осколки' : level.boss && level.boss.active && !level.boss.defeated
       ? (level.boss.phase===3
